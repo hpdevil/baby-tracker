@@ -171,6 +171,22 @@ async function logout() {
         </div>
 
         <div class="card p-4 mb-3">
+          <div class="text-sm font-bold text-cocoa mb-1">家庭管理</div>
+          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+            修改宝宝资料与暗号、管理成员、按类型清空测试数据、导出备份。
+          </p>
+          <van-button
+            block
+            round
+            size="small"
+            class="!h-10 !font-bold"
+            @click="emit('update:show', false); router.push({ name: 'manage' })"
+          >
+            打开家庭管理
+          </van-button>
+        </div>
+
+        <div class="card p-4 mb-3">
           <div class="text-sm font-bold text-cocoa mb-2">NFC 快捷（两套 × 3 张）</div>
           <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
             主卧 / 冲奶区一套，月嫂夜间区再贴一套相同标签。碰后打开大按钮页；记录记在「{{ quickMemberRole }}」名下。

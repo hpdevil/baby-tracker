@@ -15,6 +15,12 @@ const routes = [
     meta: { public: true },
   },
   {
+    path: '/admin',
+    name: 'admin',
+    component: () => import('../views/AdminView.vue'),
+    meta: { public: true },
+  },
+  {
     path: '/',
     component: () => import('../layouts/MainLayout.vue'),
     meta: { requiresAuth: true },
@@ -22,6 +28,7 @@ const routes = [
       { path: '', name: 'home', component: () => import('../views/HomeView.vue') },
       { path: 'stats', name: 'stats', component: () => import('../views/StatsView.vue') },
       { path: 'tips', name: 'tips', component: () => import('../views/TipsView.vue') },
+      { path: 'manage', name: 'manage', component: () => import('../views/ManageView.vue') },
     ],
   },
 ]

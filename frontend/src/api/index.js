@@ -108,6 +108,45 @@ export const quickApi = {
   diaper: (data) => api.post('/quick/diaper', data),
 }
 
+export const familyApi = {
+  get: () => api.get('/family'),
+  update: (data) => api.patch('/family', data),
+  removeMember: (id) => api.delete(`/family/members/${id}`),
+  purge: (types) => api.post('/family/purge', { types }),
+  export: () => api.get('/family/export', { responseType: 'blob' }),
+}
+
+export const adminApi = {
+  status: () => api.get('/admin/status'),
+  login: (password) => api.post('/admin/login', { password }),
+  logout: () => {
+    const token = sessionStorage.getItem('baby_tracker_admin_token')
+    return api.post('/admin/logout', null, {
+      headers: token ? { 'x-admin-token': token } : {},
+    })
+  },
+  families: () => {
+    const token = sessionStorage.getItem('baby_tracker_admin_token')
+    return api.get('/admin/families', {
+      headers: token ? { 'x-admin-token': token } : {},
+    })
+  },
+  exportFamily: (id) => {
+    const token = sessionStorage.getItem('baby_tracker_admin_token')
+    return api.get(`/admin/families/${id}/export`, {
+      responseType: 'blob',
+      headers: token ? { 'x-admin-token': token } : {},
+    })
+  },
+  deleteFamily: (id, confirm) => {
+    const token = sessionStorage.getItem('baby_tracker_admin_token')
+    return api.delete(`/admin/families/${id}`, {
+      data: { confirm },
+      headers: token ? { 'x-admin-token': token } : {},
+    })
+  },
+}
+
 export const recordsApi = {
   getToday: () => api.get('/records/today'),
 }

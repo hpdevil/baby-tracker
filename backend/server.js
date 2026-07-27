@@ -24,6 +24,8 @@ import pumpingRoutes from './routes/pumping.js'
 import medicineRoutes from './routes/medicine.js'
 import settingsRoutes from './routes/settings.js'
 import quickRoutes from './routes/quick.js'
+import familyRoutes from './routes/family.js'
+import adminRoutes from './routes/admin.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
 import { requestLogger, logRequestStart } from './middleware/logger.js'
 import './db/database.js'
@@ -37,7 +39,7 @@ const PORT = process.env.PORT || 5252
 
 app.use(cors({
   origin: true,
-  allowedHeaders: ['Content-Type', 'x-family-code', 'x-member-id', 'x-member-role'],
+  allowedHeaders: ['Content-Type', 'x-family-code', 'x-member-id', 'x-member-role', 'x-admin-token'],
 }))
 app.use(express.json())
 app.use(requestLogger)
@@ -59,6 +61,8 @@ app.use('/api/pumping', pumpingRoutes)
 app.use('/api/medicine', medicineRoutes)
 app.use('/api/settings', settingsRoutes)
 app.use('/api/quick', quickRoutes)
+app.use('/api/family', familyRoutes)
+app.use('/api/admin', adminRoutes)
 app.use('/api/stats', statsRoutes)
 app.use('/api/records', recordsRoutes)
 
@@ -113,5 +117,5 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log('   前端: 未构建 — 本地请另开终端 cd frontend && npm run dev')
     console.log('         然后浏览器打开 http://localhost:5173')
   }
-  console.log('   API: /api/auth /api/feeding /api/diaper /api/sleep /api/temperature /api/pumping /api/medicine /api/settings /api/quick /api/stats /api/records')
+  console.log('   API: /api/auth /api/family /api/admin /api/feeding /api/diaper /api/sleep /api/temperature /api/pumping /api/medicine /api/settings /api/quick /api/stats /api/records')
 })

@@ -87,6 +87,23 @@ export const useAuthStore = defineStore('auth', () => {
     saveToStorage()
   }
 
+  function applyFamilyProfile(family) {
+    if (!family) return
+    if (family.code) familyCode.value = family.code
+    if (family.babyName) babyName.value = family.babyName
+    if (family.birthDate) birthDate.value = family.birthDate
+    if (family.gender) gender.value = family.gender === 'girl' ? 'girl' : 'boy'
+    if (typeof family.daysSinceBirth === 'number') {
+      daysSinceBirth.value = family.daysSinceBirth
+    } else if (family.birthDate) {
+      daysSinceBirth.value = Math.max(
+        0,
+        Math.floor((Date.now() - new Date(family.birthDate).getTime()) / (1000 * 60 * 60 * 24))
+      )
+    }
+    saveToStorage()
+  }
+
   function logout() {
     familyCode.value = ''
     memberId.value = 0
@@ -112,6 +129,7 @@ export const useAuthStore = defineStore('auth', () => {
     getAuthHeaders,
     login,
     setGender,
+    applyFamilyProfile,
     logout,
   }
 })
