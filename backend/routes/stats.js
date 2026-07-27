@@ -8,7 +8,7 @@ import {
   getFeedingRef,
   getSleepRef,
   TEMP_REF,
-} from '../data/reference.js'
+} from '../lib/reference.js'
 
 const router = Router()
 router.use(authMiddleware)
