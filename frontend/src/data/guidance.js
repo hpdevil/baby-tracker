@@ -1,0 +1,133 @@
+/** 权威育儿参考 — WHO / AAP / 中国新生儿保健实践（简化供家庭参考） */
+
+export const TEMP_REF = {
+  normalMin: 36.0,
+  normalMax: 37.2,
+  lowFever: 37.3,
+  fever: 38.0,
+  source: '腋温 · 中国儿科常用标准',
+}
+
+export const SLEEP_POSITIONS = {
+  supine: '仰卧',
+  side: '侧卧',
+  prone: '俯卧',
+}
+
+export function getFeedingGuidance(ageDays) {
+  if (ageDays <= 7) {
+    return {
+      hint: '8-12次/天 · 30-60ml/次',
+      detail: '新生儿胃容量小，按需喂养。母乳 2-3 小时一次，配方奶起步约 30-60ml/次（AAP）。',
+      interval: '2-3小时',
+      feedsPerDay: '8-12次',
+      perFeed: '30-60ml',
+      dailyMlMin: 400,
+      dailyMlMax: 600,
+    }
+  }
+  if (ageDays <= 28) {
+    return {
+      hint: '6-10次/天 · 约 120ml/kg/天',
+      detail: '配方奶总量约 120-150ml/kg/天，每次 90-120ml。观察饥饿信号，不必严格定时（WHO 弹性按需）。',
+      interval: '2.5-3.5小时',
+      feedsPerDay: '6-10次',
+      perFeed: '90-120ml',
+      dailyMlMin: 500,
+      dailyMlMax: 750,
+    }
+  }
+  if (ageDays <= 90) {
+    return {
+      hint: '6-8次/天 · 120-150ml/次',
+      detail: '配方奶间隔约 2.5-4 小时，母乳可更频。每日总量因体重而异，以体重增长和尿量为参考。',
+      interval: '2.5-4小时',
+      feedsPerDay: '6-8次',
+      perFeed: '120-150ml',
+      dailyMlMin: 600,
+      dailyMlMax: 900,
+    }
+  }
+  return {
+    hint: '5-7次/天 · 150-180ml/次',
+    detail: '3 月龄后喂奶间隔可逐渐延长，仍以按需为主，关注体重曲线是否在 WHO 合理范围。',
+    interval: '3-4小时',
+    feedsPerDay: '5-7次',
+    perFeed: '150-180ml',
+    dailyMlMin: 700,
+    dailyMlMax: 1000,
+  }
+}
+
+export function getSleepGuidance(ageDays) {
+  if (ageDays <= 90) {
+    return {
+      hint: '全天 14-17h · 仰卧最安全',
+      detail: 'AAP 建议仰卧睡、硬质床垫、同房不同床。清醒间隔约 45-90 分钟，勿过度叫醒喂奶。',
+      totalHours: '14-17小时',
+      position: '仰卧（AAP 推荐）',
+      wakeWindow: '45-90分钟',
+      dailyMin: 14 * 60,
+      dailyMax: 17 * 60,
+    }
+  }
+  if (ageDays <= 180) {
+    return {
+      hint: '全天 12-16h · 夜间渐长',
+      detail: '3-6 月龄夜间睡眠逐渐延长，白天 2-3 个小睡。持续仰卧，避免柔软被褥和过热。',
+      totalHours: '12-16小时',
+      position: '仰卧（AAP 推荐）',
+      wakeWindow: '1-2小时',
+      dailyMin: 12 * 60,
+      dailyMax: 16 * 60,
+    }
+  }
+  return {
+    hint: '全天 12-15h',
+    detail: '建立规律作息，睡前固定仪式。仍建议仰卧至 1 岁，以降低 SIDS 风险。',
+    totalHours: '12-15小时',
+    position: '仰卧（AAP 推荐）',
+    wakeWindow: '2-3小时',
+    dailyMin: 12 * 60,
+    dailyMax: 15 * 60,
+  }
+}
+
+export function getTempGuidance() {
+  return {
+    hint: '腋温 36.0-37.2°C 正常',
+    detail: '≥38.0°C 为发热，3 月龄以下发热建议及时就医。测量前擦干腋下，夹紧 5 分钟。',
+    normal: '36.0-37.2°C',
+    fever: '≥38.0°C',
+  }
+}
+
+export function getDiaperGuidance(ageDays) {
+  if (ageDays <= 28) {
+    return { hint: '大便 3-4次/天属常见', detail: '新生儿大便次数多、稀糊状正常。若便稀如水、带血或精神差需就医。' }
+  }
+  return { hint: '大便 1-3次/天', detail: '随月龄增加次数减少。母乳喂养儿大便通常偏稀、金黄。' }
+}
+
+export function tempStatus(value) {
+  if (value == null) return null
+  if (value >= TEMP_REF.fever) return { level: 'alert', label: '发热', color: 'alert' }
+  if (value >= TEMP_REF.lowFever) return { level: 'warn', label: '低热', color: 'warn' }
+  return { level: 'safe', label: '正常', color: 'safe' }
+}
+
+export function compareFeedingToday(totalMl, ageDays) {
+  const g = getFeedingGuidance(ageDays)
+  if (!totalMl) return { text: `参考 ${g.dailyMlMin}-${g.dailyMlMax}ml/天`, level: 'neutral' }
+  if (totalMl < g.dailyMlMin * 0.7) return { text: '今日偏少，留意饥饿信号', level: 'warn' }
+  if (totalMl > g.dailyMlMax * 1.3) return { text: '今日偏多，结合体重判断', level: 'warn' }
+  return { text: '今日量在参考范围内', level: 'safe' }
+}
+
+export function compareSleepToday(minutes, ageDays) {
+  const g = getSleepGuidance(ageDays)
+  if (!minutes) return { text: `参考 ${g.totalHours}/天`, level: 'neutral' }
+  if (minutes < g.dailyMin * 0.7) return { text: '今日睡眠偏少', level: 'warn' }
+  if (minutes > g.dailyMax * 1.2) return { text: '今日睡眠充足', level: 'safe' }
+  return { text: '今日睡眠在参考范围', level: 'safe' }
+}

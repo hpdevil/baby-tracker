@@ -3,6 +3,6 @@ dist/
 .env
 backend/.env
 backend/data/
-data/
+/data/
 *.db
 .DS_Store
