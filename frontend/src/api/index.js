@@ -1,0 +1,116 @@
+import axios from 'axios'
+import { useAuthStore } from '../stores/auth'
+
+/** 开发走 Vite 代理；生产（Docker/同源）统一 /api */
+function resolveApiBase() {
+  if (import.meta.env.VITE_API_BASE) return import.meta.env.VITE_API_BASE
+  if (typeof window === 'undefined') return '/api'
+  if (import.meta.env.DEV && window.location.port === '5173') return '/api'
+  if (!import.meta.env.DEV) return '/api'
+  return `http://${window.location.hostname}:5252/api`
+}
+
+const api = axios.create({
+  baseURL: resolveApiBase(),
+  timeout: 15000,
+})
+
+api.interceptors.request.use((config) => {
+  const headers = useAuthStore().getAuthHeaders()
+  if (headers) {
+    Object.assign(config.headers, headers)
+  }
+  return config
+})
+
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const msg = err.response?.data?.error
+    if (msg) {
+      err.message = msg
+    } else if (err.code === 'ERR_NETWORK' || !err.response) {
+      err.message = '无法连接服务器，请确认 backend 已启动 (nvm use 22 && npm run dev)'
+    } else if (err.response?.status === 404) {
+      err.message = '接口不存在，请重启 backend 服务后再试'
+    } else if (err.response?.status === 401) {
+      err.message = '登录已失效，请重新输入家庭暗号'
+    }
+    return Promise.reject(err)
+  }
+)
+
+export async function checkApiHealth() {
+  try {
+    await api.get('/health', { timeout: 5000 })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export default api
+
+export const authApi = {
+  login: (data) => api.post('/auth/login', data),
+}
+
+export const feedingApi = {
+  getLast: () => api.get('/feeding/last'),
+  getToday: () => api.get('/feeding/today'),
+  create: (data) => api.post('/feeding', data),
+  update: (id, data) => api.put(`/feeding/${id}`, data),
+  remove: (id) => api.delete(`/feeding/${id}`),
+}
+
+export const diaperApi = {
+  create: (data) => api.post('/diaper', data),
+  update: (id, data) => api.put(`/diaper/${id}`, data),
+  remove: (id) => api.delete(`/diaper/${id}`),
+}
+
+export const sleepApi = {
+  getActive: () => api.get('/sleep/active'),
+  start: () => api.post('/sleep/start'),
+  end: (id, data) => api.post(`/sleep/${id}/end`, data),
+  create: (data) => api.post('/sleep', data),
+  remove: (id) => api.delete(`/sleep/${id}`),
+}
+
+export const temperatureApi = {
+  create: (data) => api.post('/temperature', data),
+  update: (id, data) => api.put(`/temperature/${id}`, data),
+  remove: (id) => api.delete(`/temperature/${id}`),
+}
+
+export const pumpingApi = {
+  create: (data) => api.post('/pumping', data),
+  update: (id, data) => api.put(`/pumping/${id}`, data),
+  remove: (id) => api.delete(`/pumping/${id}`),
+}
+
+export const medicineApi = {
+  presets: () => api.get('/medicine/presets'),
+  create: (data) => api.post('/medicine', data),
+  update: (id, data) => api.put(`/medicine/${id}`, data),
+  remove: (id) => api.delete(`/medicine/${id}`),
+}
+
+export const settingsApi = {
+  get: () => api.get('/settings'),
+  update: (data) => api.patch('/settings', data),
+}
+
+export const recordsApi = {
+  getToday: () => api.get('/records/today'),
+}
+
+export const statsApi = {
+  feeding: (days) => api.get('/stats/feeding', { params: { days } }),
+  diaper: (days) => api.get('/stats/diaper', { params: { days } }),
+  sleep: (days) => api.get('/stats/sleep', { params: { days } }),
+  temperature: (days) => api.get('/stats/temperature', { params: { days } }),
+  growth: () => api.get('/stats/growth'),
+  addGrowth: (data) => api.post('/stats/growth', data),
+  removeGrowth: (id) => api.delete(`/stats/growth/${id}`),
+}

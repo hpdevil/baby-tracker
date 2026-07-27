@@ -1,0 +1,195 @@
+import { DatabaseSync } from 'node:sqlite'
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'baby_tracker.db')
+const dataDir = path.dirname(dbPath)
+
+fs.mkdirSync(dataDir, { recursive: true, mode: 0o777 })
+
+function cleanStaleFiles() {
+  for (const suffix of ['-wal', '-shm', '-journal']) {
+    try {
+      fs.unlinkSync(dbPath + suffix)
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function assertWritable() {
+  const probe = path.join(dataDir, '.write_probe')
+  fs.writeFileSync(probe, 'ok')
+  fs.unlinkSync(probe)
+}
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS family (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE NOT NULL,
+    baby_name TEXT NOT NULL DEFAULT '宝宝',
+    birth_date TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    role TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(family_id, role)
+  );
+
+  CREATE TABLE IF NOT EXISTS feeding_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    type TEXT NOT NULL CHECK(type IN ('breast_milk', 'formula', 'pumped_milk')),
+    amount REAL,
+    duration INTEGER,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS diaper_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    type TEXT NOT NULL CHECK(type IN ('pee', 'poop', 'both')),
+    color TEXT,
+    texture TEXT,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS sleep_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    start_time TEXT NOT NULL,
+    end_time TEXT,
+    duration INTEGER,
+    position TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS temperature_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    value REAL NOT NULL,
+    method TEXT DEFAULT 'armpit',
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS notification_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    type TEXT NOT NULL,
+    threshold_hours REAL NOT NULL,
+    sent_date TEXT NOT NULL,
+    sent_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(family_id, type, sent_date, threshold_hours)
+  );
+
+  CREATE TABLE IF NOT EXISTS growth_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    record_date TEXT NOT NULL,
+    weight REAL,
+    height REAL,
+    head_circumference REAL,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(family_id, record_date)
+  );
+
+  CREATE TABLE IF NOT EXISTS pumping_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    amount_left REAL,
+    amount_right REAL,
+    amount_total REAL NOT NULL,
+    duration INTEGER,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS medicine_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'supplement' CHECK(category IN ('medicine', 'supplement')),
+    dose TEXT,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_diaper_family_ts ON diaper_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_sleep_family_ts ON sleep_records(family_id, start_time DESC);
+  CREATE INDEX IF NOT EXISTS idx_temp_family_ts ON temperature_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_growth_family_date ON growth_records(family_id, record_date DESC);
+  CREATE INDEX IF NOT EXISTS idx_pumping_family_ts ON pumping_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_medicine_family_ts ON medicine_records(family_id, timestamp DESC);
+`
+
+function runMigrations(db) {
+  const migrations = [
+    'ALTER TABLE sleep_records ADD COLUMN position TEXT',
+    'ALTER TABLE family ADD COLUMN notify_new_record INTEGER NOT NULL DEFAULT 0',
+  ]
+  for (const sql of migrations) {
+    try { db.exec(sql) } catch { /* column exists */ }
+  }
+}
+
+function openAndInit(attempt = 1) {
+  try {
+    assertWritable()
+    cleanStaleFiles()
+
+    const db = new DatabaseSync(dbPath, { timeout: 10000 })
+    const journalMode = process.env.SQLITE_JOURNAL_MODE || 'MEMORY'
+    db.exec(`PRAGMA journal_mode = ${journalMode}`)
+    db.exec('PRAGMA foreign_keys = ON')
+    db.exec('PRAGMA synchronous = NORMAL')
+    db.exec(SCHEMA)
+    runMigrations(db)
+
+    console.log(`[DB] 就绪 journal=${journalMode} path=${dbPath}`)
+    return db
+  } catch (err) {
+    console.error(`[DB] 初始化失败 (第 ${attempt} 次):`, err.message)
+
+    if (attempt === 1) {
+      console.warn('[DB] 清理损坏数据库后重试…')
+      try {
+        fs.unlinkSync(dbPath)
+      } catch {
+        /* ignore */
+      }
+      cleanStaleFiles()
+      return openAndInit(2)
+    }
+
+    console.error(`[DB] 数据目录: ${dataDir}`)
+    console.error('[DB] 请在服务器执行: rm -rf data/* && docker compose up -d --build')
+    throw err
+  }
+}
+
+const db = openAndInit()
+
+export default db

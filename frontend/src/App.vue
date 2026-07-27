@@ -1,0 +1,79 @@
+<script setup>
+import { onMounted } from 'vue'
+import { useThemeStore } from './stores/theme'
+
+const theme = useThemeStore()
+
+onMounted(() => {
+  theme.load()
+})
+</script>
+
+<template>
+  <router-view />
+</template>
+
+<style>
+.van-tabbar {
+  background: color-mix(in srgb, var(--app-surface) 95%, transparent) !important;
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--app-border) !important;
+}
+.van-tabbar-item {
+  color: var(--app-muted) !important;
+}
+.van-tabbar-item--active {
+  color: var(--app-cocoa) !important;
+}
+.van-tabbar-item__text {
+  font-weight: 700 !important;
+}
+.van-button--primary {
+  background: var(--app-primary) !important;
+  border-color: var(--app-primary) !important;
+  color: var(--app-on-primary) !important;
+  font-weight: 700 !important;
+}
+.van-button--primary:active {
+  opacity: 1 !important;
+  filter: brightness(0.88);
+}
+.van-popup {
+  background: var(--app-bg) !important;
+}
+.van-field {
+  background: var(--app-surface) !important;
+  color: var(--app-cocoa) !important;
+}
+.van-field__label {
+  color: var(--app-cocoa) !important;
+  font-weight: 700 !important;
+}
+.van-field__control {
+  color: var(--app-cocoa) !important;
+  font-weight: 600 !important;
+}
+.van-cell {
+  background: var(--app-surface) !important;
+  color: var(--app-cocoa) !important;
+}
+.app-toast--fail.van-toast {
+  background: var(--app-status-alert-bg) !important;
+  color: var(--app-status-alert) !important;
+  border: 1.5px solid color-mix(in srgb, var(--app-status-alert) 35%, transparent);
+}
+.app-toast--fail.van-toast .van-toast__text,
+.app-toast--fail.van-toast .van-icon {
+  color: var(--app-status-alert) !important;
+}
+
+.app-toast--success.van-toast {
+  background: var(--app-status-safe-bg) !important;
+  color: var(--app-status-safe) !important;
+  border: 1.5px solid color-mix(in srgb, var(--app-status-safe) 35%, transparent);
+}
+.app-toast--success.van-toast .van-toast__text,
+.app-toast--success.van-toast .van-icon {
+  color: var(--app-status-safe) !important;
+}
+</style>

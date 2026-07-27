@@ -1,0 +1,22 @@
+services:
+  baby-tracker:
+    build: .
+    image: baby-tracker:latest
+    container_name: baby-tracker
+    restart: unless-stopped
+    user: "0:0"
+    ports:
+      - "${PORT:-5252}:5252"
+    environment:
+      PORT: 5252
+      SQLITE_JOURNAL_MODE: MEMORY
+    volumes:
+      - ./data:/data
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5252/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

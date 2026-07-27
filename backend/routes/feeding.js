@@ -1,0 +1,144 @@
+import { Router } from 'express'
+import dayjs from 'dayjs'
+import db from '../db/database.js'
+import { authMiddleware } from '../middleware/auth.js'
+import { notifyNewRecord } from '../services/notification.js'
+import { checkFeedingReminder } from '../services/feedingReminder.js'
+
+const router = Router()
+router.use(authMiddleware)
+
+const TYPE_LABELS = {
+  breast_milk: '母乳亲喂',
+  formula: '奶粉',
+  pumped_milk: '瓶喂母乳',
+}
+
+router.get('/last', (req, res) => {
+  const last = db
+    .prepare(
+      `SELECT * FROM feeding_records
+       WHERE family_id = ?
+       ORDER BY timestamp DESC LIMIT 1`
+    )
+    .get(req.family.id)
+
+  if (!last) {
+    return res.json({ last: null, status: null })
+  }
+
+  const deltaHours = dayjs().diff(dayjs(last.timestamp), 'minute') / 60
+  const reminder = checkFeedingReminder(req.family.id, req.family.baby_name)
+
+  res.json({
+    last: {
+      id: last.id,
+      timestamp: last.timestamp,
+      type: last.type,
+      amount: last.amount,
+      duration: last.duration,
+      remark: last.remark,
+    },
+    deltaHours: Math.round(deltaHours * 10) / 10,
+    reminder,
+  })
+})
+
+router.get('/today', (req, res) => {
+  const today = dayjs().format('YYYY-MM-DD')
+  const records = db
+    .prepare(
+      `SELECT f.*, m.role as member_role FROM feeding_records f
+       LEFT JOIN members m ON f.member_id = m.id
+       WHERE f.family_id = ? AND date(f.timestamp) = ?
+       ORDER BY f.timestamp DESC`
+    )
+    .all(req.family.id, today)
+
+  const totalMl = records.reduce((sum, r) => sum + (r.amount || 0), 0)
+  const count = records.length
+
+  res.json({ records, totalMl, count })
+})
+
+router.post('/', async (req, res) => {
+  const { timestamp, type, amount, duration, remark } = req.body
+
+  if (!timestamp || !type) {
+    return res.status(400).json({ error: '请填写喂奶时间和类型' })
+  }
+
+  if (!['breast_milk', 'formula', 'pumped_milk'].includes(type)) {
+    return res.status(400).json({ error: '无效的喂奶类型' })
+  }
+
+  const result = db
+    .prepare(
+      `INSERT INTO feeding_records (family_id, member_id, timestamp, type, amount, duration, remark)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      req.family.id,
+      req.member.id,
+      timestamp,
+      type,
+      amount ?? null,
+      duration ?? null,
+      remark ?? null
+    )
+
+  const record = db
+    .prepare('SELECT * FROM feeding_records WHERE id = ?')
+    .get(result.lastInsertRowid)
+
+  const summary =
+    type === 'breast_milk'
+      ? `母乳亲喂 ${duration ? duration + '分钟' : ''}${remark ? ' · ' + remark : ''}`
+      : `${TYPE_LABELS[type]} ${amount}ml${remark ? ' · ' + remark : ''}`
+
+  notifyNewRecord(req.family.baby_name, req.member.role, '喂奶', summary, req.family).catch(console.error)
+
+  res.status(201).json(record)
+})
+
+router.put('/:id', (req, res) => {
+  const existing = db
+    .prepare('SELECT * FROM feeding_records WHERE id = ? AND family_id = ?')
+    .get(req.params.id, req.family.id)
+  if (!existing) return res.status(404).json({ error: '记录不存在' })
+
+  const { timestamp, type, amount, duration, remark } = req.body
+  const nextType = type || existing.type
+  if (!['breast_milk', 'formula', 'pumped_milk'].includes(nextType)) {
+    return res.status(400).json({ error: '无效的喂奶类型' })
+  }
+
+  db.prepare(
+    `UPDATE feeding_records SET timestamp = ?, type = ?, amount = ?, duration = ?, remark = ?
+     WHERE id = ?`
+  ).run(
+    timestamp || existing.timestamp,
+    nextType,
+    amount !== undefined ? amount : existing.amount,
+    duration !== undefined ? duration : existing.duration,
+    remark !== undefined ? remark : existing.remark,
+    existing.id
+  )
+
+  res.json(db.prepare('SELECT * FROM feeding_records WHERE id = ?').get(existing.id))
+})
+
+router.delete('/:id', (req, res) => {
+  const record = db
+    .prepare('SELECT * FROM feeding_records WHERE id = ? AND family_id = ?')
+    .get(req.params.id, req.family.id)
+
+  if (!record) {
+    return res.status(404).json({ error: '记录不存在' })
+  }
+
+  db.prepare('DELETE FROM feeding_records WHERE id = ?').run(req.params.id)
+  res.json({ success: true })
+})
+
+export default router

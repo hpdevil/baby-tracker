@@ -1,0 +1,53 @@
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import {
+  Button,
+  Dialog,
+  Field,
+  Popup,
+  Radio,
+  RadioGroup,
+  Tabbar,
+  TabbarItem,
+  Toast,
+  SwipeCell,
+  TimePicker,
+  Loading,
+  setToastDefaultOptions,
+} from 'vant'
+import 'vant/lib/index.css'
+import '@vant/touch-emulator'
+
+import App from './App.vue'
+import router from './router'
+import { useAuthStore } from './stores/auth'
+import './style.css'
+
+const app = createApp(App)
+const pinia = createPinia()
+
+app.use(pinia)
+// 必须在 router 启动前恢复登录态，否则路由守卫和 API 请求都会缺少认证信息
+useAuthStore().loadFromStorage()
+app.use(router)
+app.use(Button)
+app.use(Field)
+app.use(Popup)
+app.use(Radio)
+app.use(RadioGroup)
+app.use(Tabbar)
+app.use(TabbarItem)
+app.use(Toast)
+app.use(Dialog)
+app.use(SwipeCell)
+
+setToastDefaultOptions({
+  duration: 2500,
+  forbidClick: true,
+})
+setToastDefaultOptions('fail', { className: 'app-toast--fail' })
+setToastDefaultOptions('success', { className: 'app-toast--success' })
+app.use(TimePicker)
+app.use(Loading)
+
+app.mount('#app')
