@@ -163,15 +163,18 @@ router.get('/growth', (req, res) => {
 router.post('/growth', (req, res) => {
   const { recordDate, weight, height, headCircumference, remark } = req.body
   if (!recordDate) return res.status(400).json({ error: '请填写日期' })
+  if (weight == null && height == null && headCircumference == null) {
+    return res.status(400).json({ error: '请至少填写体重或身长' })
+  }
 
   db.prepare(
     `INSERT INTO growth_records (family_id, member_id, record_date, weight, height, head_circumference, remark)
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(family_id, record_date) DO UPDATE SET
-       weight = excluded.weight,
-       height = excluded.height,
-       head_circumference = excluded.head_circumference,
-       remark = excluded.remark`
+       weight = COALESCE(excluded.weight, growth_records.weight),
+       height = COALESCE(excluded.height, growth_records.height),
+       head_circumference = COALESCE(excluded.head_circumference, growth_records.head_circumference),
+       remark = COALESCE(excluded.remark, growth_records.remark)`
   ).run(
     req.family.id,
     req.member.id,

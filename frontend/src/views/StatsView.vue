@@ -263,15 +263,31 @@ async function loadStats() {
 }
 
 async function saveGrowth() {
-  await statsApi.addGrowth({
-    recordDate: growthForm.value.recordDate,
-    weight: growthForm.value.weight ? Number(growthForm.value.weight) : null,
-    height: growthForm.value.height ? Number(growthForm.value.height) : null,
-  })
-  showGrowthForm.value = false
-  growthForm.value = { recordDate: new Date().toISOString().slice(0, 10), weight: '', height: '' }
-  const { data } = await statsApi.growth()
-  growth.value = data
+  const weight = growthForm.value.weight !== '' && growthForm.value.weight != null
+    ? Number(growthForm.value.weight)
+    : null
+  const height = growthForm.value.height !== '' && growthForm.value.height != null
+    ? Number(growthForm.value.height)
+    : null
+  if (weight == null && height == null) {
+    const { showToast } = await import('vant')
+    showToast('请至少填写体重或身长')
+    return
+  }
+  try {
+    await statsApi.addGrowth({
+      recordDate: growthForm.value.recordDate,
+      weight: Number.isFinite(weight) ? weight : null,
+      height: Number.isFinite(height) ? height : null,
+    })
+    showGrowthForm.value = false
+    growthForm.value = { recordDate: new Date().toISOString().slice(0, 10), weight: '', height: '' }
+    const { data } = await statsApi.growth()
+    growth.value = data
+  } catch (err) {
+    const { showFailToast } = await import('vant')
+    showFailToast(err.message || '保存失败')
+  }
 }
 
 watch([days, () => theme.isDark], loadStats)
@@ -366,8 +382,11 @@ onMounted(loadStats)
 
         <!-- 身长 -->
         <div class="stat-card">
-          <h3 class="stat-card__title">身长 · WHO {{ growthGenderLabel }}</h3>
-          <p class="stat-card__ref">与体重同步记录，观察生长趋势是否在参考带内</p>
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="stat-card__title">身长 · WHO {{ growthGenderLabel }}</h3>
+            <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showGrowthForm = true">+ 记录</button>
+          </div>
+          <p class="stat-card__ref">可与体重一起填，也可只记身长；观察是否在参考带内</p>
           <div class="stat-card__chart stat-card__chart--tall">
             <Line :data="growthHeightChart" :options="growthLegendOptions" />
           </div>
@@ -381,10 +400,38 @@ onMounted(loadStats)
     <van-popup v-model:show="showGrowthForm" position="bottom" round>
       <div class="p-5 pb-8 safe-bottom bg-warm">
         <h3 class="text-center font-bold text-cocoa mb-4">记录成长数据</h3>
+        <p class="text-xs font-medium text-muted text-center mb-4">体重、身长可同时填，也可只填一项</p>
         <div class="space-y-3">
-          <input v-model="growthForm.recordDate" type="date" class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold" />
-          <van-field v-model="growthForm.weight" type="digit" label="体重 kg" placeholder="如 4.5" />
-          <van-field v-model="growthForm.height" type="digit" label="身长 cm" placeholder="如 55" />
+          <label class="block">
+            <span class="text-sm font-semibold text-muted px-1">日期</span>
+            <input
+              v-model="growthForm.recordDate"
+              type="date"
+              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold"
+            />
+          </label>
+          <label class="block">
+            <span class="text-sm font-semibold text-muted px-1">体重 kg</span>
+            <input
+              v-model="growthForm.weight"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="如 4.5"
+              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold"
+            />
+          </label>
+          <label class="block">
+            <span class="text-sm font-semibold text-muted px-1">身长 cm</span>
+            <input
+              v-model="growthForm.height"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="如 55.5"
+              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold"
+            />
+          </label>
         </div>
         <van-button type="primary" block round class="!mt-4 !h-12 !font-bold" @click="saveGrowth">保存</van-button>
       </div>
