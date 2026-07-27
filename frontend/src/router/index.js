@@ -9,6 +9,12 @@ const routes = [
     meta: { guest: true },
   },
   {
+    path: '/q/:token/:action',
+    name: 'quick-nfc',
+    component: () => import('../views/QuickNfcView.vue'),
+    meta: { public: true },
+  },
+  {
     path: '/',
     component: () => import('../layouts/MainLayout.vue'),
     meta: { requiresAuth: true },
@@ -26,6 +32,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  if (to.meta.public) return true
   const auth = useAuthStore()
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return { name: 'login' }

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showFailToast } from 'vant'
 import { useAuthStore } from '../stores/auth'
@@ -12,8 +12,22 @@ const auth = useAuthStore()
 const router = useRouter()
 const notifyNewRecord = ref(false)
 const gender = ref('boy')
+const barkConfigured = ref(true)
+const quickToken = ref('')
+const quickMemberRole = ref('妈妈')
 const loading = ref(false)
 const saving = ref(false)
+const testing = ref(false)
+
+const nfcLinks = computed(() => {
+  if (!quickToken.value || typeof window === 'undefined') return []
+  const base = `${window.location.origin}/q/${quickToken.value}`
+  return [
+    { key: 'formula', label: '奶粉', url: `${base}/formula` },
+    { key: 'pumped', label: '瓶喂母乳', url: `${base}/pumped` },
+    { key: 'diaper', label: '尿布', url: `${base}/diaper` },
+  ]
+})
 
 watch(() => props.show, async (v) => {
   if (!v) return
@@ -22,10 +36,14 @@ watch(() => props.show, async (v) => {
     const { data } = await settingsApi.get()
     notifyNewRecord.value = !!data.notifyNewRecord
     gender.value = data.gender === 'girl' ? 'girl' : 'boy'
+    barkConfigured.value = data.barkConfigured !== false
+    quickToken.value = data.quickToken || ''
+    quickMemberRole.value = data.quickMemberRole || '妈妈'
     if (data.gender) auth.setGender(gender.value)
   } catch {
     notifyNewRecord.value = false
     gender.value = auth.gender
+    barkConfigured.value = true
   } finally {
     loading.value = false
   }
@@ -60,6 +78,48 @@ async function setGender(next) {
   }
 }
 
+async function resetToken() {
+  try {
+    await showConfirmDialog({
+      title: '重置 NFC 链接？',
+      message: '旧标签将全部失效，需重新写入 / 绑定新链接到 NTAG。',
+    })
+  } catch {
+    return
+  }
+  saving.value = true
+  try {
+    const { data } = await settingsApi.update({ resetQuickToken: true })
+    quickToken.value = data.quickToken || ''
+    showSuccessToast('已生成新链接')
+  } catch (err) {
+    showFailToast(err.message || '重置失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function copyUrl(url) {
+  try {
+    await navigator.clipboard.writeText(url)
+    showSuccessToast('已复制')
+  } catch {
+    showFailToast('复制失败，请长按链接选中')
+  }
+}
+
+async function sendTestNotify() {
+  testing.value = true
+  try {
+    await settingsApi.testNotify()
+    showSuccessToast('测试推送已发送，请查看手机')
+  } catch (err) {
+    showFailToast(err.response?.data?.error || err.message || '推送失败')
+  } finally {
+    testing.value = false
+  }
+}
+
 async function logout() {
   try {
     await showConfirmDialog({
@@ -74,8 +134,8 @@ async function logout() {
 </script>
 
 <template>
-  <van-popup :show="show" position="bottom" round :style="{ maxHeight: '70vh' }" @update:show="emit('update:show', $event)">
-    <div class="p-5 pb-8 safe-bottom bg-warm">
+  <van-popup :show="show" position="bottom" round :style="{ maxHeight: '85vh' }" @update:show="emit('update:show', $event)">
+    <div class="p-5 pb-8 safe-bottom bg-warm overflow-y-auto" style="max-height: 80vh">
       <h2 class="text-lg font-bold text-center mb-1 text-cocoa">家庭设置</h2>
       <p class="text-center text-xs font-semibold text-muted mb-5">
         {{ auth.babyName }} · {{ auth.genderLabel }} · {{ auth.memberRole }} · 暗号已保存
@@ -111,6 +171,26 @@ async function logout() {
         </div>
 
         <div class="card p-4 mb-3">
+          <div class="text-sm font-bold text-cocoa mb-2">NFC 快捷（两套 × 3 张）</div>
+          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+            主卧 / 冲奶区一套，月嫂夜间区再贴一套相同标签。碰后打开大按钮页；记录记在「{{ quickMemberRole }}」名下。
+            iPhone：快捷指令 → 自动化 → NFC → 打开下方对应网址。
+          </p>
+          <div v-for="link in nfcLinks" :key="link.key" class="mb-2 last:mb-0">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-bold text-cocoa">{{ link.label }}</span>
+              <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="copyUrl(link.url)">复制</button>
+            </div>
+            <p class="text-[10px] font-medium text-muted break-all leading-relaxed bg-surface rounded-lg px-2 py-1.5 border border-border-soft">
+              {{ link.url }}
+            </p>
+          </div>
+          <van-button block round size="small" class="!h-10 !font-bold !mt-3" :disabled="saving" @click="resetToken">
+            重置链接（旧标签失效）
+          </van-button>
+        </div>
+
+        <div class="card p-4 mb-3">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <div class="text-sm font-bold text-cocoa">新记录推送到手机</div>
@@ -128,6 +208,27 @@ async function logout() {
               {{ notifyNewRecord ? '已开' : '已关' }}
             </button>
           </div>
+        </div>
+
+        <div class="card p-4 mb-3">
+          <div class="text-sm font-bold text-cocoa mb-1">Bark 推送</div>
+          <p v-if="!barkConfigured" class="text-xs font-medium text-status-alert mb-3 leading-relaxed">
+            服务器未配置 BARK_DEVICE_KEYS。请检查 /opt/baby-tracker/.env 后重启容器。
+          </p>
+          <p v-else class="text-xs font-medium text-muted mb-3 leading-relaxed">
+            喂奶超时始终推送；新记录需上方开关打开。可点下方按钮测一条。
+          </p>
+          <van-button
+            block
+            round
+            size="small"
+            class="!h-10 !font-bold"
+            :loading="testing"
+            :disabled="!barkConfigured"
+            @click="sendTestNotify"
+          >
+            发送测试通知
+          </van-button>
         </div>
 
         <div class="card p-4 mb-5">

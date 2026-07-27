@@ -99,6 +99,13 @@ export const medicineApi = {
 export const settingsApi = {
   get: () => api.get('/settings'),
   update: (data) => api.patch('/settings', data),
+  testNotify: () => api.post('/settings/test-notify'),
+}
+
+export const quickApi = {
+  meta: (token) => api.get(`/quick/meta/${encodeURIComponent(token)}`),
+  feeding: (data) => api.post('/quick/feeding', data),
+  diaper: (data) => api.post('/quick/diaper', data),
 }
 
 export const recordsApi = {

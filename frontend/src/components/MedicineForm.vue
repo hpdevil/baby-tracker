@@ -83,8 +83,8 @@ async function submit() {
       <div class="mb-3">
         <label class="label-text mb-2 block">类型</label>
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" class="py-3 rounded-xl text-sm font-bold btn-chip" :class="{ 'btn-chip--active': form.category === 'supplement' }" @click="form.category = 'supplement'">补剂</button>
-          <button type="button" class="py-3 rounded-xl text-sm font-bold btn-chip" :class="{ 'btn-chip--active': form.category === 'medicine' }" @click="form.category = 'medicine'">药品</button>
+          <button type="button" class="py-4 rounded-2xl text-base font-bold btn-chip min-h-14" :class="{ 'btn-chip--active': form.category === 'supplement' }" @click="form.category = 'supplement'">补剂</button>
+          <button type="button" class="py-4 rounded-2xl text-base font-bold btn-chip min-h-14" :class="{ 'btn-chip--active': form.category === 'medicine' }" @click="form.category = 'medicine'">药品</button>
         </div>
       </div>
 
@@ -95,7 +95,7 @@ async function submit() {
             v-for="p in PRESETS"
             :key="p"
             type="button"
-            class="px-3 py-1.5 rounded-full text-xs font-bold btn-chip"
+            class="px-4 py-2.5 rounded-full text-sm font-bold btn-chip min-h-10"
             :class="{ 'btn-chip--active': form.name === p }"
             @click="form.name = p"
           >

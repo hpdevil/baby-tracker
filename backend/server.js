@@ -23,6 +23,7 @@ import temperatureRoutes from './routes/temperature.js'
 import pumpingRoutes from './routes/pumping.js'
 import medicineRoutes from './routes/medicine.js'
 import settingsRoutes from './routes/settings.js'
+import quickRoutes from './routes/quick.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
 import { requestLogger, logRequestStart } from './middleware/logger.js'
 import './db/database.js'
@@ -57,6 +58,7 @@ app.use('/api/temperature', temperatureRoutes)
 app.use('/api/pumping', pumpingRoutes)
 app.use('/api/medicine', medicineRoutes)
 app.use('/api/settings', settingsRoutes)
+app.use('/api/quick', quickRoutes)
 app.use('/api/stats', statsRoutes)
 app.use('/api/records', recordsRoutes)
 
@@ -111,5 +113,5 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log('   前端: 未构建 — 本地请另开终端 cd frontend && npm run dev')
     console.log('         然后浏览器打开 http://localhost:5173')
   }
-  console.log('   API: /api/auth /api/feeding /api/diaper /api/sleep /api/temperature /api/pumping /api/medicine /api/settings /api/stats /api/records')
+  console.log('   API: /api/auth /api/feeding /api/diaper /api/sleep /api/temperature /api/pumping /api/medicine /api/settings /api/quick /api/stats /api/records')
 })

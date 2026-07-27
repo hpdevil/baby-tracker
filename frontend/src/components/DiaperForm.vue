@@ -87,7 +87,7 @@ async function submit() {
             v-for="t in types"
             :key="t.key"
             type="button"
-            class="py-4 rounded-xl text-sm font-bold btn-chip text-btn-diaper-text"
+            class="py-5 rounded-2xl text-base font-bold btn-chip text-btn-diaper-text min-h-14"
             :class="{ 'btn-chip--active': form.type === t.key }"
             @click="form.type = t.key"
           >
@@ -110,7 +110,7 @@ async function submit() {
             v-for="c in colorHints"
             :key="c"
             type="button"
-            class="px-3 py-1.5 rounded-full text-xs font-bold btn-chip"
+            class="px-4 py-2.5 rounded-full text-sm font-bold btn-chip min-h-10"
             :class="{ 'btn-chip--active': form.color === c }"
             @click="form.color = c"
           >
@@ -126,7 +126,7 @@ async function submit() {
             v-for="t in textureHints"
             :key="t"
             type="button"
-            class="px-3 py-1.5 rounded-full text-xs font-bold btn-chip"
+            class="px-4 py-2.5 rounded-full text-sm font-bold btn-chip min-h-10"
             :class="{ 'btn-chip--active': form.texture === t }"
             @click="form.texture = t"
           >

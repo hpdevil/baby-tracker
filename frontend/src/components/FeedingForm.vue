@@ -179,7 +179,7 @@ onUnmounted(stopTimer)
             v-for="t in ['breast_milk', 'formula', 'pumped_milk']"
             :key="t"
             type="button"
-            class="flex-1 py-2.5 rounded-xl text-sm btn-chip"
+            class="flex-1 py-4 rounded-xl text-base font-bold btn-chip min-h-14"
             :class="{ 'btn-chip--active': form.type === t }"
             @click="form.type = t; stopTimer()"
           >
@@ -249,7 +249,7 @@ onUnmounted(stopTimer)
         <label class="label-text mb-2 block">毫升数 (ml)</label>
         <van-field
           v-model="form.amount"
-          type="digit"
+          type="number"
           placeholder="例如 120"
           class="!rounded-xl !bg-surface !border !border-border-soft"
           input-align="center"
@@ -260,7 +260,7 @@ onUnmounted(stopTimer)
             v-for="ml in [60, 90, 120, 150, 180]"
             :key="ml"
             type="button"
-            class="px-3 py-1.5 btn-action btn-action--milk rounded-full text-xs font-bold"
+            class="flex-1 min-w-[28%] px-3 py-3.5 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-12"
             @click="form.amount = String(ml)"
           >
             {{ ml }}ml
