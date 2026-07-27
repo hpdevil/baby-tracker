@@ -11,6 +11,7 @@ const emit = defineEmits(['update:show'])
 const auth = useAuthStore()
 const router = useRouter()
 const notifyNewRecord = ref(false)
+const gender = ref('boy')
 const loading = ref(false)
 const saving = ref(false)
 
@@ -20,8 +21,11 @@ watch(() => props.show, async (v) => {
   try {
     const { data } = await settingsApi.get()
     notifyNewRecord.value = !!data.notifyNewRecord
+    gender.value = data.gender === 'girl' ? 'girl' : 'boy'
+    if (data.gender) auth.setGender(gender.value)
   } catch {
     notifyNewRecord.value = false
+    gender.value = auth.gender
   } finally {
     loading.value = false
   }
@@ -34,6 +38,21 @@ async function toggleNotify() {
     const { data } = await settingsApi.update({ notifyNewRecord: next })
     notifyNewRecord.value = !!data.notifyNewRecord
     showSuccessToast(next ? '已开启新记录推送' : '已关闭新记录推送')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function setGender(next) {
+  if (gender.value === next) return
+  saving.value = true
+  try {
+    const { data } = await settingsApi.update({ gender: next })
+    gender.value = data.gender === 'girl' ? 'girl' : 'boy'
+    auth.setGender(gender.value)
+    showSuccessToast(gender.value === 'girl' ? '已设为女孩 · 统计将用 WHO 女孩曲线' : '已设为男孩 · 统计将用 WHO 男孩曲线')
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -59,11 +78,38 @@ async function logout() {
     <div class="p-5 pb-8 safe-bottom bg-warm">
       <h2 class="text-lg font-bold text-center mb-1 text-cocoa">家庭设置</h2>
       <p class="text-center text-xs font-semibold text-muted mb-5">
-        {{ auth.babyName }} · {{ auth.memberRole }} · 暗号已保存
+        {{ auth.babyName }} · {{ auth.genderLabel }} · {{ auth.memberRole }} · 暗号已保存
       </p>
 
       <div v-if="loading" class="py-8 text-center text-sm text-muted">加载中…</div>
       <template v-else>
+        <div class="card p-4 mb-3">
+          <div class="text-sm font-bold text-cocoa mb-2">宝宝性别</div>
+          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+            影响统计页身高体重的 WHO 参考曲线。已建档家庭可在此修改。
+          </p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
+              :class="{ 'btn-chip--active': gender === 'boy' }"
+              :disabled="saving"
+              @click="setGender('boy')"
+            >
+              男孩
+            </button>
+            <button
+              type="button"
+              class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
+              :class="{ 'btn-chip--active': gender === 'girl' }"
+              :disabled="saving"
+              @click="setGender('girl')"
+            >
+              女孩
+            </button>
+          </div>
+        </div>
+
         <div class="card p-4 mb-3">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">

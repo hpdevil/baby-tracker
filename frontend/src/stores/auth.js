@@ -9,6 +9,7 @@ export const useAuthStore = defineStore('auth', () => {
   const memberRole = ref('')
   const babyName = ref('宝宝')
   const birthDate = ref('')
+  const gender = ref('boy')
   const daysSinceBirth = ref(0)
 
   function loadFromStorage() {
@@ -21,6 +22,7 @@ export const useAuthStore = defineStore('auth', () => {
       memberRole.value = data.memberRole || data.role || ''
       babyName.value = data.babyName || '宝宝'
       birthDate.value = data.birthDate || ''
+      gender.value = data.gender === 'girl' ? 'girl' : 'boy'
       daysSinceBirth.value = data.daysSinceBirth || 0
       return !!(familyCode.value && memberId.value)
     } catch {
@@ -37,6 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
         memberRole: memberRole.value,
         babyName: babyName.value,
         birthDate: birthDate.value,
+        gender: gender.value,
         daysSinceBirth: daysSinceBirth.value,
       })
     )
@@ -57,18 +60,31 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const isLoggedIn = computed(() => !!familyCode.value && !!memberId.value)
+  const genderLabel = computed(() => (gender.value === 'girl' ? '女孩' : '男孩'))
 
-  async function login({ code, role, babyName: name, birthDate: bd }) {
+  async function login({ code, role, babyName: name, birthDate: bd, gender: g }) {
     const { default: api } = await import('../api/index.js')
-    const { data } = await api.post('/auth/login', { code, role, babyName: name, birthDate: bd })
+    const { data } = await api.post('/auth/login', {
+      code,
+      role,
+      babyName: name,
+      birthDate: bd,
+      gender: g,
+    })
     familyCode.value = data.family.code
     memberId.value = data.member.id
     memberRole.value = data.member.role
     babyName.value = data.family.babyName
     birthDate.value = data.family.birthDate
+    gender.value = data.family.gender === 'girl' ? 'girl' : 'boy'
     daysSinceBirth.value = data.family.daysSinceBirth
     saveToStorage()
     return data
+  }
+
+  function setGender(next) {
+    gender.value = next === 'girl' ? 'girl' : 'boy'
+    saveToStorage()
   }
 
   function logout() {
@@ -77,6 +93,7 @@ export const useAuthStore = defineStore('auth', () => {
     memberRole.value = ''
     babyName.value = '宝宝'
     birthDate.value = ''
+    gender.value = 'boy'
     daysSinceBirth.value = 0
     localStorage.removeItem(STORAGE_KEY)
   }
@@ -87,11 +104,14 @@ export const useAuthStore = defineStore('auth', () => {
     memberRole,
     babyName,
     birthDate,
+    gender,
+    genderLabel,
     daysSinceBirth,
     isLoggedIn,
     loadFromStorage,
     getAuthHeaders,
     login,
+    setGender,
     logout,
   }
 })

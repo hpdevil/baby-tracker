@@ -31,6 +31,7 @@ const SCHEMA = `
     code TEXT UNIQUE NOT NULL,
     baby_name TEXT NOT NULL DEFAULT '宝宝',
     birth_date TEXT NOT NULL,
+    gender TEXT NOT NULL DEFAULT 'boy',
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
@@ -149,6 +150,7 @@ function runMigrations(db) {
   const migrations = [
     'ALTER TABLE sleep_records ADD COLUMN position TEXT',
     'ALTER TABLE family ADD COLUMN notify_new_record INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE family ADD COLUMN gender TEXT NOT NULL DEFAULT 'boy'",
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }

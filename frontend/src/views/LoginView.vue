@@ -11,6 +11,7 @@ const code = ref('')
 const role = ref('妈妈')
 const babyName = ref('')
 const birthDate = ref('')
+const gender = ref('boy')
 const needSetup = ref(false)
 const loading = ref(false)
 
@@ -21,7 +22,7 @@ async function submit() {
     showToast('请填写家庭暗号和角色')
     return
   }
-  if (needSetup.value && (!babyName.value || !birthDate.value)) {
+  if (needSetup.value && (!babyName.value || !birthDate.value || !gender.value)) {
     showToast('首次使用请填写宝宝信息')
     return
   }
@@ -33,6 +34,7 @@ async function submit() {
       role: role.value,
       babyName: babyName.value || undefined,
       birthDate: birthDate.value || undefined,
+      gender: needSetup.value ? gender.value : undefined,
     })
     showSuccessToast({ message: '欢迎回来 ✓' })
     router.replace({ name: 'home' })
@@ -84,6 +86,28 @@ async function submit() {
           placeholder="如：金宝"
           class="!rounded-xl overflow-hidden shadow-sm"
         />
+        <div>
+          <label class="text-sm text-muted mb-2 block px-1">宝宝性别</label>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip"
+              :class="{ 'btn-chip--active': gender === 'boy' }"
+              @click="gender = 'boy'"
+            >
+              男孩
+            </button>
+            <button
+              type="button"
+              class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip"
+              :class="{ 'btn-chip--active': gender === 'girl' }"
+              @click="gender = 'girl'"
+            >
+              女孩
+            </button>
+          </div>
+          <p class="text-xs font-medium text-muted mt-2 px-1">用于身高体重 WHO 参考曲线</p>
+        </div>
         <van-field
           v-model="birthDate"
           label="出生日期"

@@ -20,6 +20,40 @@ export const WHO_BOY_HEIGHT = [
   { month: 6, p3: 63.3, p50: 67.6, p97: 71.9 },
 ]
 
+/** WHO 女婴体重-年龄（kg，P3/P50/P97） */
+export const WHO_GIRL_WEIGHT = [
+  { month: 0, p3: 2.4, p50: 3.2, p97: 4.2 },
+  { month: 1, p3: 3.2, p50: 4.2, p97: 5.5 },
+  { month: 2, p3: 3.9, p50: 5.1, p97: 6.6 },
+  { month: 3, p3: 4.5, p50: 5.8, p97: 7.5 },
+  { month: 4, p3: 5.0, p50: 6.4, p97: 8.2 },
+  { month: 5, p3: 5.4, p50: 6.9, p97: 8.8 },
+  { month: 6, p3: 5.7, p50: 7.3, p97: 9.3 },
+]
+
+/** WHO 女婴身长-年龄（cm，P3/P50/P97） */
+export const WHO_GIRL_HEIGHT = [
+  { month: 0, p3: 45.4, p50: 49.1, p97: 52.9 },
+  { month: 1, p3: 49.8, p50: 53.7, p97: 57.6 },
+  { month: 2, p3: 53.0, p50: 57.1, p97: 61.1 },
+  { month: 3, p3: 55.6, p50: 59.8, p97: 64.0 },
+  { month: 4, p3: 57.8, p50: 62.1, p97: 66.4 },
+  { month: 5, p3: 59.6, p50: 64.0, p97: 68.5 },
+  { month: 6, p3: 61.2, p50: 65.7, p97: 70.3 },
+]
+
+export function normalizeGender(gender) {
+  return gender === 'girl' ? 'girl' : 'boy'
+}
+
+export function getGrowthReference(gender) {
+  const g = normalizeGender(gender)
+  if (g === 'girl') {
+    return { gender: g, label: '女孩', weight: WHO_GIRL_WEIGHT, height: WHO_GIRL_HEIGHT }
+  }
+  return { gender: g, label: '男孩', weight: WHO_BOY_WEIGHT, height: WHO_BOY_HEIGHT }
+}
+
 /** 每日配方奶总量参考 ml/kg/天（AAP/WHO 弹性按需，约 120-150） */
 export function getFeedingRef(ageDays) {
   if (ageDays <= 7) return { minMlPerDay: 400, maxMlPerDay: 600, feedsPerDay: '8-12次', perFeed: '30-60ml/次', interval: '2-3小时' }

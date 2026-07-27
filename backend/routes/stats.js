@@ -3,8 +3,7 @@ import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import {
-  WHO_BOY_WEIGHT,
-  WHO_BOY_HEIGHT,
+  getGrowthReference,
   getFeedingRef,
   getSleepRef,
   TEMP_REF,
@@ -152,9 +151,12 @@ router.get('/growth', (req, res) => {
     ageMonths: Math.max(0, dayjs(r.record_date).diff(dayjs(birthDate), 'month', true)),
   }))
 
+  const growthRef = getGrowthReference(req.family.gender)
   res.json({
     records: ageMonths,
-    reference: { weight: WHO_BOY_WEIGHT, height: WHO_BOY_HEIGHT },
+    gender: growthRef.gender,
+    genderLabel: growthRef.label,
+    reference: { weight: growthRef.weight, height: growthRef.height },
   })
 })
 

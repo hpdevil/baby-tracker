@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import db from '../db/database.js'
+import { normalizeGender } from '../lib/reference.js'
 
 const router = Router()
 
 router.post('/login', (req, res) => {
-  const { code, role, babyName, birthDate } = req.body
+  const { code, role, babyName, birthDate, gender } = req.body
 
   if (!code || !role) {
     return res.status(400).json({ error: '请填写家庭暗号和您的角色' })
@@ -13,15 +14,16 @@ router.post('/login', (req, res) => {
   let family = db.prepare('SELECT * FROM family WHERE code = ?').get(code)
 
   if (!family) {
-    if (!babyName || !birthDate) {
+    if (!babyName || !birthDate || !gender) {
       return res.status(400).json({
-        error: '首次使用请填写宝宝姓名和出生日期',
+        error: '首次使用请填写宝宝姓名、性别和出生日期',
         needSetup: true,
       })
     }
+    const g = normalizeGender(gender)
     const result = db
-      .prepare('INSERT INTO family (code, baby_name, birth_date) VALUES (?, ?, ?)')
-      .run(code, babyName, birthDate)
+      .prepare('INSERT INTO family (code, baby_name, birth_date, gender) VALUES (?, ?, ?, ?)')
+      .run(code, babyName, birthDate, g)
     family = db.prepare('SELECT * FROM family WHERE id = ?').get(result.lastInsertRowid)
   }
 
@@ -40,7 +42,10 @@ router.post('/login', (req, res) => {
     (Date.now() - new Date(family.birth_date).getTime()) / (1000 * 60 * 60 * 24)
   )
 
-  console.log(`[LOGIN] ${code} / ${role} → 宝宝「${family.baby_name}」第 ${daysSinceBirth} 天`)
+  const familyGender = normalizeGender(family.gender)
+  console.log(
+    `[LOGIN] ${code} / ${role} → 宝宝「${family.baby_name}」${familyGender === 'girl' ? '女孩' : '男孩'} 第 ${daysSinceBirth} 天`
+  )
 
   res.json({
     family: {
@@ -48,6 +53,7 @@ router.post('/login', (req, res) => {
       code: family.code,
       babyName: family.baby_name,
       birthDate: family.birth_date,
+      gender: familyGender,
       daysSinceBirth,
     },
     member: { id: member.id, role: member.role },

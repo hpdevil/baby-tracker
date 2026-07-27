@@ -29,8 +29,9 @@ const feeding = ref({ data: [], reference: null })
 const diaper = ref({ data: [] })
 const sleep = ref({ data: [], reference: null })
 const temperature = ref({ data: [], reference: TEMP_REF })
-const growth = ref({ records: [], reference: { weight: [], height: [] } })
+const growth = ref({ records: [], reference: { weight: [], height: [] }, genderLabel: '男孩' })
 const loading = ref(true)
+const growthGenderLabel = computed(() => growth.value.genderLabel || auth.genderLabel || '男孩')
 
 const showGrowthForm = ref(false)
 const growthForm = ref({ recordDate: new Date().toISOString().slice(0, 10), weight: '', height: '' })
@@ -353,7 +354,7 @@ onMounted(loadStats)
           <!-- 体重 WHO -->
           <div class="stat-card">
             <div class="flex items-center justify-between mb-1">
-              <h3 class="stat-card__title">体重 · WHO 男孩</h3>
+              <h3 class="stat-card__title">体重 · WHO {{ growthGenderLabel }}</h3>
               <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showGrowthForm = true">+ 记录</button>
             </div>
             <p class="stat-card__ref">虚线 P3/P50/P97 参考曲线（0-6月）</p>
@@ -365,7 +366,7 @@ onMounted(loadStats)
 
         <!-- 身长 -->
         <div class="stat-card">
-          <h3 class="stat-card__title">身长 · WHO 男孩</h3>
+          <h3 class="stat-card__title">身长 · WHO {{ growthGenderLabel }}</h3>
           <p class="stat-card__ref">与体重同步记录，观察生长趋势是否在参考带内</p>
           <div class="stat-card__chart stat-card__chart--tall">
             <Line :data="growthHeightChart" :options="growthLegendOptions" />
