@@ -197,7 +197,7 @@ onMounted(async () => {
 
       <van-loading v-if="loading" class="flex justify-center py-10" />
 
-      <template v-else>
+      <template v-if="!loading">
         <MomentCard
           :status="status"
           :active-sleep="activeSleep"
@@ -205,9 +205,16 @@ onMounted(async () => {
           :feeding-hint="feedingGuide.hint"
           @end-sleep="openCreate('sleep')"
         />
+      </template>
 
-        <MedicineTodayCard :refresh-key="medRefreshKey" @changed="loadData" />
+      <!-- 始终挂载以便并行拉计划；仅用 v-show 控制与首页 loading 同步显示 -->
+      <MedicineTodayCard
+        v-show="!loading"
+        :refresh-key="medRefreshKey"
+        @changed="loadData"
+      />
 
+      <template v-if="!loading">
         <GuidanceHint :text="feedingGuide.detail" source="AAP/WHO 按需喂养" />
 
         <div v-if="alerts.length" class="soft-alerts">
