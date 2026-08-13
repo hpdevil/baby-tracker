@@ -26,11 +26,18 @@ function dateRange(days) {
   return labels
 }
 
+function parseDays(query) {
+  const n = parseInt(query, 10)
+  if (!Number.isFinite(n) || n < 1) return 7
+  return Math.min(n, 180)
+}
+
 router.get('/feeding', (req, res) => {
-  const days = Math.min(parseInt(req.query.days) || 7, 30)
+  const days = parseDays(req.query.days)
   const labels = dateRange(days)
   const startDate = labels[0]
-  const ref = getFeedingRef(ageDays(req.family.birth_date))
+  const age = ageDays(req.family.birth_date)
+  const ref = getFeedingRef(age)
 
   const rows = db
     .prepare(
@@ -51,14 +58,15 @@ router.get('/feeding', (req, res) => {
     count: map[d]?.count || 0,
   }))
 
-  res.json({ days, data, reference: ref })
+  res.json({ days, ageDays: age, data, reference: ref })
 })
 
 router.get('/diaper', (req, res) => {
-  const days = Math.min(parseInt(req.query.days) || 7, 30)
+  const days = parseDays(req.query.days)
   const labels = dateRange(days)
   const startDate = labels[0]
 
+  // both：小便+1、大便+1
   const rows = db
     .prepare(
       `SELECT date(timestamp) as d,
@@ -77,13 +85,14 @@ router.get('/diaper', (req, res) => {
     label: dayjs(d).format('M/D'),
     poop: map[d]?.poop || 0,
     pee: map[d]?.pee || 0,
+    total: map[d]?.total || 0,
   }))
 
   res.json({ days, data })
 })
 
 router.get('/sleep', (req, res) => {
-  const days = Math.min(parseInt(req.query.days) || 7, 30)
+  const days = parseDays(req.query.days)
   const labels = dateRange(days)
   const startDate = labels[0]
   const ref = getSleepRef(ageDays(req.family.birth_date))
@@ -108,7 +117,7 @@ router.get('/sleep', (req, res) => {
 })
 
 router.get('/temperature', (req, res) => {
-  const days = Math.min(parseInt(req.query.days) || 7, 30)
+  const days = parseDays(req.query.days)
   const labels = dateRange(days)
   const startDate = labels[0]
 
@@ -136,27 +145,80 @@ router.get('/temperature', (req, res) => {
   res.json({ days, data, reference: TEMP_REF })
 })
 
+router.get('/pumping', (req, res) => {
+  const days = parseDays(req.query.days)
+  const labels = dateRange(days)
+  const startDate = labels[0]
+
+  const rows = db
+    .prepare(
+      `SELECT date(timestamp) as d,
+              SUM(COALESCE(amount_total, 0)) as total_ml,
+              COUNT(*) as count
+       FROM pumping_records
+       WHERE family_id = ? AND date(timestamp) >= ?
+       GROUP BY date(timestamp)`
+    )
+    .all(req.family.id, startDate)
+
+  const map = Object.fromEntries(rows.map((r) => [r.d, r]))
+  const data = labels.map((d) => ({
+    date: d,
+    label: dayjs(d).format('M/D'),
+    totalMl: map[d]?.total_ml || 0,
+    count: map[d]?.count || 0,
+  }))
+
+  res.json({ days, data })
+})
+
 router.get('/growth', (req, res) => {
+  const days = parseDays(req.query.days || 180)
+  const labels = dateRange(days)
+  const startDate = labels[0]
+  const birthDate = req.family.birth_date
+  const age = ageDays(birthDate)
+
   const records = db
     .prepare(
       `SELECT * FROM growth_records
-       WHERE family_id = ?
+       WHERE family_id = ? AND record_date >= ?
        ORDER BY record_date ASC`
     )
-    .all(req.family.id)
+    .all(req.family.id, startDate)
 
-  const birthDate = req.family.birth_date
-  const ageMonths = records.map((r) => ({
+  const enriched = records.map((r) => ({
     ...r,
+    ageDays: Math.max(0, dayjs(r.record_date).diff(dayjs(birthDate), 'day')),
     ageMonths: Math.max(0, dayjs(r.record_date).diff(dayjs(birthDate), 'month', true)),
   }))
 
   const growthRef = getGrowthReference(req.family.gender)
+  const monthIdx = Math.min(6, Math.max(0, Math.round(age / 30.44)))
+  const weightBand = growthRef.weight.find((w) => w.month === monthIdx) || growthRef.weight[growthRef.weight.length - 1]
+  const heightBand = growthRef.height.find((h) => h.month === monthIdx) || growthRef.height[growthRef.height.length - 1]
+
+  const byDate = Object.fromEntries(enriched.map((r) => [r.record_date, r]))
+  const series = labels.map((d) => ({
+    date: d,
+    label: dayjs(d).format('M/D'),
+    weight: byDate[d]?.weight ?? null,
+    height: byDate[d]?.height ?? null,
+  }))
+
   res.json({
-    records: ageMonths,
+    days,
+    ageDays: age,
+    records: enriched,
+    series,
     gender: growthRef.gender,
     genderLabel: growthRef.label,
-    reference: { weight: growthRef.weight, height: growthRef.height },
+    reference: {
+      weight: growthRef.weight,
+      height: growthRef.height,
+      currentWeight: weightBand,
+      currentHeight: heightBand,
+    },
   })
 })
 

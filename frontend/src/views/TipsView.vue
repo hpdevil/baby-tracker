@@ -16,6 +16,7 @@ const auth = useAuthStore()
 const { status, setLastFeeding } = useFeedingStatus()
 
 onMounted(async () => {
+  auth.refreshAgeDays()
   try {
     const { data } = await feedingApi.getLast()
     setLastFeeding(data.last)
@@ -75,6 +76,7 @@ const alertWrap = computed(() => {
 
       <div class="card p-4">
         <h3 class="section-title">喂奶参考</h3>
+        <p class="text-xs font-bold text-btn-milk-text mb-2">按出生第 {{ ageDays }} 天评估</p>
         <p class="text-sm font-semibold text-cocoa mb-2">{{ feedingG.hint }}</p>
         <GuidanceHint :text="feedingG.detail" source="WHO 弹性按需 · AAP" />
         <ul class="mt-3 text-xs font-medium text-cocoa-secondary space-y-1.5">

@@ -17,27 +17,55 @@ import { statsApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { useThemeStore } from '../stores/theme'
 import PageHeader from '../components/PageHeader.vue'
-import { getFeedingGuidance, getSleepGuidance, TEMP_REF } from '../data/guidance'
+import {
+  getFeedingGuidance,
+  getSleepGuidance,
+  compareFeedingToday,
+  TEMP_REF,
+} from '../data/guidance'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler)
 
 const auth = useAuthStore()
 const theme = useThemeStore()
 
+const DAY_OPTIONS = [
+  { value: 7, label: '7天' },
+  { value: 14, label: '14天' },
+  { value: 30, label: '1个月' },
+  { value: 90, label: '3个月' },
+]
+
 const days = ref(7)
 const feeding = ref({ data: [], reference: null })
 const diaper = ref({ data: [] })
 const sleep = ref({ data: [], reference: null })
 const temperature = ref({ data: [], reference: TEMP_REF })
-const growth = ref({ records: [], reference: { weight: [], height: [] }, genderLabel: '男孩' })
+const pumping = ref({ data: [] })
+const growth = ref({
+  records: [],
+  series: [],
+  reference: { weight: [], height: [], currentWeight: null, currentHeight: null },
+  genderLabel: '男孩',
+  ageDays: 0,
+})
 const loading = ref(true)
 const growthGenderLabel = computed(() => growth.value.genderLabel || auth.genderLabel || '男孩')
 
 const showGrowthForm = ref(false)
 const growthForm = ref({ recordDate: new Date().toISOString().slice(0, 10), weight: '', height: '' })
 
-const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
-const sleepGuide = computed(() => getSleepGuidance(auth.daysSinceBirth))
+const ageDays = computed(() => auth.daysSinceBirth)
+const feedingGuide = computed(() => getFeedingGuidance(ageDays.value))
+const sleepGuide = computed(() => getSleepGuidance(ageDays.value))
+
+const avgFeeding = computed(() => {
+  const d = feeding.value.data.filter((x) => x.totalMl > 0)
+  if (!d.length) return 0
+  return Math.round(d.reduce((s, x) => s + x.totalMl, 0) / d.length)
+})
+
+const feedingAssess = computed(() => compareFeedingToday(avgFeeding.value, ageDays.value))
 
 const chartColors = computed(() => {
   const dark = theme.isDark
@@ -48,9 +76,12 @@ const chartColors = computed(() => {
     sleepFill: dark ? 'rgba(168, 196, 224, 0.12)' : 'rgba(42, 74, 107, 0.1)',
     diaper: dark ? '#E8B090' : '#8B4518',
     diaperFill: dark ? 'rgba(232, 176, 144, 0.2)' : 'rgba(139, 69, 24, 0.15)',
+    pee: dark ? '#90CAF9' : '#1565C0',
+    peeFill: dark ? 'rgba(144, 202, 249, 0.25)' : 'rgba(21, 101, 192, 0.2)',
+    pump: dark ? '#CE93D8' : '#6A1B9A',
+    pumpFill: dark ? 'rgba(206, 147, 216, 0.15)' : 'rgba(106, 27, 154, 0.1)',
     temp: dark ? '#F0A898' : '#B84A28',
     ref: dark ? 'rgba(237, 228, 218, 0.35)' : 'rgba(90, 70, 50, 0.25)',
-    refBand: dark ? 'rgba(142, 196, 184, 0.08)' : 'rgba(31, 107, 92, 0.06)',
     tick: dark ? '#A39E98' : '#6B6560',
     grid: dark ? '#3A3530' : '#E8E2D8',
     fever: dark ? '#EF9A9A' : '#C62828',
@@ -77,7 +108,7 @@ const commonOptions = computed(() => ({
     },
   },
   scales: {
-    x: { grid: { display: false }, ticks: { color: chartColors.value.tick, font: { size: 10 } } },
+    x: { grid: { display: false }, ticks: { color: chartColors.value.tick, font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
     y: { grid: { color: chartColors.value.grid }, ticks: { color: chartColors.value.tick, font: { size: 10 } }, beginAtZero: true },
   },
 }))
@@ -140,7 +171,19 @@ const sleepChart = computed(() => {
   }
 })
 
-const diaperChart = computed(() => ({
+const diaperPeeChart = computed(() => ({
+  labels: diaper.value.data.map((d) => d.label),
+  datasets: [{
+    label: '小便次数',
+    data: diaper.value.data.map((d) => d.pee),
+    backgroundColor: chartColors.value.peeFill,
+    borderColor: chartColors.value.pee,
+    borderWidth: 1.5,
+    borderRadius: 8,
+  }],
+}))
+
+const diaperPoopChart = computed(() => ({
   labels: diaper.value.data.map((d) => d.label),
   datasets: [{
     label: '大便次数',
@@ -151,6 +194,23 @@ const diaperChart = computed(() => ({
     borderRadius: 8,
   }],
 }))
+
+const pumpingChart = computed(() => {
+  const labels = pumping.value.data.map((d) => d.label)
+  return {
+    labels,
+    datasets: [{
+      label: '泵奶合计 ml',
+      data: pumping.value.data.map((d) => d.totalMl),
+      borderColor: chartColors.value.pump,
+      backgroundColor: chartColors.value.pumpFill,
+      fill: true,
+      tension: 0.35,
+      pointRadius: 4,
+      borderWidth: 2.5,
+    }],
+  }
+})
 
 const tempChart = computed(() => {
   const ref = temperature.value.reference || TEMP_REF
@@ -175,52 +235,62 @@ const tempChart = computed(() => {
 })
 
 const growthWeightChart = computed(() => {
-  const refs = growth.value.reference.weight
-  const records = growth.value.records.filter((r) => r.weight)
-  return {
-    labels: refs.map((r) => `${r.month}月`),
-    datasets: [
-      bandDataset('P97', refs.map((r) => r.p97), chartColors.value.ref),
-      { label: 'P50', data: refs.map((r) => r.p50), borderColor: chartColors.value.ref, pointRadius: 0, fill: false, borderWidth: 2 },
-      bandDataset('P3', refs.map((r) => r.p3), chartColors.value.ref),
-      {
-        label: '宝宝体重 kg',
-        data: refs.map((ref) => {
-          const match = records.find((r) => Math.round(r.ageMonths) === ref.month)
-          return match?.weight ?? null
-        }),
-        borderColor: chartColors.value.milk,
-        backgroundColor: chartColors.value.milk,
-        pointRadius: 6,
-        borderWidth: 2.5,
-        spanGaps: true,
-      },
-    ],
+  const series = growth.value.series || []
+  const band = growth.value.reference?.currentWeight
+  const labels = series.map((d) => d.label)
+  const datasets = []
+  if (band) {
+    datasets.push(bandDataset(`WHO P97 (${band.month}月)`, labels.map(() => band.p97), chartColors.value.ref))
+    datasets.push({
+      label: `WHO P50 (${band.month}月)`,
+      data: labels.map(() => band.p50),
+      borderColor: chartColors.value.ref,
+      pointRadius: 0,
+      fill: false,
+      borderWidth: 2,
+    })
+    datasets.push(bandDataset(`WHO P3 (${band.month}月)`, labels.map(() => band.p3), chartColors.value.ref, [3, 3]))
   }
+  datasets.push({
+    label: '宝宝体重 kg',
+    data: series.map((d) => d.weight),
+    borderColor: chartColors.value.milk,
+    backgroundColor: chartColors.value.milk,
+    pointRadius: 6,
+    borderWidth: 2.5,
+    spanGaps: true,
+    tension: 0.25,
+  })
+  return { labels, datasets }
 })
 
 const growthHeightChart = computed(() => {
-  const refs = growth.value.reference.height
-  const records = growth.value.records.filter((r) => r.height)
-  return {
-    labels: refs.map((r) => `${r.month}月`),
-    datasets: [
-      bandDataset('P97', refs.map((r) => r.p97), chartColors.value.ref),
-      { label: 'P50', data: refs.map((r) => r.p50), borderColor: chartColors.value.ref, pointRadius: 0, fill: false, borderWidth: 2 },
-      bandDataset('P3', refs.map((r) => r.p3), chartColors.value.ref),
-      {
-        label: '宝宝身长 cm',
-        data: refs.map((ref) => {
-          const match = records.find((r) => Math.round(r.ageMonths) === ref.month)
-          return match?.height ?? null
-        }),
-        borderColor: chartColors.value.diaper,
-        pointRadius: 6,
-        borderWidth: 2.5,
-        spanGaps: true,
-      },
-    ],
+  const series = growth.value.series || []
+  const band = growth.value.reference?.currentHeight
+  const labels = series.map((d) => d.label)
+  const datasets = []
+  if (band) {
+    datasets.push(bandDataset(`WHO P97 (${band.month}月)`, labels.map(() => band.p97), chartColors.value.ref))
+    datasets.push({
+      label: `WHO P50 (${band.month}月)`,
+      data: labels.map(() => band.p50),
+      borderColor: chartColors.value.ref,
+      pointRadius: 0,
+      fill: false,
+      borderWidth: 2,
+    })
+    datasets.push(bandDataset(`WHO P3 (${band.month}月)`, labels.map(() => band.p3), chartColors.value.ref, [3, 3]))
   }
+  datasets.push({
+    label: '宝宝身长 cm',
+    data: series.map((d) => d.height),
+    borderColor: chartColors.value.diaper,
+    pointRadius: 6,
+    borderWidth: 2.5,
+    spanGaps: true,
+    tension: 0.25,
+  })
+  return { labels, datasets }
 })
 
 const growthLegendOptions = computed(() => ({
@@ -234,26 +304,23 @@ const growthLegendOptions = computed(() => ({
   },
 }))
 
-const avgFeeding = computed(() => {
-  const d = feeding.value.data.filter((x) => x.totalMl > 0)
-  if (!d.length) return 0
-  return Math.round(d.reduce((s, x) => s + x.totalMl, 0) / d.length)
-})
-
 async function loadStats() {
   loading.value = true
+  auth.refreshAgeDays()
   try {
-    const [f, d, s, t, g] = await Promise.all([
+    const [f, d, s, t, p, g] = await Promise.all([
       statsApi.feeding(days.value),
       statsApi.diaper(days.value),
       statsApi.sleep(days.value),
       statsApi.temperature(days.value),
-      statsApi.growth(),
+      statsApi.pumping(days.value),
+      statsApi.growth(days.value),
     ])
     feeding.value = { data: f.data.data, reference: f.data.reference }
     diaper.value = { data: d.data.data }
     sleep.value = { data: s.data.data, reference: s.data.reference }
     temperature.value = { data: t.data.data, reference: t.data.reference }
+    pumping.value = { data: p.data.data }
     growth.value = g.data
   } catch (err) {
     console.error(err)
@@ -282,7 +349,7 @@ async function saveGrowth() {
     })
     showGrowthForm.value = false
     growthForm.value = { recordDate: new Date().toISOString().slice(0, 10), weight: '', height: '' }
-    const { data } = await statsApi.growth()
+    const { data } = await statsApi.growth(days.value)
     growth.value = data
   } catch (err) {
     const { showFailToast } = await import('vant')
@@ -298,31 +365,44 @@ onMounted(loadStats)
   <div class="pb-8">
     <PageHeader title="成长报表" />
 
+    <div class="px-4 md:px-6 mb-3">
+      <div class="card px-4 py-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-semibold text-muted">宝宝当前月龄参考</div>
+          <div class="text-lg font-extrabold text-cocoa mt-0.5">
+            出生第 <span class="tabular-nums text-btn-milk-text">{{ ageDays }}</span> 天
+          </div>
+        </div>
+        <span class="stat-badge">WHO · AAP</span>
+      </div>
+    </div>
+
     <div class="px-4 md:px-6 flex flex-wrap items-center gap-2 mb-4">
       <button
-        v-for="d in [7, 14, 30]"
-        :key="d"
+        v-for="d in DAY_OPTIONS"
+        :key="d.value"
         type="button"
-        class="px-4 py-2 rounded-full text-xs font-bold btn-chip"
-        :class="{ 'btn-chip--active': days === d }"
-        @click="days = d"
+        class="px-4 py-2.5 rounded-full text-xs font-bold btn-chip min-h-10"
+        :class="{ 'btn-chip--active': days === d.value }"
+        @click="days = d.value"
       >
-        {{ d }}天
+        {{ d.label }}
       </button>
-      <span class="stat-badge ml-auto">WHO · AAP 参考</span>
     </div>
 
     <van-loading v-if="loading" class="flex justify-center py-10" />
 
     <template v-else>
       <div class="px-4 md:px-6 space-y-4">
-        <!-- 喂奶 -->
         <div class="stat-card">
           <div class="flex items-start justify-between gap-2">
             <div>
               <h3 class="stat-card__title">喂奶量趋势</h3>
               <p class="stat-card__ref">
-                参考 {{ feedingGuide.dailyMlMin }}-{{ feedingGuide.dailyMlMax }}ml/天 · {{ feedingGuide.feedsPerDay }} · 虚线为参考区间
+                第{{ ageDays }}天建议 {{ feedingGuide.dailyMlMin }}-{{ feedingGuide.dailyMlMax }}ml/天 · {{ feedingGuide.feedsPerDay }} · {{ feedingGuide.perFeed }}
+              </p>
+              <p class="text-xs font-bold mt-1" :class="feedingAssess.level === 'warn' ? 'text-status-warn' : 'text-btn-milk-text'">
+                {{ feedingAssess.text }}
               </p>
             </div>
             <div v-if="avgFeeding" class="text-right shrink-0">
@@ -335,18 +415,24 @@ onMounted(loadStats)
           </div>
         </div>
 
-        <!-- 睡眠 -->
+        <div class="stat-card">
+          <h3 class="stat-card__title">泵奶合计</h3>
+          <p class="stat-card__ref">每日泵出总量（ml）</p>
+          <div class="stat-card__chart">
+            <Line :data="pumpingChart" :options="feedingLegend" />
+          </div>
+        </div>
+
         <div class="stat-card">
           <h3 class="stat-card__title">睡眠时长</h3>
           <p class="stat-card__ref">
-            参考 {{ sleepGuide.totalHours }}/天 · {{ sleepGuide.position }} · 虚线为 AAP 推荐范围
+            第{{ ageDays }}天参考 {{ sleepGuide.totalHours }}/天 · {{ sleepGuide.position }}
           </p>
           <div class="stat-card__chart">
             <Line :data="sleepChart" :options="feedingLegend" />
           </div>
         </div>
 
-        <!-- 体温 -->
         <div class="stat-card">
           <h3 class="stat-card__title">体温记录</h3>
           <p class="stat-card__ref">
@@ -358,40 +444,46 @@ onMounted(loadStats)
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- 大便 -->
           <div class="stat-card">
-            <h3 class="stat-card__title">大便次数</h3>
-            <p class="stat-card__ref">新生儿 3-4 次/天常见，随月龄减少</p>
+            <h3 class="stat-card__title">小便次数</h3>
+            <p class="stat-card__ref">「都有」会计入小便 +1</p>
             <div class="stat-card__chart">
-              <Bar :data="diaperChart" :options="commonOptions" />
+              <Bar :data="diaperPeeChart" :options="commonOptions" />
             </div>
           </div>
-
-          <!-- 体重 WHO -->
           <div class="stat-card">
-            <div class="flex items-center justify-between mb-1">
-              <h3 class="stat-card__title">体重 · WHO {{ growthGenderLabel }}</h3>
-              <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showGrowthForm = true">+ 记录</button>
-            </div>
-            <p class="stat-card__ref">虚线 P3/P50/P97 参考曲线（0-6月）</p>
+            <h3 class="stat-card__title">大便次数</h3>
+            <p class="stat-card__ref">「都有」会计入大便 +1</p>
             <div class="stat-card__chart">
-              <Line :data="growthWeightChart" :options="growthLegendOptions" />
+              <Bar :data="diaperPoopChart" :options="commonOptions" />
             </div>
           </div>
         </div>
 
-        <!-- 身长 -->
+        <div class="stat-card">
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="stat-card__title">体重 · WHO {{ growthGenderLabel }}</h3>
+            <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showGrowthForm = true">+ 记录</button>
+          </div>
+          <p class="stat-card__ref">
+            按所选 {{ days }} 天展示实测点 · 虚线为当前月龄 WHO P3/P50/P97
+          </p>
+          <div class="stat-card__chart">
+            <Line :data="growthWeightChart" :options="growthLegendOptions" />
+          </div>
+        </div>
+
         <div class="stat-card">
           <div class="flex items-center justify-between mb-1">
             <h3 class="stat-card__title">身长 · WHO {{ growthGenderLabel }}</h3>
             <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showGrowthForm = true">+ 记录</button>
           </div>
-          <p class="stat-card__ref">可与体重一起填，也可只记身长；观察是否在参考带内</p>
+          <p class="stat-card__ref">与体重共用查询天数；可只记身长</p>
           <div class="stat-card__chart stat-card__chart--tall">
             <Line :data="growthHeightChart" :options="growthLegendOptions" />
           </div>
           <p v-if="growth.records.length" class="text-xs font-semibold text-muted mt-2">
-            已记录 {{ growth.records.length }} 次 · 数据来源 WHO 生长标准
+            本区间已记录 {{ growth.records.length }} 次 · WHO 生长标准
           </p>
         </div>
       </div>
@@ -407,7 +499,7 @@ onMounted(loadStats)
             <input
               v-model="growthForm.recordDate"
               type="date"
-              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold"
+              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold text-cocoa"
             />
           </label>
           <label class="block">
@@ -418,7 +510,7 @@ onMounted(loadStats)
               inputmode="decimal"
               autocomplete="off"
               placeholder="如 4.5"
-              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold"
+              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold text-cocoa"
             />
           </label>
           <label class="block">
@@ -429,7 +521,7 @@ onMounted(loadStats)
               inputmode="decimal"
               autocomplete="off"
               placeholder="如 55.5"
-              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold"
+              class="mt-1 w-full py-3 px-3 rounded-xl border border-border-soft bg-surface font-semibold text-cocoa"
             />
           </label>
         </div>

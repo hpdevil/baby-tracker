@@ -23,7 +23,7 @@ export const useAuthStore = defineStore('auth', () => {
       babyName.value = data.babyName || '宝宝'
       birthDate.value = data.birthDate || ''
       gender.value = data.gender === 'girl' ? 'girl' : 'boy'
-      daysSinceBirth.value = data.daysSinceBirth || 0
+      refreshAgeDays()
       return !!(familyCode.value && memberId.value)
     } catch {
       return false
@@ -43,6 +43,25 @@ export const useAuthStore = defineStore('auth', () => {
         daysSinceBirth: daysSinceBirth.value,
       })
     )
+  }
+
+  /** 按生日实时重算天数，避免缓存过期 */
+  function refreshAgeDays() {
+    if (!birthDate.value) {
+      daysSinceBirth.value = 0
+      return 0
+    }
+    const birth = new Date(birthDate.value)
+    if (Number.isNaN(birth.getTime())) {
+      daysSinceBirth.value = 0
+      return 0
+    }
+    const start = new Date(birth.getFullYear(), birth.getMonth(), birth.getDate())
+    const now = new Date()
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const days = Math.max(0, Math.floor((today - start) / (1000 * 60 * 60 * 24)))
+    daysSinceBirth.value = days
+    return days
   }
 
   /**
@@ -77,7 +96,7 @@ export const useAuthStore = defineStore('auth', () => {
     babyName.value = data.family.babyName
     birthDate.value = data.family.birthDate
     gender.value = data.family.gender === 'girl' ? 'girl' : 'boy'
-    daysSinceBirth.value = data.family.daysSinceBirth
+    refreshAgeDays()
     saveToStorage()
     return data
   }
@@ -93,14 +112,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (family.babyName) babyName.value = family.babyName
     if (family.birthDate) birthDate.value = family.birthDate
     if (family.gender) gender.value = family.gender === 'girl' ? 'girl' : 'boy'
-    if (typeof family.daysSinceBirth === 'number') {
-      daysSinceBirth.value = family.daysSinceBirth
-    } else if (family.birthDate) {
-      daysSinceBirth.value = Math.max(
-        0,
-        Math.floor((Date.now() - new Date(family.birthDate).getTime()) / (1000 * 60 * 60 * 24))
-      )
-    }
+    refreshAgeDays()
     saveToStorage()
   }
 
@@ -130,6 +142,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     setGender,
     applyFamilyProfile,
+    refreshAgeDays,
     logout,
   }
 })

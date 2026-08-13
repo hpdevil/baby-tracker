@@ -99,6 +99,7 @@ watch(
 )
 
 onMounted(async () => {
+  auth.refreshAgeDays()
   apiOffline.value = !(await checkApiHealth())
   loadData()
 })
@@ -111,7 +112,7 @@ onMounted(async () => {
         <button type="button" class="settings-btn" @click="showSettings = true">设置</button>
         <ThemeToggle />
       </div>
-      <div class="home-header__badge">第 {{ auth.daysSinceBirth }} 天</div>
+      <div class="home-header__badge">出生第 <span class="home-header__badge-num">{{ auth.daysSinceBirth }}</span> 天</div>
       <div class="home-header__name">{{ auth.babyName }}</div>
       <div class="home-header__meta">记录者 · {{ auth.memberRole }}</div>
     </header>

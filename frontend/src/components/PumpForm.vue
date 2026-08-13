@@ -103,6 +103,17 @@ async function submit() {
       <div class="mb-3">
         <label class="label-text mb-1 block">时长（分钟，可选）</label>
         <van-field v-model="form.duration" type="digit" placeholder="如 15" class="!rounded-xl overflow-hidden" />
+        <div class="flex gap-2 mt-2 flex-wrap">
+          <button
+            v-for="m in [10, 15, 20, 25, 30]"
+            :key="m"
+            type="button"
+            class="flex-1 min-w-[18%] py-3 rounded-2xl text-sm font-bold btn-action btn-action--pump min-h-12"
+            @click="form.duration = String(m)"
+          >
+            {{ m }}分
+          </button>
+        </div>
       </div>
 
       <div class="mb-4">

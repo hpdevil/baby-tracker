@@ -28,7 +28,15 @@ const pinia = createPinia()
 
 app.use(pinia)
 // 必须在 router 启动前恢复登录态，否则路由守卫和 API 请求都会缺少认证信息
-useAuthStore().loadFromStorage()
+const authStore = useAuthStore()
+authStore.loadFromStorage()
+authStore.refreshAgeDays()
+// 跨日打开页面时刷新天数
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') authStore.refreshAgeDays()
+  })
+}
 app.use(router)
 app.use(Button)
 app.use(Field)

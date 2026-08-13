@@ -28,9 +28,10 @@ const showTimePicker = ref(false)
 const pickerValue = ref(['08', '00'])
 const submitting = ref(false)
 
-// 母乳计时器
+// 母乳计时器 + 手动分钟
 const activeSide = ref('left')
 const sideTimes = ref({ left: 0, right: 0 })
+const manualMinutes = ref({ left: '', right: '' })
 const timerRunning = ref(false)
 let timerInterval = null
 
@@ -38,8 +39,18 @@ const isBreast = computed(() => form.value.type === 'breast_milk')
 const showAmount = computed(() => !isBreast.value)
 const isEdit = computed(() => !!props.editRecord?.id)
 
+const leftMinutes = computed(() => {
+  const manual = Number(manualMinutes.value.left)
+  if (Number.isFinite(manual) && manual > 0) return Math.round(manual)
+  return Math.ceil(sideTimes.value.left / 60)
+})
+const rightMinutes = computed(() => {
+  const manual = Number(manualMinutes.value.right)
+  if (Number.isFinite(manual) && manual > 0) return Math.round(manual)
+  return Math.ceil(sideTimes.value.right / 60)
+})
+const totalBreastMinutes = computed(() => leftMinutes.value + rightMinutes.value)
 const totalBreastSeconds = computed(() => sideTimes.value.left + sideTimes.value.right)
-const totalBreastMinutes = computed(() => Math.max(1, Math.ceil(totalBreastSeconds.value / 60)))
 
 watch(() => props.show, (v) => { if (v) resetForm() })
 
@@ -57,6 +68,20 @@ function resetForm() {
     pickerValue.value = [ts.format('HH'), ts.format('mm')]
     activeSide.value = 'left'
     sideTimes.value = { left: 0, right: 0 }
+    // 从备注或总时长还原手动分钟
+    const remark = r.remark || ''
+    const leftMatch = remark.match(/左侧\s*(\d+)\s*分钟/)
+    const rightMatch = remark.match(/右侧\s*(\d+)\s*分钟/)
+    if (leftMatch || rightMatch) {
+      manualMinutes.value = {
+        left: leftMatch ? leftMatch[1] : '',
+        right: rightMatch ? rightMatch[1] : '',
+      }
+    } else if (r.duration) {
+      manualMinutes.value = { left: String(r.duration), right: '' }
+    } else {
+      manualMinutes.value = { left: '', right: '' }
+    }
     return
   }
   const now = new Date()
@@ -67,6 +92,7 @@ function resetForm() {
   ]
   activeSide.value = 'left'
   sideTimes.value = { left: 0, right: 0 }
+  manualMinutes.value = { left: '', right: '' }
 }
 
 function formatTimer(secs) {
@@ -106,12 +132,19 @@ function switchSide(side) {
 function resetSideTimer() {
   pauseTimer()
   sideTimes.value[activeSide.value] = 0
+  manualMinutes.value[activeSide.value] = ''
+}
+
+function setManualPreset(side, mins) {
+  pauseTimer()
+  manualMinutes.value[side] = String(mins)
+  sideTimes.value[side] = mins * 60
 }
 
 function buildBreastRemark() {
   const parts = []
-  if (sideTimes.value.left > 0) parts.push(`左侧${Math.ceil(sideTimes.value.left / 60)}分钟`)
-  if (sideTimes.value.right > 0) parts.push(`右侧${Math.ceil(sideTimes.value.right / 60)}分钟`)
+  if (leftMinutes.value > 0) parts.push(`左侧${leftMinutes.value}分钟`)
+  if (rightMinutes.value > 0) parts.push(`右侧${rightMinutes.value}分钟`)
   return parts.join('/') || null
 }
 
@@ -128,8 +161,8 @@ async function submit() {
     showFailToast('请填写毫升数')
     return
   }
-  if (isBreast.value && totalBreastSeconds.value === 0 && !form.value.remark) {
-    showFailToast('请使用计时器或填写备注')
+  if (isBreast.value && totalBreastMinutes.value === 0 && !form.value.remark) {
+    showFailToast('请计时、手动填分钟，或填写备注')
     return
   }
 
@@ -140,7 +173,7 @@ async function submit() {
       type: form.value.type,
       timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
       amount: showAmount.value ? Number(form.value.amount) : null,
-      duration: isBreast.value ? totalBreastMinutes.value : null,
+      duration: isBreast.value ? Math.max(1, totalBreastMinutes.value || 1) : null,
       remark: isBreast.value ? (buildBreastRemark() || form.value.remark || null) : (form.value.remark || null),
     }
     const { data } = isEdit.value
@@ -188,7 +221,7 @@ onUnmounted(stopTimer)
         </div>
       </div>
 
-      <!-- 母乳：左右侧 + 计时器 -->
+      <!-- 母乳：左右侧 + 计时器 + 手动分钟 -->
       <div v-if="isBreast" class="mb-4">
         <div class="flex gap-2 mb-3">
           <button
@@ -197,7 +230,7 @@ onUnmounted(stopTimer)
             :class="{ 'btn-chip--active': activeSide === 'left' }"
             @click="switchSide('left')"
           >
-            左侧 {{ sideTimes.left > 0 ? formatTimer(sideTimes.left) : '' }}
+            左侧 {{ leftMinutes > 0 ? leftMinutes + '分' : '' }}
           </button>
           <button
             type="button"
@@ -205,16 +238,16 @@ onUnmounted(stopTimer)
             :class="{ 'btn-chip--active': activeSide === 'right' }"
             @click="switchSide('right')"
           >
-            右侧 {{ sideTimes.right > 0 ? formatTimer(sideTimes.right) : '' }}
+            右侧 {{ rightMinutes > 0 ? rightMinutes + '分' : '' }}
           </button>
         </div>
 
-        <div class="card p-5 text-center">
+        <div class="card p-5 text-center mb-3">
           <div class="text-5xl font-bold text-btn-milk-text tracking-wider mb-1 tabular-nums">
             {{ formatTimer(sideTimes[activeSide]) }}
           </div>
           <div class="text-xs font-semibold text-cocoa-secondary mb-4">
-            当前 {{ activeSide === 'left' ? '左' : '右' }}侧 · 总计 {{ formatTimer(totalBreastSeconds) }}
+            当前 {{ activeSide === 'left' ? '左' : '右' }}侧 · 合计 {{ totalBreastMinutes }} 分钟
           </div>
           <div class="flex gap-3 justify-center">
             <button
@@ -230,6 +263,26 @@ onUnmounted(stopTimer)
             </button>
           </div>
         </div>
+
+        <label class="label-text mb-2 block">手动设定分钟（{{ activeSide === 'left' ? '左' : '右' }}侧）</label>
+        <div class="flex gap-2 mb-2 flex-wrap">
+          <button
+            v-for="m in [5, 10, 15, 20, 30]"
+            :key="m"
+            type="button"
+            class="flex-1 min-w-[18%] py-3 rounded-2xl text-sm font-bold btn-action btn-action--milk min-h-12"
+            @click="setManualPreset(activeSide, m)"
+          >
+            {{ m }}分
+          </button>
+        </div>
+        <van-field
+          v-model="manualMinutes[activeSide]"
+          type="digit"
+          :placeholder="`自定义${activeSide === 'left' ? '左' : '右'}侧分钟`"
+          class="!rounded-xl !bg-surface !border !border-border-soft"
+          input-align="center"
+        />
       </div>
 
       <!-- 时间 -->

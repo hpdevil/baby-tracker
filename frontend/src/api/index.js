@@ -156,7 +156,8 @@ export const statsApi = {
   diaper: (days) => api.get('/stats/diaper', { params: { days } }),
   sleep: (days) => api.get('/stats/sleep', { params: { days } }),
   temperature: (days) => api.get('/stats/temperature', { params: { days } }),
-  growth: () => api.get('/stats/growth'),
+  pumping: (days) => api.get('/stats/pumping', { params: { days } }),
+  growth: (days) => api.get('/stats/growth', { params: days ? { days } : {} }),
   addGrowth: (data) => api.post('/stats/growth', data),
   removeGrowth: (id) => api.delete(`/stats/growth/${id}`),
 }
