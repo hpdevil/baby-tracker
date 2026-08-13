@@ -3,21 +3,18 @@ import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { notifyNewRecord, sendNotification } from '../services/notification.js'
+import {
+  parseTimes,
+  parseFreqParams,
+  normalizeFrequency,
+  serializePlan,
+  isPlanActiveOnDay,
+} from '../lib/medicinePlanFreq.js'
 
 const router = Router()
 router.use(authMiddleware)
 
 const PRESETS = ['维生素D', '益生菌', '钙剂', '铁剂', '退烧药', '眼药水']
-
-function parseTimes(raw) {
-  try {
-    const arr = typeof raw === 'string' ? JSON.parse(raw) : raw
-    if (!Array.isArray(arr)) return []
-    return arr.map(String).filter((t) => /^\d{1,2}:\d{2}$/.test(t))
-  } catch {
-    return []
-  }
-}
 
 function hasCheckinNear(familyId, name, day, hhmm) {
   const [h, m] = hhmm.split(':').map(Number)
@@ -34,6 +31,63 @@ function hasCheckinNear(familyId, name, day, hhmm) {
   return !!row
 }
 
+function readFrequencyBody(body, existing = null) {
+  const frequency = body.frequency != null
+    ? normalizeFrequency(body.frequency)
+    : normalizeFrequency(existing?.frequency)
+  let frequencyParams = existing
+    ? parseFreqParams(existing.frequency_params)
+    : {}
+  if (body.frequencyParams != null || body.frequency_params != null) {
+    frequencyParams = parseFreqParams(body.frequencyParams ?? body.frequency_params)
+  }
+  if (frequency === 'every_other_day' || frequency === 'interval_days') {
+    if (!frequencyParams.startDate) {
+      frequencyParams.startDate = dayjs().format('YYYY-MM-DD')
+    }
+  }
+  if (frequency === 'interval_days') {
+    frequencyParams.interval = Math.max(2, parseInt(frequencyParams.interval, 10) || 2)
+  }
+  if (frequency === 'weekly') {
+    const weekdays = Array.isArray(frequencyParams.weekdays)
+      ? frequencyParams.weekdays.map(Number).filter((n) => n >= 1 && n <= 7)
+      : []
+    frequencyParams.weekdays = weekdays.length ? weekdays : [1, 2, 3, 4, 5, 6, 7]
+  }
+  return { frequency, frequencyParams }
+}
+
+/**
+ * 每个计划只返回一个「最近相关」时段：
+ * 优先未完成的逾期槽；否则下一个未完成；若全部已服则返回最近一个已服。
+ */
+function pickNearestSlot(items, now = dayjs()) {
+  const pending = items.filter((i) => !i.done)
+  const overdue = pending.filter((i) => {
+    const [h, m] = i.time.split(':').map(Number)
+    const due = now.hour(h).minute(m).second(0)
+    return !now.isBefore(due)
+  })
+  if (overdue.length) {
+    overdue.sort((a, b) => b.time.localeCompare(a.time))
+    return { ...overdue[0], overdue: true }
+  }
+  const upcoming = pending
+    .filter((i) => {
+      const [h, m] = i.time.split(':').map(Number)
+      const due = now.hour(h).minute(m).second(0)
+      return now.isBefore(due)
+    })
+    .sort((a, b) => a.time.localeCompare(b.time))
+  if (upcoming.length) return { ...upcoming[0], overdue: false }
+  if (items.length) {
+    const last = [...items].sort((a, b) => b.time.localeCompare(a.time))[0]
+    return { ...last, overdue: false }
+  }
+  return null
+}
+
 router.get('/presets', (_req, res) => {
   res.json({ presets: PRESETS })
 })
@@ -44,11 +98,7 @@ router.get('/plans', (req, res) => {
       `SELECT * FROM medicine_plans WHERE family_id = ? ORDER BY id DESC`
     )
     .all(req.family.id)
-    .map((p) => ({
-      ...p,
-      times: parseTimes(p.times_json),
-      active: !!p.active,
-    }))
+    .map(serializePlan)
   res.json({ plans })
 })
 
@@ -57,44 +107,58 @@ router.post('/plans', (req, res) => {
   if (!name) return res.status(400).json({ error: '请填写名称' })
   const category = req.body.category === 'medicine' ? 'medicine' : 'supplement'
   const dose = req.body.dose ? String(req.body.dose) : null
+  const notes = req.body.notes != null ? String(req.body.notes).trim() || null : null
   const times = parseTimes(req.body.times || req.body.times_json || [])
   if (!times.length) return res.status(400).json({ error: '请至少设置一个服用时间' })
+  const { frequency, frequencyParams } = readFrequencyBody(req.body)
+  if (frequency === 'weekly' && !(frequencyParams.weekdays || []).length) {
+    return res.status(400).json({ error: '请选择至少一天' })
+  }
 
   const result = db
     .prepare(
-      `INSERT INTO medicine_plans (family_id, name, category, dose, times_json, active)
-       VALUES (?, ?, ?, ?, ?, 1)`
+      `INSERT INTO medicine_plans
+        (family_id, name, category, dose, times_json, frequency, frequency_params, notes, active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
     )
-    .run(req.family.id, name, category, dose, JSON.stringify(times))
+    .run(
+      req.family.id,
+      name,
+      category,
+      dose,
+      JSON.stringify(times),
+      frequency,
+      JSON.stringify(frequencyParams),
+      notes
+    )
 
   const plan = db.prepare('SELECT * FROM medicine_plans WHERE id = ?').get(result.lastInsertRowid)
-  res.status(201).json({
-    ...plan,
-    times: parseTimes(plan.times_json),
-    active: !!plan.active,
-  })
+  res.status(201).json(serializePlan(plan))
 })
 
 /** 静态路径须在 /plans/:id 之前 */
 router.get('/plans/today', (req, res) => {
   const today = dayjs().format('YYYY-MM-DD')
+  const now = dayjs()
   const plans = db
     .prepare(`SELECT * FROM medicine_plans WHERE family_id = ? AND active = 1 ORDER BY id`)
     .all(req.family.id)
 
   const items = []
   for (const p of plans) {
+    if (!isPlanActiveOnDay(p, today)) continue
     const times = parseTimes(p.times_json)
-    for (const t of times) {
-      items.push({
-        planId: p.id,
-        name: p.name,
-        category: p.category,
-        dose: p.dose,
-        time: t,
-        done: hasCheckinNear(req.family.id, p.name, today, t),
-      })
-    }
+    const slots = times.map((t) => ({
+      planId: p.id,
+      name: p.name,
+      category: p.category,
+      dose: p.dose,
+      notes: p.notes || null,
+      time: t,
+      done: hasCheckinNear(req.family.id, p.name, today, t),
+    }))
+    const nearest = pickNearestSlot(slots, now)
+    if (nearest) items.push(nearest)
   }
   items.sort((a, b) => a.time.localeCompare(b.time))
   res.json({ date: today, items })
@@ -106,6 +170,11 @@ router.post('/plans/checkin', async (req, res) => {
     .prepare('SELECT * FROM medicine_plans WHERE id = ? AND family_id = ?')
     .get(planId, req.family.id)
   if (!plan) return res.status(404).json({ error: '计划不存在' })
+
+  const today = dayjs().format('YYYY-MM-DD')
+  if (!isPlanActiveOnDay(plan, today)) {
+    return res.status(400).json({ error: '今日无需服用该计划' })
+  }
 
   // Prefer planned slot time so late/early check-ins still match hasCheckinNear (±90min)
   let timestamp = req.body.timestamp
@@ -159,17 +228,36 @@ router.patch('/plans/:id', (req, res) => {
     ? req.body.category
     : plan.category
   const dose = req.body.dose !== undefined ? (req.body.dose ? String(req.body.dose) : null) : plan.dose
+  const notes = req.body.notes !== undefined
+    ? (req.body.notes ? String(req.body.notes).trim() : null)
+    : plan.notes
   const times = req.body.times != null ? parseTimes(req.body.times) : parseTimes(plan.times_json)
   const active = typeof req.body.active === 'boolean' ? (req.body.active ? 1 : 0) : plan.active
+  const { frequency, frequencyParams } = readFrequencyBody(req.body, plan)
 
   if (!name || !times.length) return res.status(400).json({ error: '名称与服用时间不能为空' })
+  if (frequency === 'weekly' && !(frequencyParams.weekdays || []).length) {
+    return res.status(400).json({ error: '请选择至少一天' })
+  }
 
   db.prepare(
-    `UPDATE medicine_plans SET name = ?, category = ?, dose = ?, times_json = ?, active = ? WHERE id = ?`
-  ).run(name, category, dose, JSON.stringify(times), active, plan.id)
+    `UPDATE medicine_plans
+     SET name = ?, category = ?, dose = ?, times_json = ?, frequency = ?, frequency_params = ?, notes = ?, active = ?
+     WHERE id = ?`
+  ).run(
+    name,
+    category,
+    dose,
+    JSON.stringify(times),
+    frequency,
+    JSON.stringify(frequencyParams),
+    notes,
+    active,
+    plan.id
+  )
 
   const updated = db.prepare('SELECT * FROM medicine_plans WHERE id = ?').get(plan.id)
-  res.json({ ...updated, times: parseTimes(updated.times_json), active: !!updated.active })
+  res.json(serializePlan(updated))
 })
 
 router.delete('/plans/:id', (req, res) => {
@@ -245,7 +333,7 @@ router.delete('/:id', (req, res) => {
   res.json({ success: true })
 })
 
-/** cron：扫描过点未打卡的计划 */
+/** cron：扫描过点未打卡的计划（仅计划适用日） */
 export function checkMedicinePlanReminders() {
   const now = dayjs()
   const today = now.format('YYYY-MM-DD')
@@ -256,6 +344,7 @@ export function checkMedicinePlanReminders() {
       .prepare('SELECT * FROM medicine_plans WHERE family_id = ? AND active = 1')
       .all(family.id)
     for (const plan of plans) {
+      if (!isPlanActiveOnDay(plan, today)) continue
       const times = parseTimes(plan.times_json)
       for (const t of times) {
         const [h, m] = t.split(':').map(Number)

@@ -3,6 +3,7 @@ import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { estimateSleepMinutes } from '../services/sleepEstimate.js'
+import { feedingVolumeMl, estimateBreastMl } from '../lib/breastMilkEstimate.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -10,6 +11,7 @@ router.use(authMiddleware)
 router.get('/today', (req, res) => {
   const today = dayjs().format('YYYY-MM-DD')
   const familyId = req.family.id
+  const ageDays = Math.max(0, dayjs().diff(dayjs(req.family.birth_date), 'day'))
 
   const feedings = db
     .prepare(
@@ -17,6 +19,14 @@ router.get('/today', (req, res) => {
        FROM feeding_records WHERE family_id = ? AND date(timestamp) = ?`
     )
     .all(familyId, today)
+    .map((r) => {
+      const vol = feedingVolumeMl(r, ageDays)
+      const estimatedMl =
+        r.type === 'breast_milk' && !(r.amount > 0) && r.duration
+          ? estimateBreastMl(r.duration, ageDays)
+          : null
+      return { ...r, estimatedMl, volumeMl: vol.ml, volumeEstimated: vol.estimated }
+    })
 
   const diapers = db
     .prepare(
@@ -70,7 +80,15 @@ router.get('/today', (req, res) => {
     ...awakes,
   ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
 
-  const feedingTotalMl = feedings.reduce((s, r) => s + (r.amount || 0), 0)
+  let feedingMeasuredMl = 0
+  let feedingEstimatedMl = 0
+  for (const r of feedings) {
+    const vol = feedingVolumeMl(r, ageDays)
+    if (vol.estimated) feedingEstimatedMl += vol.ml
+    else feedingMeasuredMl += vol.ml
+  }
+  const feedingTotalMl = feedingMeasuredMl + feedingEstimatedMl
+
   const pumpingTotalMl = pumpings.reduce((s, r) => s + (r.amount_total || 0), 0)
   const poopCount = diapers.filter((d) => d.type === 'poop' || d.type === 'both').length
   const sleepMinutes = sleeps.reduce((s, r) => s + (r.duration || 0), 0)
@@ -79,10 +97,31 @@ router.get('/today', (req, res) => {
     ? [...temperatures].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0]
     : null
 
+  const lastFeeding = db
+    .prepare(
+      `SELECT timestamp FROM feeding_records
+       WHERE family_id = ? ORDER BY timestamp DESC LIMIT 1`
+    )
+    .get(familyId)
+  const lastDiaper = db
+    .prepare(
+      `SELECT timestamp FROM diaper_records
+       WHERE family_id = ? ORDER BY timestamp DESC LIMIT 1`
+    )
+    .get(familyId)
+  const latestGrowth = db
+    .prepare(
+      `SELECT weight, height, record_date FROM growth_records
+       WHERE family_id = ? ORDER BY record_date DESC LIMIT 1`
+    )
+    .get(familyId)
+
   res.json({
     timeline,
     overview: {
       feedingTotalMl,
+      feedingMeasuredMl,
+      feedingEstimatedMl,
       pumpingTotalMl,
       poopCount,
       sleepMinutes,
@@ -93,6 +132,11 @@ router.get('/today', (req, res) => {
       tempCount: temperatures.length,
       medicineCount: medicines.length,
       awakeCount: awakes.length,
+      lastFeedingAt: lastFeeding?.timestamp ?? null,
+      lastDiaperAt: lastDiaper?.timestamp ?? null,
+      latestWeight: latestGrowth?.weight ?? null,
+      latestHeight: latestGrowth?.height ?? null,
+      latestGrowthDate: latestGrowth?.record_date ?? null,
     },
   })
 })

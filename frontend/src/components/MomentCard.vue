@@ -15,6 +15,10 @@ const props = defineProps({
       sleepMinutes: 0,
       estimatedSleepMinutes: null,
       lastTemp: null,
+      lastFeedingAt: null,
+      lastDiaperAt: null,
+      latestWeight: null,
+      latestHeight: null,
     }),
   },
   feedingHint: { type: String, default: '' },
@@ -52,6 +56,15 @@ function formatDuration(minutes) {
   return `${m}分`
 }
 
+function formatClock(ts) {
+  if (!ts) return null
+  const t = dayjs(ts)
+  if (!t.isValid()) return null
+  const today = dayjs().format('YYYY-MM-DD')
+  if (t.format('YYYY-MM-DD') === today) return t.format('HH:mm')
+  return t.format('M/D HH:mm')
+}
+
 const sleepElapsedMinutes = computed(() => {
   void nowTick.value
   if (!props.activeSleep?.start_time) return null
@@ -81,11 +94,32 @@ const primaryLine = computed(() => {
 
 const feedLine = computed(() => {
   void nowTick.value
-  if (props.status.deltaHours == null) {
+  const clock = formatClock(props.overview.lastFeedingAt) || props.status.lastTime
+  if (props.status.deltaHours == null && !clock) {
     return '还没有喂奶记录'
   }
-  const mins = Math.round(props.status.deltaHours * 60)
-  return `距上次喂奶 ${formatDuration(mins)}`
+  const parts = []
+  if (clock) parts.push(`上次喂奶 ${clock}`)
+  if (props.status.deltaHours != null) {
+    const mins = Math.round(props.status.deltaHours * 60)
+    parts.push(`距上次 ${formatDuration(mins)}`)
+  }
+  return parts.join(' · ')
+})
+
+const diaperLine = computed(() => {
+  const clock = formatClock(props.overview.lastDiaperAt)
+  return clock ? `上次尿布 ${clock}` : '还没有尿布记录'
+})
+
+const growthLine = computed(() => {
+  const w = props.overview.latestWeight
+  const h = props.overview.latestHeight
+  if (w == null && h == null) return null
+  const bits = []
+  if (w != null) bits.push(`${w}kg`)
+  if (h != null) bits.push(`${h}cm`)
+  return `最新身高体重 ${bits.join(' / ')}`
 })
 
 const statusLine = computed(() => {
@@ -104,6 +138,7 @@ const statusLine = computed(() => {
 
 const overviewBits = computed(() => {
   const bits = [`喂奶 ${props.overview.feedingTotalMl || 0}ml`, `臭臭 ${props.overview.poopCount || 0}次`]
+  if (props.overview.feedingEstimatedMl > 0) bits[0] = `喂奶 ${props.overview.feedingTotalMl || 0}ml（含估算）`
   if (props.overview.lastTemp != null) bits.push(`体温 ${props.overview.lastTemp}°`)
   return bits.join(' · ')
 })
@@ -123,6 +158,8 @@ const overviewBits = computed(() => {
     <div class="moment-card__label">此刻</div>
     <div class="moment-card__primary">{{ primaryLine }}</div>
     <div class="moment-card__feed">{{ feedLine }}</div>
+    <div class="moment-card__feed moment-card__meta">{{ diaperLine }}</div>
+    <div v-if="growthLine" class="moment-card__feed moment-card__meta">{{ growthLine }}</div>
     <p v-if="statusLine" class="moment-card__status">{{ statusLine }}</p>
     <div class="moment-card__stats">今日 · {{ overviewBits }}</div>
     <div v-if="activeSleep" class="moment-card__action">点击结束睡眠</div>

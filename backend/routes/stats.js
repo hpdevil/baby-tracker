@@ -9,6 +9,7 @@ import {
   TEMP_REF,
 } from '../lib/reference.js'
 import { estimateSleepMinutes } from '../services/sleepEstimate.js'
+import { feedingVolumeMl } from '../lib/breastMilkEstimate.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -40,22 +41,28 @@ router.get('/feeding', (req, res) => {
   const age = ageDays(req.family.birth_date)
   const ref = getFeedingRef(age)
 
-  const rows = db
+  const feedRows = db
     .prepare(
-      `SELECT date(timestamp) as d,
-              SUM(COALESCE(amount, 0)) as total_ml,
-              COUNT(*) as count
+      `SELECT date(timestamp) as d, type, amount, duration
        FROM feeding_records
-       WHERE family_id = ? AND date(timestamp) >= ?
-       GROUP BY date(timestamp)`
+       WHERE family_id = ? AND date(timestamp) >= ?`
     )
     .all(req.family.id, startDate)
 
-  const map = Object.fromEntries(rows.map((r) => [r.d, r]))
+  const map = {}
+  for (const r of feedRows) {
+    if (!map[r.d]) map[r.d] = { total_ml: 0, estimated_ml: 0, count: 0 }
+    const vol = feedingVolumeMl(r, age)
+    map[r.d].total_ml += vol.ml
+    if (vol.estimated) map[r.d].estimated_ml += vol.ml
+    map[r.d].count += 1
+  }
+
   const data = labels.map((d) => ({
     date: d,
     label: dayjs(d).format('M/D'),
     totalMl: map[d]?.total_ml || 0,
+    estimatedMl: map[d]?.estimated_ml || 0,
     count: map[d]?.count || 0,
   }))
 

@@ -24,9 +24,7 @@ function collectCareTimestamps(familyId, day) {
   add(db.prepare(
     `SELECT timestamp FROM diaper_records WHERE family_id = ? AND date(timestamp) = ?`
   ).all(familyId, day))
-  add(db.prepare(
-    `SELECT timestamp FROM pumping_records WHERE family_id = ? AND date(timestamp) = ?`
-  ).all(familyId, day))
+  // 泵奶不含宝宝参与，不计入清醒/睡眠估算
   add(db.prepare(
     `SELECT timestamp FROM temperature_records WHERE family_id = ? AND date(timestamp) = ?`
   ).all(familyId, day))

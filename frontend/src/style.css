@@ -304,6 +304,12 @@ html, body {
   font-weight: 700;
   color: var(--app-cocoa-secondary);
 }
+.moment-card__meta {
+  margin-top: 0.2rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  opacity: 0.92;
+}
 .moment-card__status {
   margin-top: 0.4rem;
   font-size: 0.75rem;
@@ -392,6 +398,10 @@ html, body {
   background: color-mix(in srgb, var(--app-surface) 90%, var(--app-tea));
   border-color: var(--app-border);
 }
+.med-today__chip--missed {
+  border-color: color-mix(in srgb, var(--app-status-alert) 35%, var(--app-border));
+  background: color-mix(in srgb, var(--app-status-alert) 10%, var(--app-surface));
+}
 .med-today__chip-name {
   font-size: 0.75rem;
   font-weight: 700;
@@ -404,6 +414,9 @@ html, body {
 }
 .med-today__chip--done .med-today__chip-state {
   color: var(--app-status-safe);
+}
+.med-today__chip--missed .med-today__chip-state {
+  color: var(--app-status-alert);
 }
 
 /* 快捷操作 2x2 */
@@ -554,6 +567,20 @@ html, body {
 }
 .timeline-list .van-swipe-cell:last-child .timeline-item--soft {
   border-bottom: none;
+}
+.timeline-fold-btn {
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.9rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--app-cocoa-secondary);
+  background: color-mix(in srgb, var(--app-tea) 40%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--app-cocoa) 12%, var(--app-border));
+}
+.timeline-fold-btn:active {
+  filter: brightness(0.96);
 }
 
 .label-text {

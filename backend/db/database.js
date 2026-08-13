@@ -155,6 +155,9 @@ const SCHEMA = `
     category TEXT NOT NULL DEFAULT 'supplement' CHECK(category IN ('medicine', 'supplement')),
     dose TEXT,
     times_json TEXT NOT NULL DEFAULT '[]',
+    frequency TEXT NOT NULL DEFAULT 'daily',
+    frequency_params TEXT NOT NULL DEFAULT '{}',
+    notes TEXT,
     active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
@@ -179,6 +182,9 @@ function runMigrations(db) {
     "ALTER TABLE family ADD COLUMN quick_member_role TEXT NOT NULL DEFAULT '妈妈'",
     'ALTER TABLE family ADD COLUMN night_auto INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE family ADD COLUMN weekly_summary_push INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE medicine_plans ADD COLUMN frequency TEXT NOT NULL DEFAULT 'daily'",
+    "ALTER TABLE medicine_plans ADD COLUMN frequency_params TEXT NOT NULL DEFAULT '{}'",
+    'ALTER TABLE medicine_plans ADD COLUMN notes TEXT',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }

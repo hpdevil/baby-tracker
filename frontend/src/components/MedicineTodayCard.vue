@@ -24,6 +24,12 @@ async function load() {
   }
 }
 
+function stateLabel(item) {
+  if (item.done) return '已服'
+  if (item.overdue) return '未服'
+  return '待服'
+}
+
 async function checkin(item) {
   if (item.done) return
   checking.value = `${item.planId}-${item.time}`
@@ -47,7 +53,7 @@ onMounted(load)
   <div v-if="loading || items.length" class="med-today">
     <div class="med-today__head">
       <h3 class="med-today__title">今日用药</h3>
-      <span class="med-today__hint">点按时打卡</span>
+      <span class="med-today__hint">最近一次 · 点按打卡</span>
     </div>
     <van-loading v-if="loading" class="flex justify-center py-3" size="18" />
     <div v-else class="med-today__chips">
@@ -56,12 +62,16 @@ onMounted(load)
         :key="`${item.planId}-${item.time}`"
         type="button"
         class="med-today__chip"
-        :class="item.done ? 'med-today__chip--done' : 'med-today__chip--pending'"
+        :class="{
+          'med-today__chip--done': item.done,
+          'med-today__chip--pending': !item.done && !item.overdue,
+          'med-today__chip--missed': !item.done && item.overdue,
+        }"
         :disabled="item.done || checking === `${item.planId}-${item.time}`"
         @click="checkin(item)"
       >
-        <span class="med-today__chip-name">{{ item.name }}</span>
-        <span class="med-today__chip-state">{{ item.done ? '已服' : '待服' }}</span>
+        <span class="med-today__chip-name">{{ item.name }} · {{ item.time }}</span>
+        <span class="med-today__chip-state">{{ stateLabel(item) }}</span>
       </button>
     </div>
   </div>

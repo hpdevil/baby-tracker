@@ -1,14 +1,35 @@
 <script setup>
+import { ref, computed, watch } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import dayjs from 'dayjs'
 import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import { SLEEP_POSITIONS } from '../data/guidance'
+import { estimateBreastMl } from '../lib/breastMilkEstimate'
+import { useAuthStore } from '../stores/auth'
 
-defineProps({
+const props = defineProps({
   items: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['deleted', 'edit'])
+
+const auth = useAuthStore()
+const PREVIEW_COUNT = 4
+const expanded = ref(false)
+
+watch(
+  () => props.items.length,
+  (len) => {
+    if (len <= PREVIEW_COUNT) expanded.value = false
+  }
+)
+
+const visibleItems = computed(() => {
+  if (expanded.value || props.items.length <= PREVIEW_COUNT) return props.items
+  return props.items.slice(0, PREVIEW_COUNT)
+})
+
+const canToggle = computed(() => props.items.length > PREVIEW_COUNT)
 
 const removeApi = {
   feeding: feedingApi.remove,
@@ -25,10 +46,20 @@ const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'm
 function formatItem(item) {
   if (item.record_type === 'feeding') {
     const label = TYPE_LABELS[item.type] || '喂奶'
-    const detail =
-      item.type === 'breast_milk'
-        ? item.remark || (item.duration ? `${item.duration}分钟` : '亲喂')
-        : `${item.amount || 0}ml`
+    let detail
+    if (item.type === 'breast_milk') {
+      const est =
+        item.estimatedMl ??
+        (item.duration ? estimateBreastMl(item.duration, auth.daysSinceBirth) : null)
+      const dur = item.duration ? `${item.duration}分钟` : null
+      if (est != null) {
+        detail = [dur, `约${est}ml（估算）`].filter(Boolean).join(' · ')
+      } else {
+        detail = item.remark || dur || '亲喂'
+      }
+    } else {
+      detail = `${item.amount || 0}ml`
+    }
     return { type: 'feeding', title: `${label} · ${detail}`, time: item.timestamp }
   }
   if (item.record_type === 'diaper') {
@@ -84,26 +115,36 @@ async function onDelete(item) {
     <div v-if="!items.length" class="card card--soft py-10 text-center text-cocoa-secondary text-sm font-medium">
       今天还没有记录
     </div>
-    <div v-else class="timeline-list">
-      <van-swipe-cell v-for="item in items" :key="`${item.record_type}-${item.id}`">
-        <div
-          class="timeline-item timeline-item--soft"
-          :class="{ 'timeline-item--clickable': editableTypes.has(item.record_type) }"
-          @click="onEdit(item)"
-        >
-          <div class="type-dot self-stretch" :class="`type-dot--${formatItem(item).type}`" />
-          <div class="flex-1 min-w-0">
-            <div class="text-sm font-semibold text-cocoa truncate">{{ formatItem(item).title }}</div>
+    <template v-else>
+      <div class="timeline-list">
+        <van-swipe-cell v-for="item in visibleItems" :key="`${item.record_type}-${item.id}`">
+          <div
+            class="timeline-item timeline-item--soft"
+            :class="{ 'timeline-item--clickable': editableTypes.has(item.record_type) }"
+            @click="onEdit(item)"
+          >
+            <div class="type-dot self-stretch" :class="`type-dot--${formatItem(item).type}`" />
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-semibold text-cocoa truncate">{{ formatItem(item).title }}</div>
+            </div>
+            <div class="text-xs font-bold text-cocoa-secondary shrink-0 tabular-nums">
+              {{ dayjs(formatItem(item).time).format('HH:mm') }}
+              <span v-if="editableTypes.has(item.record_type)" class="text-muted font-semibold ml-0.5">›</span>
+            </div>
           </div>
-          <div class="text-xs font-bold text-cocoa-secondary shrink-0 tabular-nums">
-            {{ dayjs(formatItem(item).time).format('HH:mm') }}
-            <span v-if="editableTypes.has(item.record_type)" class="text-muted font-semibold ml-0.5">›</span>
-          </div>
-        </div>
-        <template #right>
-          <van-button square type="danger" text="删除" class="!h-full !bg-status-alert !font-semibold" @click="onDelete(item)" />
-        </template>
-      </van-swipe-cell>
-    </div>
+          <template #right>
+            <van-button square type="danger" text="删除" class="!h-full !bg-status-alert !font-semibold" @click="onDelete(item)" />
+          </template>
+        </van-swipe-cell>
+      </div>
+      <button
+        v-if="canToggle"
+        type="button"
+        class="timeline-fold-btn"
+        @click="expanded = !expanded"
+      >
+        {{ expanded ? '收起' : `展开全部（${items.length}）` }}
+      </button>
+    </template>
   </div>
 </template>

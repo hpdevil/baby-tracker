@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, inject, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { showSuccessToast, showFailToast } from 'vant'
+import { showSuccessToast, showFailToast, showConfirmDialog } from 'vant'
 import { useAuthStore } from '../stores/auth'
 import {
   feedingApi,
@@ -93,6 +93,16 @@ function openCreate(type) {
 
 async function markAwake() {
   if (markingAwake.value) return
+  try {
+    await showConfirmDialog({
+      title: '确认清醒',
+      message: '确认宝宝已清醒？',
+      confirmButtonText: '已清醒',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
   markingAwake.value = true
   try {
     await awakeApi.create()

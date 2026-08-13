@@ -7,6 +7,7 @@ import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import GuidanceHint from './GuidanceHint.vue'
 import { getFeedingGuidance } from '../data/guidance'
 import { useAuthStore } from '../stores/auth'
+import { estimateBreastMl } from '../lib/breastMilkEstimate'
 
 const auth = useAuthStore()
 const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
@@ -50,6 +51,11 @@ const rightMinutes = computed(() => {
   return Math.ceil(sideTimes.value.right / 60)
 })
 const totalBreastMinutes = computed(() => leftMinutes.value + rightMinutes.value)
+const breastEstimateMl = computed(() =>
+  isBreast.value && totalBreastMinutes.value > 0
+    ? estimateBreastMl(totalBreastMinutes.value, auth.daysSinceBirth)
+    : null
+)
 const totalBreastSeconds = computed(() => sideTimes.value.left + sideTimes.value.right)
 
 watch(() => props.show, (v) => { if (v) resetForm() })
@@ -248,6 +254,7 @@ onUnmounted(stopTimer)
           </div>
           <div class="text-xs font-semibold text-cocoa-secondary mb-4">
             当前 {{ activeSide === 'left' ? '左' : '右' }}侧 · 合计 {{ totalBreastMinutes }} 分钟
+            <span v-if="breastEstimateMl != null"> · 约 {{ breastEstimateMl }}ml（估算）</span>
           </div>
           <div class="flex gap-3 justify-center">
             <button
