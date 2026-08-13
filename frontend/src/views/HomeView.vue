@@ -13,8 +13,7 @@ import {
   checkApiHealth,
 } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
-import FeedingStatusCard from '../components/FeedingStatusCard.vue'
-import TodayOverview from '../components/TodayOverview.vue'
+import MomentCard from '../components/MomentCard.vue'
 import QuickActionButtons from '../components/QuickActionButtons.vue'
 import TodayTimeline from '../components/TodayTimeline.vue'
 import FeedingForm from '../components/FeedingForm.vue'
@@ -25,8 +24,8 @@ import PumpForm from '../components/PumpForm.vue'
 import MedicineForm from '../components/MedicineForm.vue'
 import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
-import GuidanceHint from '../components/GuidanceHint.vue'
 import MedicineTodayCard from '../components/MedicineTodayCard.vue'
+import GuidanceHint from '../components/GuidanceHint.vue'
 import { getFeedingGuidance } from '../data/guidance'
 
 const auth = useAuthStore()
@@ -186,42 +185,30 @@ onMounted(async () => {
         <p class="text-xs font-semibold text-status-warn mt-1 font-mono">nvm use 22 && cd backend && npm run dev</p>
       </div>
 
-      <div
-        v-if="alerts.length"
-        class="card px-4 py-3 border border-status-warn/30 space-y-2"
-      >
-        <div
-          v-for="a in alerts"
-          :key="a.id"
-          class="text-sm"
-        >
-          <span
-            class="font-bold"
-            :class="a.level === 'alert' ? 'text-status-alert' : 'text-status-warn'"
-          >{{ a.title }}</span>
-          <span class="font-medium text-muted ml-1">{{ a.message }}</span>
-        </div>
-      </div>
-
-      <div
-        v-if="activeSleep"
-        class="card px-4 py-3 flex items-center justify-between cursor-pointer"
-        @click="openCreate('sleep')"
-      >
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-btn-sleep-text animate-pulse-gentle" />
-          <span class="text-sm font-bold text-cocoa">宝宝正在睡觉</span>
-        </div>
-        <span class="text-xs font-bold text-btn-sleep-text">点击结束</span>
-      </div>
-
       <van-loading v-if="loading" class="flex justify-center py-10" />
 
       <template v-else>
-        <FeedingStatusCard :status="status" />
+        <MomentCard
+          :status="status"
+          :active-sleep="activeSleep"
+          :overview="overview"
+          :feeding-hint="feedingGuide.hint"
+          @end-sleep="openCreate('sleep')"
+        />
         <GuidanceHint :text="feedingGuide.detail" source="AAP/WHO 按需喂养" />
-        <TodayOverview :overview="overview" />
+
+        <div v-if="alerts.length" class="soft-alerts">
+          <div v-for="a in alerts" :key="a.id" class="soft-alerts__item">
+            <span
+              class="soft-alerts__title"
+              :class="a.level === 'alert' ? 'text-status-alert' : 'text-status-warn'"
+            >{{ a.title }}</span>
+            <span class="soft-alerts__msg">{{ a.message }}</span>
+          </div>
+        </div>
+
         <MedicineTodayCard :refresh-key="medRefreshKey" @changed="loadData" />
+
         <QuickActionButtons
           @feeding="openCreate('feeding')"
           @diaper="openCreate('diaper')"
@@ -231,6 +218,7 @@ onMounted(async () => {
           @pumping="openCreate('pumping')"
           @medicine="openCreate('medicine')"
         />
+
         <TodayTimeline :items="timeline" @deleted="loadData" @edit="onEdit" />
       </template>
     </div>

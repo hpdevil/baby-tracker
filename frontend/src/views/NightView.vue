@@ -50,16 +50,16 @@ onMounted(() => {
 
 <template>
   <div class="night-page min-h-screen bg-warm flex flex-col">
-    <header class="px-5 pt-10 pb-4 flex items-start justify-between gap-3">
+    <header class="night-header">
       <div>
-        <div class="text-xs font-bold text-muted tracking-wide">夜间极简</div>
-        <div class="text-2xl font-extrabold text-cocoa mt-1">{{ auth.babyName }}</div>
-        <div class="text-xs font-semibold text-muted mt-1">{{ auth.memberRole }} · 第 {{ auth.daysSinceBirth }} 天</div>
+        <div class="night-header__eyebrow">夜间极简</div>
+        <div class="night-header__name">{{ auth.babyName }}</div>
+        <div class="night-header__meta">{{ auth.memberRole }} · 第 {{ auth.daysSinceBirth }} 天</div>
       </div>
       <ThemeToggle />
     </header>
 
-    <div class="flex-1 px-4 pb-6 grid grid-cols-2 gap-3 content-start">
+    <div class="night-grid flex-1">
       <button type="button" class="night-tile btn-action btn-action--milk" @click="showFeeding = true">
         <span class="night-tile__label">喂奶</span>
         <span class="night-tile__hint">亲喂 / 瓶喂</span>
@@ -78,8 +78,8 @@ onMounted(() => {
       </button>
     </div>
 
-    <div class="px-5 pb-10 safe-bottom">
-      <button type="button" class="w-full py-3 text-sm font-bold text-btn-milk-text" @click="goHome">
+    <div class="night-footer">
+      <button type="button" class="night-footer__home" @click="goHome">
         回完整首页
       </button>
     </div>
@@ -130,26 +130,78 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.night-header {
+  padding: 2.5rem 1.25rem 1rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.night-header__eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-muted);
+  letter-spacing: 0.06em;
+}
+.night-header__name {
+  margin-top: 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--app-cocoa);
+  letter-spacing: -0.02em;
+}
+.night-header__meta {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--app-cocoa-secondary);
+}
+.night-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.875rem;
+  padding: 0.5rem 1rem 1rem;
+  align-content: stretch;
+}
 .night-tile {
-  min-height: 9.5rem;
-  border-radius: 1.25rem;
+  min-height: min(42vw, 11.5rem);
+  border-radius: 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  padding: 1.25rem;
+  padding: 1.4rem 1.25rem;
   text-align: left;
+  box-shadow: 0 2px 14px var(--app-shadow);
 }
 .night-tile__label {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
 }
 .night-tile__hint {
-  margin-top: 0.35rem;
-  font-size: 0.75rem;
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  opacity: 0.75;
+  opacity: 0.78;
+}
+.night-footer {
+  padding: 0.5rem 1.25rem 2.5rem;
+  padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+}
+.night-footer__home {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--app-btn-milk-text);
+  background: color-mix(in srgb, var(--app-btn-milk) 45%, var(--app-surface));
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-btn-milk-text) 18%, transparent);
+}
+.night-footer__home:active {
+  filter: brightness(0.94);
 }
 :deep(.van-loading__spinner) { color: var(--app-cocoa); }
 </style>

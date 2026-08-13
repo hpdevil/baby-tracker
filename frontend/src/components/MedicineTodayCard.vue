@@ -44,37 +44,24 @@ onMounted(load)
 </script>
 
 <template>
-  <div v-if="loading || items.length" class="card p-4">
-    <div class="flex items-center justify-between mb-2">
-      <h3 class="text-sm font-bold text-cocoa">今日用药</h3>
-      <span class="text-[10px] font-semibold text-muted">点按时打卡</span>
+  <div v-if="loading || items.length" class="med-today">
+    <div class="med-today__head">
+      <h3 class="med-today__title">今日用药</h3>
+      <span class="med-today__hint">点按时打卡</span>
     </div>
-    <van-loading v-if="loading" class="flex justify-center py-4" size="20" />
-    <div v-else class="space-y-2">
+    <van-loading v-if="loading" class="flex justify-center py-3" size="18" />
+    <div v-else class="med-today__chips">
       <button
         v-for="item in items"
         :key="`${item.planId}-${item.time}`"
         type="button"
-        class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left transition-colors"
-        :class="item.done
-          ? 'border-border-soft bg-surface opacity-70'
-          : 'border-btn-med-text/25'"
-        :style="item.done ? undefined : { background: 'color-mix(in srgb, var(--app-btn-med) 35%, transparent)' }"
+        class="med-today__chip"
+        :class="item.done ? 'med-today__chip--done' : 'med-today__chip--pending'"
         :disabled="item.done || checking === `${item.planId}-${item.time}`"
         @click="checkin(item)"
       >
-        <div class="min-w-0">
-          <div class="text-sm font-bold text-cocoa truncate">
-            {{ item.time }} · {{ item.name }}
-          </div>
-          <div v-if="item.dose" class="text-[10px] font-semibold text-muted mt-0.5">{{ item.dose }}</div>
-        </div>
-        <span
-          class="shrink-0 text-xs font-bold"
-          :class="item.done ? 'text-status-safe' : 'text-btn-med-text'"
-        >
-          {{ item.done ? '已打' : '打卡' }}
-        </span>
+        <span class="med-today__chip-name">{{ item.name }}</span>
+        <span class="med-today__chip-state">{{ item.done ? '已服' : '待服' }}</span>
       </button>
     </div>
   </div>

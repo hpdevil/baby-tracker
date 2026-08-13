@@ -258,6 +258,154 @@ html, body {
   margin-top: 0.375rem;
 }
 
+/* 此刻 */
+.moment-card {
+  padding: 1.1rem 1.15rem 1rem;
+  border-radius: 1.35rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  box-shadow: 0 2px 14px var(--app-shadow);
+}
+.moment-card--sleep {
+  border-color: color-mix(in srgb, var(--app-btn-sleep-text) 22%, var(--app-border));
+  background: color-mix(in srgb, var(--app-btn-sleep) 35%, var(--app-surface));
+}
+.moment-card--warn {
+  border-color: color-mix(in srgb, var(--app-status-warn) 28%, var(--app-border));
+  background: color-mix(in srgb, var(--app-status-warn-bg) 55%, var(--app-surface));
+}
+.moment-card--alert {
+  border-color: color-mix(in srgb, var(--app-status-alert) 28%, var(--app-border));
+  background: color-mix(in srgb, var(--app-status-alert-bg) 55%, var(--app-surface));
+}
+.moment-card--clickable {
+  cursor: pointer;
+}
+.moment-card--clickable:active {
+  filter: brightness(0.98);
+}
+.moment-card__label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--app-muted);
+  margin-bottom: 0.45rem;
+}
+.moment-card__primary {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--app-cocoa);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.moment-card__feed {
+  margin-top: 0.45rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--app-cocoa-secondary);
+}
+.moment-card__status {
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--app-muted);
+  line-height: 1.45;
+}
+.moment-card__stats {
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--app-cocoa-secondary);
+  letter-spacing: 0.01em;
+}
+.moment-card__action {
+  margin-top: 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  color: var(--app-btn-sleep-text);
+}
+
+/* 软提醒条 */
+.soft-alerts {
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--app-status-warn-bg);
+  border: 1px solid color-mix(in srgb, var(--app-status-warn) 28%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.soft-alerts__item {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.soft-alerts__title {
+  font-weight: 800;
+  margin-right: 0.35rem;
+}
+.soft-alerts__msg {
+  font-weight: 600;
+  color: var(--app-muted);
+}
+
+/* 今日用药紧凑条 */
+.med-today {
+  padding: 0.75rem 0.9rem;
+  border-radius: 1rem;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+}
+.med-today__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+.med-today__title {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--app-cocoa);
+}
+.med-today__hint {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--app-muted);
+}
+.med-today__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.med-today__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-btn-med-text) 22%, var(--app-border));
+  background: color-mix(in srgb, var(--app-btn-med) 40%, var(--app-surface));
+}
+.med-today__chip--done {
+  opacity: 0.7;
+  background: color-mix(in srgb, var(--app-surface) 90%, var(--app-tea));
+  border-color: var(--app-border);
+}
+.med-today__chip-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-cocoa);
+}
+.med-today__chip-state {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  color: var(--app-btn-med-text);
+}
+.med-today__chip--done .med-today__chip-state {
+  color: var(--app-status-safe);
+}
+
 /* 快捷操作 2x2 */
 .quick-actions {
   display: grid;
@@ -286,11 +434,11 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 1.35rem 0.5rem;
-  min-height: 6.5rem;
+  padding: 1.45rem 0.5rem;
+  min-height: 6.75rem;
 }
 .quick-actions__label {
-  font-size: 1.125rem;
+  font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
@@ -301,6 +449,19 @@ html, body {
   line-height: 1.3;
   text-align: center;
   padding: 0 0.25rem;
+}
+.quick-actions__more {
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border-radius: 0.9rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--app-cocoa-secondary);
+  background: color-mix(in srgb, var(--app-tea) 45%, var(--app-surface));
+  border: 1px dashed color-mix(in srgb, var(--app-cocoa) 16%, var(--app-border));
+}
+.quick-actions__more:active {
+  filter: brightness(0.96);
 }
 
 /* 今日概览 2x2 */
@@ -368,6 +529,12 @@ html, body {
 }
 
 /* 时间线 */
+.timeline-list {
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-tea));
+  border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+  overflow: hidden;
+}
 .timeline-item {
   display: flex;
   align-items: center;
@@ -376,6 +543,17 @@ html, body {
   background: var(--app-surface);
   border-radius: 1rem;
   border: 1px solid var(--app-border);
+}
+.timeline-item--soft {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--app-border) 65%, transparent);
+  padding: 0.8rem 0.9rem;
+  box-shadow: none;
+}
+.timeline-list .van-swipe-cell:last-child .timeline-item--soft {
+  border-bottom: none;
 }
 
 .label-text {

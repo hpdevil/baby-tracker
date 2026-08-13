@@ -79,24 +79,31 @@ async function onDelete(item) {
 
 <template>
   <div>
-    <h3 class="section-title">今日动态</h3>
-    <p class="text-[10px] font-semibold text-muted -mt-2 mb-3">点按可编辑 · 左滑删除</p>
+    <h3 class="section-title">今日时间线</h3>
+    <p class="text-[10px] font-semibold text-muted -mt-2 mb-2">点按可编辑 · 左滑删除</p>
     <div v-if="!items.length" class="card card--soft py-10 text-center text-cocoa-secondary text-sm font-medium">
       今天还没有记录
     </div>
-    <van-swipe-cell v-for="item in items" :key="`${item.record_type}-${item.id}`" class="mb-2">
-      <div class="timeline-item" :class="{ 'timeline-item--clickable': editableTypes.has(item.record_type) }" @click="onEdit(item)">
-        <div class="type-dot self-stretch" :class="`type-dot--${formatItem(item).type}`" />
-        <div class="flex-1 min-w-0">
-          <div class="text-sm font-semibold text-cocoa truncate">{{ formatItem(item).title }}</div>
+    <div v-else class="timeline-list">
+      <van-swipe-cell v-for="item in items" :key="`${item.record_type}-${item.id}`">
+        <div
+          class="timeline-item timeline-item--soft"
+          :class="{ 'timeline-item--clickable': editableTypes.has(item.record_type) }"
+          @click="onEdit(item)"
+        >
+          <div class="type-dot self-stretch" :class="`type-dot--${formatItem(item).type}`" />
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-semibold text-cocoa truncate">{{ formatItem(item).title }}</div>
+          </div>
+          <div class="text-xs font-bold text-cocoa-secondary shrink-0 tabular-nums">
+            {{ dayjs(formatItem(item).time).format('HH:mm') }}
+            <span v-if="editableTypes.has(item.record_type)" class="text-muted font-semibold ml-0.5">›</span>
+          </div>
         </div>
-        <div class="text-xs font-bold text-cocoa-secondary shrink-0 tabular-nums">
-          {{ dayjs(formatItem(item).time).format('HH:mm') }}
-        </div>
-      </div>
-      <template #right>
-        <van-button square type="danger" text="删除" class="!h-full !bg-status-alert !font-semibold" @click="onDelete(item)" />
-      </template>
-    </van-swipe-cell>
+        <template #right>
+          <van-button square type="danger" text="删除" class="!h-full !bg-status-alert !font-semibold" @click="onDelete(item)" />
+        </template>
+      </van-swipe-cell>
+    </div>
   </div>
 </template>
