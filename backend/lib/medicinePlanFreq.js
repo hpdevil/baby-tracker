@@ -114,6 +114,38 @@ export function isPlanActiveOnDay(plan, day) {
   return true
 }
 
+/**
+ * 每个计划只返回一个「最近相关」时段：
+ * 优先未完成的逾期槽；否则下一个未完成；若全部已服则返回最近一个已服。
+ */
+export function pickNearestSlot(items, now = dayjs()) {
+  const pending = items.filter((i) => !i.done)
+  const overdue = pending.filter((i) => {
+    const [h, m] = String(i.time || '').split(':').map(Number)
+    if (Number.isNaN(h) || Number.isNaN(m)) return false
+    const due = now.hour(h).minute(m).second(0)
+    return !now.isBefore(due)
+  })
+  if (overdue.length) {
+    overdue.sort((a, b) => String(b.time).localeCompare(String(a.time)))
+    return { ...overdue[0], overdue: true }
+  }
+  const upcoming = pending
+    .filter((i) => {
+      const [h, m] = String(i.time || '').split(':').map(Number)
+      if (Number.isNaN(h) || Number.isNaN(m)) return false
+      const due = now.hour(h).minute(m).second(0)
+      return now.isBefore(due)
+    })
+    .sort((a, b) => String(a.time).localeCompare(String(b.time)))
+  if (upcoming.length) return { ...upcoming[0], overdue: false }
+  if (items.length) {
+    const last = [...items].sort((a, b) => String(b.time).localeCompare(String(a.time)))[0]
+    return { ...last, overdue: false }
+  }
+  return null
+}
+
 export const FREQ_LABELS = {
   daily: '每天',
   every_other_day: '隔天',

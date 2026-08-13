@@ -10,6 +10,7 @@ import {
   normalizeWeekdays,
   serializePlan,
   isPlanActiveOnDay,
+  pickNearestSlot,
 } from '../lib/medicinePlanFreq.js'
 
 const router = Router()
@@ -55,36 +56,6 @@ function readFrequencyBody(body, existing = null) {
     frequencyParams.weekdays = weekdays.length ? weekdays : [1, 2, 3, 4, 5, 6, 7]
   }
   return { frequency, frequencyParams }
-}
-
-/**
- * 每个计划只返回一个「最近相关」时段：
- * 优先未完成的逾期槽；否则下一个未完成；若全部已服则返回最近一个已服。
- */
-function pickNearestSlot(items, now = dayjs()) {
-  const pending = items.filter((i) => !i.done)
-  const overdue = pending.filter((i) => {
-    const [h, m] = i.time.split(':').map(Number)
-    const due = now.hour(h).minute(m).second(0)
-    return !now.isBefore(due)
-  })
-  if (overdue.length) {
-    overdue.sort((a, b) => b.time.localeCompare(a.time))
-    return { ...overdue[0], overdue: true }
-  }
-  const upcoming = pending
-    .filter((i) => {
-      const [h, m] = i.time.split(':').map(Number)
-      const due = now.hour(h).minute(m).second(0)
-      return now.isBefore(due)
-    })
-    .sort((a, b) => a.time.localeCompare(b.time))
-  if (upcoming.length) return { ...upcoming[0], overdue: false }
-  if (items.length) {
-    const last = [...items].sort((a, b) => b.time.localeCompare(a.time))[0]
-    return { ...last, overdue: false }
-  }
-  return null
 }
 
 router.get('/presets', (_req, res) => {
@@ -135,14 +106,16 @@ router.post('/plans', (req, res) => {
   res.status(201).json(serializePlan(plan))
 })
 
-/** 静态路径须在 /plans/:id 之前 */
+/** 静态路径须在 /plans/:id 之前，避免 today 被当成 id */
 router.get('/plans/today', (req, res) => {
+  const today = dayjs().format('YYYY-MM-DD')
+  let activePlanCount = 0
   try {
-    const today = dayjs().format('YYYY-MM-DD')
     const now = dayjs()
     const plans = db
       .prepare(`SELECT * FROM medicine_plans WHERE family_id = ? AND active = 1 ORDER BY id`)
       .all(req.family.id)
+    activePlanCount = plans.length
 
     const items = []
     let applicableCount = 0
@@ -166,18 +139,25 @@ router.get('/plans/today', (req, res) => {
       const nearest = pickNearestSlot(slots, now)
       if (nearest) items.push(nearest)
     }
-    items.sort((a, b) => a.time.localeCompare(b.time))
+    items.sort((a, b) => String(a.time).localeCompare(String(b.time)))
     const allDone = items.length > 0 && items.every((i) => i.done)
     res.json({
       date: today,
       items,
       allDone,
       applicableCount,
-      activePlanCount: plans.length,
+      activePlanCount,
     })
   } catch (err) {
     console.error('[medicine] GET /plans/today failed:', err)
-    res.status(500).json({ error: '加载今日用药失败', items: [], allDone: false })
+    res.status(500).json({
+      error: '加载今日用药失败',
+      date: today,
+      items: [],
+      allDone: false,
+      applicableCount: 0,
+      activePlanCount,
+    })
   }
 })
 

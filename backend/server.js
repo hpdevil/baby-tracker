@@ -1,5 +1,8 @@
 import 'dotenv/config'
 
+// 中国用户场景：未显式设置时默认上海时区，避免 Docker UTC 导致「今日」错日
+if (!process.env.TZ) process.env.TZ = 'Asia/Shanghai'
+
 const nodeMajor = parseInt(process.versions.node.split('.')[0], 10)
 if (nodeMajor < 22) {
   console.error(`\n❌ 需要 Node.js >= 22，当前版本: ${process.version}`)
@@ -73,8 +76,20 @@ app.use('/api/stats', statsRoutes)
 app.use('/api/records', recordsRoutes)
 
 if (hasFrontend) {
-  app.use(express.static(publicDir, { maxAge: '7d', index: false }))
+  // hashed assets 可长期缓存；HTML 入口禁止缓存，避免部署后仍跑旧前端
+  app.use(
+    express.static(publicDir, {
+      maxAge: '7d',
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+        }
+      },
+    })
+  )
   app.get(/^(?!\/api).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
     res.sendFile(path.join(publicDir, 'index.html'))
   })
 } else {

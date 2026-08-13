@@ -392,6 +392,21 @@ html, body {
 .med-today__msg--err {
   color: var(--app-status-alert);
 }
+.med-today__msg p {
+  margin: 0;
+}
+.med-today__link {
+  margin-top: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--app-btn-med-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
 .med-today__chips {
   display: flex;
   flex-wrap: wrap;
