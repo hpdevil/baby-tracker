@@ -205,6 +205,9 @@ onMounted(async () => {
           :feeding-hint="feedingGuide.hint"
           @end-sleep="openCreate('sleep')"
         />
+
+        <MedicineTodayCard :refresh-key="medRefreshKey" @changed="loadData" />
+
         <GuidanceHint :text="feedingGuide.detail" source="AAP/WHO 按需喂养" />
 
         <div v-if="alerts.length" class="soft-alerts">
@@ -216,8 +219,6 @@ onMounted(async () => {
             <span class="soft-alerts__msg">{{ a.message }}</span>
           </div>
         </div>
-
-        <MedicineTodayCard :refresh-key="medRefreshKey" @changed="loadData" />
 
         <QuickActionButtons
           @feeding="openCreate('feeding')"

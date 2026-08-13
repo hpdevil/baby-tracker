@@ -7,6 +7,7 @@ import {
   parseTimes,
   parseFreqParams,
   normalizeFrequency,
+  normalizeWeekdays,
   serializePlan,
   isPlanActiveOnDay,
 } from '../lib/medicinePlanFreq.js'
@@ -50,9 +51,7 @@ function readFrequencyBody(body, existing = null) {
     frequencyParams.interval = Math.max(2, parseInt(frequencyParams.interval, 10) || 2)
   }
   if (frequency === 'weekly') {
-    const weekdays = Array.isArray(frequencyParams.weekdays)
-      ? frequencyParams.weekdays.map(Number).filter((n) => n >= 1 && n <= 7)
-      : []
+    const weekdays = normalizeWeekdays(frequencyParams.weekdays)
     frequencyParams.weekdays = weekdays.length ? weekdays : [1, 2, 3, 4, 5, 6, 7]
   }
   return { frequency, frequencyParams }
@@ -138,30 +137,48 @@ router.post('/plans', (req, res) => {
 
 /** 静态路径须在 /plans/:id 之前 */
 router.get('/plans/today', (req, res) => {
-  const today = dayjs().format('YYYY-MM-DD')
-  const now = dayjs()
-  const plans = db
-    .prepare(`SELECT * FROM medicine_plans WHERE family_id = ? AND active = 1 ORDER BY id`)
-    .all(req.family.id)
+  try {
+    const today = dayjs().format('YYYY-MM-DD')
+    const now = dayjs()
+    const plans = db
+      .prepare(`SELECT * FROM medicine_plans WHERE family_id = ? AND active = 1 ORDER BY id`)
+      .all(req.family.id)
 
-  const items = []
-  for (const p of plans) {
-    if (!isPlanActiveOnDay(p, today)) continue
-    const times = parseTimes(p.times_json)
-    const slots = times.map((t) => ({
-      planId: p.id,
-      name: p.name,
-      category: p.category,
-      dose: p.dose,
-      notes: p.notes || null,
-      time: t,
-      done: hasCheckinNear(req.family.id, p.name, today, t),
-    }))
-    const nearest = pickNearestSlot(slots, now)
-    if (nearest) items.push(nearest)
+    const items = []
+    let applicableCount = 0
+    for (const p of plans) {
+      if (!isPlanActiveOnDay(p, today)) continue
+      applicableCount += 1
+      const times = parseTimes(p.times_json)
+      if (!times.length) {
+        console.warn(`[medicine] plan ${p.id}「${p.name}」今日适用但 times_json 无法解析:`, p.times_json)
+        continue
+      }
+      const slots = times.map((t) => ({
+        planId: Number(p.id),
+        name: p.name,
+        category: p.category,
+        dose: p.dose,
+        notes: p.notes || null,
+        time: t,
+        done: hasCheckinNear(req.family.id, p.name, today, t),
+      }))
+      const nearest = pickNearestSlot(slots, now)
+      if (nearest) items.push(nearest)
+    }
+    items.sort((a, b) => a.time.localeCompare(b.time))
+    const allDone = items.length > 0 && items.every((i) => i.done)
+    res.json({
+      date: today,
+      items,
+      allDone,
+      applicableCount,
+      activePlanCount: plans.length,
+    })
+  } catch (err) {
+    console.error('[medicine] GET /plans/today failed:', err)
+    res.status(500).json({ error: '加载今日用药失败', items: [], allDone: false })
   }
-  items.sort((a, b) => a.time.localeCompare(b.time))
-  res.json({ date: today, items })
 })
 
 router.post('/plans/checkin', async (req, res) => {

@@ -379,6 +379,19 @@ html, body {
   font-weight: 600;
   color: var(--app-muted);
 }
+.med-today__msg {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-cocoa-secondary);
+  line-height: 1.4;
+}
+.med-today__msg--ok {
+  color: var(--app-status-safe);
+}
+.med-today__msg--err {
+  color: var(--app-status-alert);
+}
 .med-today__chips {
   display: flex;
   flex-wrap: wrap;
