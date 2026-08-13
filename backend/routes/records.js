@@ -2,6 +2,7 @@ import { Router } from 'express'
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
+import { estimateSleepMinutes } from '../services/sleepEstimate.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -52,13 +53,28 @@ router.get('/today', (req, res) => {
     )
     .all(familyId, today)
 
-  const timeline = [...feedings, ...diapers, ...sleeps, ...temperatures, ...pumpings, ...medicines]
-    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+  const awakes = db
+    .prepare(
+      `SELECT id, timestamp, remark, 'awake' as record_type
+       FROM awake_records WHERE family_id = ? AND date(timestamp) = ?`
+    )
+    .all(familyId, today)
+
+  const timeline = [
+    ...feedings,
+    ...diapers,
+    ...sleeps,
+    ...temperatures,
+    ...pumpings,
+    ...medicines,
+    ...awakes,
+  ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
 
   const feedingTotalMl = feedings.reduce((s, r) => s + (r.amount || 0), 0)
   const pumpingTotalMl = pumpings.reduce((s, r) => s + (r.amount_total || 0), 0)
   const poopCount = diapers.filter((d) => d.type === 'poop' || d.type === 'both').length
   const sleepMinutes = sleeps.reduce((s, r) => s + (r.duration || 0), 0)
+  const est = estimateSleepMinutes(familyId, today)
   const lastTemp = temperatures.length
     ? [...temperatures].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0]
     : null
@@ -70,10 +86,13 @@ router.get('/today', (req, res) => {
       pumpingTotalMl,
       poopCount,
       sleepMinutes,
+      estimatedSleepMinutes: est.estimatedMinutes,
+      awakeMinutes: est.awakeMinutes,
       feedingCount: feedings.length,
       lastTemp: lastTemp?.value ?? null,
       tempCount: temperatures.length,
       medicineCount: medicines.length,
+      awakeCount: awakes.length,
     },
   })
 })

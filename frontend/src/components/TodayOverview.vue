@@ -6,14 +6,27 @@ import { compareFeedingToday, compareSleepToday, tempStatus } from '../data/guid
 const props = defineProps({
   overview: {
     type: Object,
-    default: () => ({ feedingTotalMl: 0, poopCount: 0, sleepMinutes: 0, lastTemp: null }),
+    default: () => ({
+      feedingTotalMl: 0,
+      poopCount: 0,
+      sleepMinutes: 0,
+      estimatedSleepMinutes: null,
+      lastTemp: null,
+    }),
   },
 })
 
 const auth = useAuthStore()
 
+const displaySleepMinutes = computed(() => {
+  if (props.overview.estimatedSleepMinutes != null) return props.overview.estimatedSleepMinutes
+  return props.overview.sleepMinutes || 0
+})
+
+const sleepIsEstimated = computed(() => props.overview.estimatedSleepMinutes != null)
+
 const feedingCompare = computed(() => compareFeedingToday(props.overview.feedingTotalMl, auth.daysSinceBirth))
-const sleepCompare = computed(() => compareSleepToday(props.overview.sleepMinutes, auth.daysSinceBirth))
+const sleepCompare = computed(() => compareSleepToday(displaySleepMinutes.value, auth.daysSinceBirth))
 const tempInfo = computed(() => tempStatus(props.overview.lastTemp))
 
 function formatSleep(minutes) {
@@ -39,10 +52,15 @@ function formatSleep(minutes) {
       <div class="overview-card__hint overview-card__hint--neutral">今日大便</div>
     </div>
     <div class="overview-card overview-card--sleep">
-      <div class="overview-card__value tabular-nums">{{ formatSleep(overview.sleepMinutes) }}</div>
-      <div class="overview-card__label">睡眠</div>
+      <div class="overview-card__value tabular-nums">{{ formatSleep(displaySleepMinutes) }}</div>
+      <div class="overview-card__label">{{ sleepIsEstimated ? '睡眠(估)' : '睡眠' }}</div>
       <div class="overview-card__hint" :class="`overview-card__hint--${sleepCompare.level}`">
-        {{ sleepCompare.text }}
+        <template v-if="sleepIsEstimated && overview.sleepMinutes">
+          {{ sleepCompare.text }} · 手记 {{ formatSleep(overview.sleepMinutes) }}
+        </template>
+        <template v-else>
+          {{ sleepCompare.text }}
+        </template>
       </div>
     </div>
     <div class="overview-card overview-card--temp">

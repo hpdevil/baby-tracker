@@ -21,6 +21,24 @@ const routes = [
     meta: { public: true },
   },
   {
+    path: '/night',
+    name: 'night',
+    component: () => import('../views/NightView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/export',
+    name: 'export',
+    component: () => import('../views/ExportView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/medicine-plans',
+    name: 'medicine-plans',
+    component: () => import('../views/MedicinePlansView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
     path: '/',
     component: () => import('../layouts/MainLayout.vue'),
     meta: { requiresAuth: true },

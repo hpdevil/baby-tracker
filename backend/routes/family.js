@@ -1,7 +1,9 @@
 import { Router } from 'express'
+import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { normalizeGender } from '../lib/reference.js'
+import { TEMP_REF } from '../lib/reference.js'
 import {
   countByType,
   listMembersWithStats,
@@ -118,6 +120,110 @@ router.get('/export', (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Content-Disposition', `attachment; filename="${name}-export.json"`)
   res.send(JSON.stringify(bundle, null, 2))
+})
+
+/** 医生就诊摘要（结构化 JSON，供打印页使用） */
+router.get('/doctor-export', (req, res) => {
+  const from = String(req.query.from || '').trim()
+  const to = String(req.query.to || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    return res.status(400).json({ error: '请提供 from/to 日期（YYYY-MM-DD）' })
+  }
+  if (dayjs(from).isAfter(dayjs(to))) {
+    return res.status(400).json({ error: '开始日期不能晚于结束日期' })
+  }
+
+  const familyId = req.family.id
+  const family = db.prepare('SELECT * FROM family WHERE id = ?').get(familyId)
+  const ageDays = Math.max(0, dayjs(to).diff(dayjs(family.birth_date), 'day'))
+
+  const feedings = db
+    .prepare(
+      `SELECT timestamp, type, amount, duration, remark
+       FROM feeding_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
+    )
+    .all(familyId, from, to)
+
+  const temperatures = db
+    .prepare(
+      `SELECT timestamp, value, method, remark
+       FROM temperature_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
+    )
+    .all(familyId, from, to)
+
+  const medicines = db
+    .prepare(
+      `SELECT timestamp, name, category, dose, remark
+       FROM medicine_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
+    )
+    .all(familyId, from, to)
+
+  const growth = db
+    .prepare(
+      `SELECT record_date, weight, height, head_circumference, remark
+       FROM growth_records
+       WHERE family_id = ? AND record_date >= ? AND record_date <= ?
+       ORDER BY record_date ASC`
+    )
+    .all(familyId, from, to)
+
+  const diaperRows = db
+    .prepare(
+      `SELECT type FROM diaper_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .all(familyId, from, to)
+
+  const diaperSummary = {
+    total: diaperRows.length,
+    pee: diaperRows.filter((d) => d.type === 'pee' || d.type === 'both').length,
+    poop: diaperRows.filter((d) => d.type === 'poop' || d.type === 'both').length,
+  }
+
+  const feedingSummary = {
+    count: feedings.length,
+    totalMl: feedings.reduce((s, r) => s + (r.amount || 0), 0),
+    byType: {
+      breast_milk: feedings.filter((f) => f.type === 'breast_milk').length,
+      formula: feedings.filter((f) => f.type === 'formula').length,
+      pumped_milk: feedings.filter((f) => f.type === 'pumped_milk').length,
+    },
+  }
+
+  const tempSummary = {
+    count: temperatures.length,
+    max: temperatures.length ? Math.max(...temperatures.map((t) => t.value)) : null,
+    feverCount: temperatures.filter((t) => t.value >= TEMP_REF.fever).length,
+  }
+
+  res.json({
+    exportedAt: new Date().toISOString(),
+    range: { from, to },
+    baby: {
+      name: family.baby_name,
+      birthDate: family.birth_date,
+      gender: normalizeGender(family.gender),
+      ageDaysAtEnd: ageDays,
+    },
+    summary: {
+      feeding: feedingSummary,
+      temperature: tempSummary,
+      medicine: { count: medicines.length },
+      diaper: diaperSummary,
+      growth: { count: growth.length },
+    },
+    feeding: feedings,
+    temperature: temperatures,
+    medicine: medicines,
+    growth,
+    diaperSummary,
+  })
 })
 
 export default router

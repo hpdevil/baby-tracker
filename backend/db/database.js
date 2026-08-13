@@ -139,6 +139,26 @@ const SCHEMA = `
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS awake_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS medicine_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'supplement' CHECK(category IN ('medicine', 'supplement')),
+    dose TEXT,
+    times_json TEXT NOT NULL DEFAULT '[]',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diaper_family_ts ON diaper_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_sleep_family_ts ON sleep_records(family_id, start_time DESC);
@@ -146,6 +166,8 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_growth_family_date ON growth_records(family_id, record_date DESC);
   CREATE INDEX IF NOT EXISTS idx_pumping_family_ts ON pumping_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_medicine_family_ts ON medicine_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_awake_family_ts ON awake_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_medicine_plans_family ON medicine_plans(family_id);
 `
 
 function runMigrations(db) {
@@ -155,6 +177,8 @@ function runMigrations(db) {
     "ALTER TABLE family ADD COLUMN gender TEXT NOT NULL DEFAULT 'boy'",
     'ALTER TABLE family ADD COLUMN quick_token TEXT',
     "ALTER TABLE family ADD COLUMN quick_member_role TEXT NOT NULL DEFAULT '妈妈'",
+    'ALTER TABLE family ADD COLUMN night_auto INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE family ADD COLUMN weekly_summary_push INTEGER NOT NULL DEFAULT 0',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }

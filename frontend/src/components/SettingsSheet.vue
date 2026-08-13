@@ -11,6 +11,8 @@ const emit = defineEmits(['update:show'])
 const auth = useAuthStore()
 const router = useRouter()
 const notifyNewRecord = ref(false)
+const nightAuto = ref(false)
+const weeklySummaryPush = ref(false)
 const gender = ref('boy')
 const barkConfigured = ref(true)
 const quickToken = ref('')
@@ -35,6 +37,8 @@ watch(() => props.show, async (v) => {
   try {
     const { data } = await settingsApi.get()
     notifyNewRecord.value = !!data.notifyNewRecord
+    nightAuto.value = !!data.nightAuto
+    weeklySummaryPush.value = !!data.weeklySummaryPush
     gender.value = data.gender === 'girl' ? 'girl' : 'boy'
     barkConfigured.value = data.barkConfigured !== false
     quickToken.value = data.quickToken || ''
@@ -42,6 +46,8 @@ watch(() => props.show, async (v) => {
     if (data.gender) auth.setGender(gender.value)
   } catch {
     notifyNewRecord.value = false
+    nightAuto.value = false
+    weeklySummaryPush.value = false
     gender.value = auth.gender
     barkConfigured.value = true
   } finally {
@@ -56,6 +62,34 @@ async function toggleNotify() {
     const { data } = await settingsApi.update({ notifyNewRecord: next })
     notifyNewRecord.value = !!data.notifyNewRecord
     showSuccessToast(next ? '已开启新记录推送' : '已关闭新记录推送')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleNightAuto() {
+  saving.value = true
+  try {
+    const next = !nightAuto.value
+    const { data } = await settingsApi.update({ nightAuto: next })
+    nightAuto.value = !!data.nightAuto
+    showSuccessToast(next ? '21:00–06:00 将自动进夜间页' : '已关闭夜间自动进入')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleWeeklyPush() {
+  saving.value = true
+  try {
+    const next = !weeklySummaryPush.value
+    const { data } = await settingsApi.update({ weeklySummaryPush: next })
+    weeklySummaryPush.value = !!data.weeklySummaryPush
+    showSuccessToast(next ? '每周一 10:00 推送周报' : '已关闭周报推送')
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -120,6 +154,11 @@ async function sendTestNotify() {
   }
 }
 
+function go(name) {
+  emit('update:show', false)
+  router.push({ name })
+}
+
 async function logout() {
   try {
     await showConfirmDialog({
@@ -171,6 +210,58 @@ async function logout() {
         </div>
 
         <div class="card p-4 mb-3">
+          <div class="text-sm font-bold text-cocoa mb-1">护理工具</div>
+          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+            夜间极简、用药计划、导出给医生。
+          </p>
+          <div class="space-y-2">
+            <van-button block round size="small" class="!h-10 !font-bold" @click="go('night')">打开夜间模式</van-button>
+            <van-button block round size="small" class="!h-10 !font-bold" @click="go('medicine-plans')">管理用药计划</van-button>
+            <van-button block round size="small" class="!h-10 !font-bold" @click="go('export')">导出给医生</van-button>
+          </div>
+        </div>
+
+        <div class="card p-4 mb-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-cocoa">夜间自动进入</div>
+              <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
+                默认关闭。开启后 21:00–06:00 打开首页会进入夜间极简页（可随时回完整首页）。
+              </p>
+            </div>
+            <button
+              type="button"
+              class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+              :class="{ 'btn-chip--active': nightAuto }"
+              :disabled="saving"
+              @click="toggleNightAuto"
+            >
+              {{ nightAuto ? '已开' : '已关' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="card p-4 mb-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-cocoa">每周小结推送</div>
+              <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
+                每周一 10:00 通过 Bark 推送本周喂奶/尿布/睡眠等汇总。
+              </p>
+            </div>
+            <button
+              type="button"
+              class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+              :class="{ 'btn-chip--active': weeklySummaryPush }"
+              :disabled="saving"
+              @click="toggleWeeklyPush"
+            >
+              {{ weeklySummaryPush ? '已开' : '已关' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="card p-4 mb-3">
           <div class="text-sm font-bold text-cocoa mb-1">家庭管理</div>
           <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
             修改宝宝资料与暗号、管理成员、按类型清空测试数据、导出备份。
@@ -180,7 +271,7 @@ async function logout() {
             round
             size="small"
             class="!h-10 !font-bold"
-            @click="emit('update:show', false); router.push({ name: 'manage' })"
+            @click="go('manage')"
           >
             打开家庭管理
           </van-button>

@@ -12,6 +12,7 @@ const TYPE_OPTIONS = [
   { key: 'feeding', label: '喂奶' },
   { key: 'diaper', label: '尿布' },
   { key: 'sleep', label: '睡眠' },
+  { key: 'awake', label: '清醒' },
   { key: 'temperature', label: '体温' },
   { key: 'pumping', label: '泵奶' },
   { key: 'medicine', label: '用药' },

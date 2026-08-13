@@ -37,6 +37,7 @@ const DAY_OPTIONS = [
 ]
 
 const days = ref(7)
+const weekly = ref(null)
 const feeding = ref({ data: [], reference: null })
 const diaper = ref({ data: [] })
 const sleep = ref({ data: [], reference: null })
@@ -58,6 +59,13 @@ const growthForm = ref({ recordDate: new Date().toISOString().slice(0, 10), weig
 const ageDays = computed(() => auth.daysSinceBirth)
 const feedingGuide = computed(() => getFeedingGuidance(ageDays.value))
 const sleepGuide = computed(() => getSleepGuidance(ageDays.value))
+
+function formatSleepShort(minutes) {
+  if (minutes == null) return '—'
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return h ? `${h}h${m ? m + 'm' : ''}` : `${m}m`
+}
 
 const avgFeeding = computed(() => {
   const d = feeding.value.data.filter((x) => x.totalMl > 0)
@@ -158,14 +166,27 @@ const sleepChart = computed(() => {
       bandDataset('参考上限', labels.map(() => max), chartColors.value.ref),
       bandDataset('参考下限', labels.map(() => min), chartColors.value.ref, [3, 3]),
       {
-        label: '实际睡眠(分)',
-        data: sleep.value.data.map((d) => d.minutes),
+        label: '估算睡眠(分)',
+        data: sleep.value.data.map((d) => d.estimatedMinutes),
         borderColor: chartColors.value.sleep,
         backgroundColor: chartColors.value.sleepFill,
         fill: true,
         tension: 0.35,
         pointRadius: 4,
         borderWidth: 2.5,
+        spanGaps: true,
+      },
+      {
+        label: '手记睡眠(分)',
+        data: sleep.value.data.map((d) => d.minutes || null),
+        borderColor: chartColors.value.pee,
+        backgroundColor: 'transparent',
+        fill: false,
+        tension: 0.35,
+        pointRadius: 3,
+        borderWidth: 1.5,
+        borderDash: [4, 3],
+        spanGaps: true,
       },
     ],
   }
@@ -308,13 +329,14 @@ async function loadStats() {
   loading.value = true
   auth.refreshAgeDays()
   try {
-    const [f, d, s, t, p, g] = await Promise.all([
+    const [f, d, s, t, p, g, w] = await Promise.all([
       statsApi.feeding(days.value),
       statsApi.diaper(days.value),
       statsApi.sleep(days.value),
       statsApi.temperature(days.value),
       statsApi.pumping(days.value),
       statsApi.growth(days.value),
+      statsApi.weekly().catch(() => ({ data: null })),
     ])
     feeding.value = { data: f.data.data, reference: f.data.reference }
     diaper.value = { data: d.data.data }
@@ -322,6 +344,7 @@ async function loadStats() {
     temperature.value = { data: t.data.data, reference: t.data.reference }
     pumping.value = { data: p.data.data }
     growth.value = g.data
+    weekly.value = w.data
   } catch (err) {
     console.error(err)
   } finally {
@@ -377,6 +400,39 @@ onMounted(loadStats)
       </div>
     </div>
 
+    <div v-if="weekly" class="px-4 md:px-6 mb-3">
+      <div class="stat-card !mb-0">
+        <h3 class="stat-card__title">本周小结</h3>
+        <p class="stat-card__ref">{{ weekly.from }} ~ {{ weekly.to }} · 周一至今</p>
+        <div class="grid grid-cols-2 gap-2 mt-3 text-xs font-semibold text-cocoa">
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">喂奶</div>
+            <div class="mt-0.5 tabular-nums">{{ weekly.feeding.count }} 次 · {{ weekly.feeding.totalMl }} ml</div>
+          </div>
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">泵奶</div>
+            <div class="mt-0.5 tabular-nums">{{ weekly.pumping.totalMl }} ml</div>
+          </div>
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">大小便</div>
+            <div class="mt-0.5 tabular-nums">小便 {{ weekly.diaper.pee }} · 大便 {{ weekly.diaper.poop }}</div>
+          </div>
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">估算睡眠日均</div>
+            <div class="mt-0.5 tabular-nums">{{ formatSleepShort(weekly.sleep.avgEstimatedMinutes) }}</div>
+          </div>
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">体温</div>
+            <div class="mt-0.5 tabular-nums">最高 {{ weekly.temperature.max ?? '—' }}° · 发热 {{ weekly.temperature.feverCount }}</div>
+          </div>
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">用药</div>
+            <div class="mt-0.5 tabular-nums">{{ weekly.medicine.count }} 次</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="px-4 md:px-6 flex flex-wrap items-center gap-2 mb-4">
       <button
         v-for="d in DAY_OPTIONS"
@@ -426,7 +482,7 @@ onMounted(loadStats)
         <div class="stat-card">
           <h3 class="stat-card__title">睡眠时长</h3>
           <p class="stat-card__ref">
-            第{{ ageDays }}天参考 {{ sleepGuide.totalHours }}/天 · {{ sleepGuide.position }}
+            第{{ ageDays }}天参考 {{ sleepGuide.totalHours }}/天 · 实线为估算（清醒倒算）· 虚线为手记
           </p>
           <div class="stat-card__chart">
             <Line :data="sleepChart" :options="feedingLegend" />

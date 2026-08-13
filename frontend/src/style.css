@@ -468,6 +468,7 @@ button {
 .type-dot--feeding { background: var(--app-btn-milk-text); }
 .type-dot--diaper { background: var(--app-btn-diaper-text); }
 .type-dot--sleep { background: var(--app-btn-sleep-text); }
+.type-dot--awake { background: var(--app-btn-sleep-text); opacity: 0.65; }
 .type-dot--temperature { background: var(--app-btn-temp-text); }
 .type-dot--pumping { background: var(--app-btn-pump-text); }
 .type-dot--medicine { background: var(--app-btn-med-text); }

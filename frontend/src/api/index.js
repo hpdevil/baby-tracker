@@ -94,6 +94,22 @@ export const medicineApi = {
   create: (data) => api.post('/medicine', data),
   update: (id, data) => api.put(`/medicine/${id}`, data),
   remove: (id) => api.delete(`/medicine/${id}`),
+  plans: () => api.get('/medicine/plans'),
+  createPlan: (data) => api.post('/medicine/plans', data),
+  updatePlan: (id, data) => api.patch(`/medicine/plans/${id}`, data),
+  removePlan: (id) => api.delete(`/medicine/plans/${id}`),
+  plansToday: () => api.get('/medicine/plans/today'),
+  checkin: (data) => api.post('/medicine/plans/checkin', data),
+}
+
+export const awakeApi = {
+  today: () => api.get('/awake/today'),
+  create: (data) => api.post('/awake', data || {}),
+  remove: (id) => api.delete(`/awake/${id}`),
+}
+
+export const insightsApi = {
+  alerts: () => api.get('/insights/alerts'),
 }
 
 export const settingsApi = {
@@ -114,6 +130,7 @@ export const familyApi = {
   removeMember: (id) => api.delete(`/family/members/${id}`),
   purge: (types) => api.post('/family/purge', { types }),
   export: () => api.get('/family/export', { responseType: 'blob' }),
+  doctorExport: (from, to) => api.get('/family/doctor-export', { params: { from, to } }),
 }
 
 export const adminApi = {
@@ -160,4 +177,5 @@ export const statsApi = {
   growth: (days) => api.get('/stats/growth', { params: days ? { days } : {} }),
   addGrowth: (data) => api.post('/stats/growth', data),
   removeGrowth: (id) => api.delete(`/stats/growth/${id}`),
+  weekly: () => api.get('/stats/weekly'),
 }

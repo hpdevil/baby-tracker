@@ -1,7 +1,17 @@
 <script setup>
 import { ref, onMounted, inject, watch, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { showSuccessToast, showFailToast } from 'vant'
 import { useAuthStore } from '../stores/auth'
-import { feedingApi, recordsApi, sleepApi, checkApiHealth } from '../api'
+import {
+  feedingApi,
+  recordsApi,
+  sleepApi,
+  awakeApi,
+  insightsApi,
+  settingsApi,
+  checkApiHealth,
+} from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import FeedingStatusCard from '../components/FeedingStatusCard.vue'
 import TodayOverview from '../components/TodayOverview.vue'
@@ -16,13 +26,22 @@ import MedicineForm from '../components/MedicineForm.vue'
 import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import GuidanceHint from '../components/GuidanceHint.vue'
+import MedicineTodayCard from '../components/MedicineTodayCard.vue'
 import { getFeedingGuidance } from '../data/guidance'
 
 const auth = useAuthStore()
+const router = useRouter()
 const homeResetSignal = inject('homeResetSignal', ref(0))
 const { status, setLastFeeding } = useFeedingStatus()
-const overview = ref({ feedingTotalMl: 0, poopCount: 0, sleepMinutes: 0, lastTemp: null })
+const overview = ref({
+  feedingTotalMl: 0,
+  poopCount: 0,
+  sleepMinutes: 0,
+  estimatedSleepMinutes: null,
+  lastTemp: null,
+})
 const timeline = ref([])
+const alerts = ref([])
 const activeSleep = ref(null)
 const showFeedingForm = ref(false)
 const showDiaperForm = ref(false)
@@ -34,18 +53,23 @@ const showSettings = ref(false)
 const editRecord = ref(null)
 const loading = ref(true)
 const apiOffline = ref(false)
+const medRefreshKey = ref(0)
+const markingAwake = ref(false)
 
 async function loadData() {
   try {
-    const [lastRes, todayRes, sleepRes] = await Promise.all([
+    const [lastRes, todayRes, sleepRes, alertsRes] = await Promise.all([
       feedingApi.getLast(),
       recordsApi.getToday(),
       sleepApi.getActive(),
+      insightsApi.alerts().catch(() => ({ data: { alerts: [] } })),
     ])
     setLastFeeding(lastRes.data.last)
     overview.value = todayRes.data.overview
     timeline.value = todayRes.data.timeline
     activeSleep.value = sleepRes.data.active
+    alerts.value = alertsRes.data.alerts || []
+    medRefreshKey.value++
   } catch (err) {
     console.error(err)
   } finally {
@@ -66,6 +90,20 @@ function openCreate(type) {
   if (type === 'temperature') showTempForm.value = true
   if (type === 'pumping') showPumpForm.value = true
   if (type === 'medicine') showMedicineForm.value = true
+}
+
+async function markAwake() {
+  if (markingAwake.value) return
+  markingAwake.value = true
+  try {
+    await awakeApi.create()
+    showSuccessToast('已标记醒了')
+    await loadData()
+  } catch (err) {
+    showFailToast(err.message || '记录失败')
+  } finally {
+    markingAwake.value = false
+  }
 }
 
 function onEdit(item) {
@@ -89,6 +127,26 @@ function closeAllForms() {
 
 const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
 
+function isNightHours() {
+  const h = new Date().getHours()
+  return h >= 21 || h < 6
+}
+
+async function maybeRedirectNight() {
+  if (sessionStorage.getItem('baby_tracker_skip_night') === '1') return false
+  if (!isNightHours()) return false
+  try {
+    const { data } = await settingsApi.get()
+    if (data.nightAuto) {
+      router.replace({ name: 'night' })
+      return true
+    }
+  } catch {
+    /* ignore */
+  }
+  return false
+}
+
 watch(homeResetSignal, () => closeAllForms())
 
 watch(
@@ -101,6 +159,7 @@ watch(
 onMounted(async () => {
   auth.refreshAgeDays()
   apiOffline.value = !(await checkApiHealth())
+  if (await maybeRedirectNight()) return
   loadData()
 })
 </script>
@@ -109,6 +168,7 @@ onMounted(async () => {
   <div class="pb-4">
     <header class="home-header">
       <div class="absolute top-10 right-4 md:right-6 flex items-center gap-2">
+        <button type="button" class="settings-btn" @click="router.push({ name: 'night' })">夜间</button>
         <button type="button" class="settings-btn" @click="showSettings = true">设置</button>
         <ThemeToggle />
       </div>
@@ -124,6 +184,23 @@ onMounted(async () => {
       >
         <p class="text-sm font-bold text-status-warn">无法连接后端服务，数据无法保存。</p>
         <p class="text-xs font-semibold text-status-warn mt-1 font-mono">nvm use 22 && cd backend && npm run dev</p>
+      </div>
+
+      <div
+        v-if="alerts.length"
+        class="card px-4 py-3 border border-status-warn/30 space-y-2"
+      >
+        <div
+          v-for="a in alerts"
+          :key="a.id"
+          class="text-sm"
+        >
+          <span
+            class="font-bold"
+            :class="a.level === 'alert' ? 'text-status-alert' : 'text-status-warn'"
+          >{{ a.title }}</span>
+          <span class="font-medium text-muted ml-1">{{ a.message }}</span>
+        </div>
       </div>
 
       <div
@@ -144,10 +221,12 @@ onMounted(async () => {
         <FeedingStatusCard :status="status" />
         <GuidanceHint :text="feedingGuide.detail" source="AAP/WHO 按需喂养" />
         <TodayOverview :overview="overview" />
+        <MedicineTodayCard :refresh-key="medRefreshKey" @changed="loadData" />
         <QuickActionButtons
           @feeding="openCreate('feeding')"
           @diaper="openCreate('diaper')"
           @sleep="openCreate('sleep')"
+          @awake="markAwake"
           @temperature="openCreate('temperature')"
           @pumping="openCreate('pumping')"
           @medicine="openCreate('medicine')"

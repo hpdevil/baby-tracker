@@ -1,7 +1,7 @@
 <script setup>
 import { showConfirmDialog, showToast } from 'vant'
 import dayjs from 'dayjs'
-import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi } from '../api'
+import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import { SLEEP_POSITIONS } from '../data/guidance'
 
@@ -17,6 +17,7 @@ const removeApi = {
   temperature: temperatureApi.remove,
   pumping: pumpingApi.remove,
   medicine: medicineApi.remove,
+  awake: awakeApi.remove,
 }
 
 const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine'])
@@ -54,6 +55,9 @@ function formatItem(item) {
   if (item.record_type === 'medicine') {
     const cat = item.category === 'medicine' ? '用药' : '补剂'
     return { type: 'medicine', title: `${cat} · ${item.name}${item.dose ? ' · ' + item.dose : ''}`, time: item.timestamp }
+  }
+  if (item.record_type === 'awake') {
+    return { type: 'awake', title: item.remark || '醒了', time: item.timestamp }
   }
   return { type: 'feeding', title: '记录', time: item.timestamp }
 }

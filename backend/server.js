@@ -18,17 +18,21 @@ import feedingRoutes from './routes/feeding.js'
 import diaperRoutes from './routes/diaper.js'
 import sleepRoutes from './routes/sleep.js'
 import statsRoutes from './routes/stats.js'
+import { buildWeeklySummary } from './routes/stats.js'
 import recordsRoutes from './routes/records.js'
 import temperatureRoutes from './routes/temperature.js'
 import pumpingRoutes from './routes/pumping.js'
-import medicineRoutes from './routes/medicine.js'
+import medicineRoutes, { checkMedicinePlanReminders } from './routes/medicine.js'
 import settingsRoutes from './routes/settings.js'
 import quickRoutes from './routes/quick.js'
 import familyRoutes from './routes/family.js'
 import adminRoutes from './routes/admin.js'
+import awakeRoutes from './routes/awake.js'
+import insightsRoutes from './routes/insights.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
+import { sendNotification } from './services/notification.js'
 import { requestLogger, logRequestStart } from './middleware/logger.js'
-import './db/database.js'
+import db from './db/database.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const publicDir = path.join(__dirname, 'public')
@@ -59,6 +63,8 @@ app.use('/api/sleep', sleepRoutes)
 app.use('/api/temperature', temperatureRoutes)
 app.use('/api/pumping', pumpingRoutes)
 app.use('/api/medicine', medicineRoutes)
+app.use('/api/awake', awakeRoutes)
+app.use('/api/insights', insightsRoutes)
 app.use('/api/settings', settingsRoutes)
 app.use('/api/quick', quickRoutes)
 app.use('/api/family', familyRoutes)
@@ -103,10 +109,64 @@ app.use((err, req, res, _next) => {
   res.status(500).json({ error: '服务器内部错误' })
 })
 
+function formatMinutes(min) {
+  if (min == null) return '—'
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return h ? `${h}小时${m ? m + '分' : ''}` : `${m}分钟`
+}
+
+async function pushWeeklySummaries() {
+  const families = db
+    .prepare('SELECT * FROM family WHERE weekly_summary_push = 1')
+    .all()
+  const today = new Date().toISOString().slice(0, 10)
+
+  for (const family of families) {
+    const already = db
+      .prepare(
+        `SELECT id FROM notification_log
+         WHERE family_id = ? AND type = ? AND sent_date = ?`
+      )
+      .get(family.id, 'weekly_summary', today)
+    if (already) continue
+
+    const summary = buildWeeklySummary(family.id, family.birth_date)
+    const body = [
+      `${summary.from} ~ ${summary.to}`,
+      `喂奶 ${summary.feeding.count} 次 / ${summary.feeding.totalMl}ml`,
+      `泵奶 ${summary.pumping.totalMl}ml`,
+      `小便 ${summary.diaper.pee} · 大便 ${summary.diaper.poop}`,
+      `估算睡眠日均 ${formatMinutes(summary.sleep.avgEstimatedMinutes)}`,
+      `体温最高 ${summary.temperature.max ?? '—'}°C · 发热次 ${summary.temperature.feverCount}`,
+      `用药 ${summary.medicine.count} 次`,
+    ].join('\n')
+
+    db.prepare(
+      `INSERT OR IGNORE INTO notification_log (family_id, type, threshold_hours, sent_date)
+       VALUES (?, ?, ?, ?)`
+    ).run(family.id, 'weekly_summary', 0, today)
+
+    await sendNotification(`${family.baby_name} — 本周小结`, body)
+  }
+}
+
 // 每 5 分钟检查一次喂奶超时提醒
 cron.schedule('*/5 * * * *', () => {
   console.log('[Cron] 检查喂奶提醒...')
   checkAllFamiliesReminders()
+})
+
+// 每 20 分钟用药计划提醒
+cron.schedule('*/20 * * * *', () => {
+  console.log('[Cron] 检查用药计划提醒...')
+  checkMedicinePlanReminders()
+})
+
+// 每周一 10:00 推送周报（可选）
+cron.schedule('0 10 * * 1', () => {
+  console.log('[Cron] 推送本周小结...')
+  pushWeeklySummaries().catch(console.error)
 })
 
 app.listen(PORT, '0.0.0.0', () => {
@@ -117,5 +177,5 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log('   前端: 未构建 — 本地请另开终端 cd frontend && npm run dev')
     console.log('         然后浏览器打开 http://localhost:5173')
   }
-  console.log('   API: /api/auth /api/family /api/admin /api/feeding /api/diaper /api/sleep /api/temperature /api/pumping /api/medicine /api/settings /api/quick /api/stats /api/records')
+  console.log('   API: /api/auth /api/family /api/admin /api/feeding /api/diaper /api/sleep /api/temperature /api/pumping /api/medicine /api/awake /api/insights /api/settings /api/quick /api/stats /api/records')
 })

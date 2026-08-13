@@ -8,6 +8,7 @@ import {
   getSleepRef,
   TEMP_REF,
 } from '../lib/reference.js'
+import { estimateSleepMinutes } from '../services/sleepEstimate.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -107,13 +108,125 @@ router.get('/sleep', (req, res) => {
     .all(req.family.id, startDate)
 
   const map = Object.fromEntries(rows.map((r) => [r.d, r]))
-  const data = labels.map((d) => ({
-    date: d,
-    label: dayjs(d).format('M/D'),
-    minutes: map[d]?.minutes || 0,
-  }))
+  const data = labels.map((d) => {
+    const est = estimateSleepMinutes(req.family.id, d)
+    return {
+      date: d,
+      label: dayjs(d).format('M/D'),
+      minutes: map[d]?.minutes || 0,
+      estimatedMinutes: est.estimatedMinutes,
+      awakeMinutes: est.awakeMinutes,
+    }
+  })
 
   res.json({ days, data, reference: ref })
+})
+
+/** 本周一至今天汇总 */
+export function buildWeeklySummary(familyId, birthDate) {
+  const today = dayjs()
+  // dayjs: 0=周日 … 用周一为一周开始
+  const dow = today.day()
+  const mondayOffset = dow === 0 ? 6 : dow - 1
+  const monday = today.subtract(mondayOffset, 'day').startOf('day')
+  const from = monday.format('YYYY-MM-DD')
+  const to = today.format('YYYY-MM-DD')
+  const labels = []
+  for (let d = monday; !d.isAfter(today, 'day'); d = d.add(1, 'day')) {
+    labels.push(d.format('YYYY-MM-DD'))
+  }
+
+  const feeding = db
+    .prepare(
+      `SELECT COUNT(*) AS count, SUM(COALESCE(amount, 0)) AS total_ml
+       FROM feeding_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .get(familyId, from, to)
+
+  const pumping = db
+    .prepare(
+      `SELECT COUNT(*) AS count, SUM(COALESCE(amount_total, 0)) AS total_ml
+       FROM pumping_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .get(familyId, from, to)
+
+  const diaper = db
+    .prepare(
+      `SELECT
+         SUM(CASE WHEN type IN ('pee', 'both') THEN 1 ELSE 0 END) AS pee,
+         SUM(CASE WHEN type IN ('poop', 'both') THEN 1 ELSE 0 END) AS poop
+       FROM diaper_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .get(familyId, from, to)
+
+  let estimatedSleepMinutes = 0
+  let estimatedDays = 0
+  for (const d of labels) {
+    const est = estimateSleepMinutes(familyId, d)
+    if (est.estimatedMinutes != null) {
+      estimatedSleepMinutes += est.estimatedMinutes
+      estimatedDays += 1
+    }
+  }
+
+  const temp = db
+    .prepare(
+      `SELECT MAX(value) AS max_value,
+              SUM(CASE WHEN value >= ? THEN 1 ELSE 0 END) AS fever_count,
+              COUNT(*) AS count
+       FROM temperature_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .get(TEMP_REF.fever, familyId, from, to)
+
+  const medicine = db
+    .prepare(
+      `SELECT COUNT(*) AS count
+       FROM medicine_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .get(familyId, from, to)
+
+  return {
+    from,
+    to,
+    days: labels.length,
+    ageDays: birthDate ? Math.max(0, today.diff(dayjs(birthDate), 'day')) : null,
+    feeding: {
+      count: feeding?.count || 0,
+      totalMl: feeding?.total_ml || 0,
+    },
+    pumping: {
+      count: pumping?.count || 0,
+      totalMl: pumping?.total_ml || 0,
+    },
+    diaper: {
+      pee: diaper?.pee || 0,
+      poop: diaper?.poop || 0,
+    },
+    sleep: {
+      estimatedMinutes: estimatedDays ? estimatedSleepMinutes : null,
+      estimatedDays,
+      avgEstimatedMinutes: estimatedDays
+        ? Math.round(estimatedSleepMinutes / estimatedDays)
+        : null,
+    },
+    temperature: {
+      max: temp?.max_value ?? null,
+      feverCount: temp?.fever_count || 0,
+      count: temp?.count || 0,
+    },
+    medicine: {
+      count: medicine?.count || 0,
+    },
+  }
+}
+
+router.get('/weekly', (req, res) => {
+  res.json(buildWeeklySummary(req.family.id, req.family.birth_date))
 })
 
 router.get('/temperature', (req, res) => {

@@ -9,6 +9,7 @@ export const RECORD_TABLES = {
   pumping: 'pumping_records',
   medicine: 'medicine_records',
   growth: 'growth_records',
+  awake: 'awake_records',
 }
 
 export function countByType(familyId) {
@@ -51,6 +52,9 @@ export function exportFamilyBundle(familyId) {
   for (const [key, table] of Object.entries(RECORD_TABLES)) {
     data.records[key] = db.prepare(`SELECT * FROM ${table} WHERE family_id = ?`).all(familyId)
   }
+  data.records.medicine_plans = db
+    .prepare('SELECT * FROM medicine_plans WHERE family_id = ?')
+    .all(familyId)
   data.records.notification_log = db
     .prepare('SELECT * FROM notification_log WHERE family_id = ?')
     .all(familyId)
@@ -74,6 +78,7 @@ export function deleteFamilyCascade(familyId) {
     for (const table of Object.values(RECORD_TABLES)) {
       db.prepare(`DELETE FROM ${table} WHERE family_id = ?`).run(familyId)
     }
+    db.prepare('DELETE FROM medicine_plans WHERE family_id = ?').run(familyId)
     db.prepare('DELETE FROM notification_log WHERE family_id = ?').run(familyId)
     db.prepare('DELETE FROM members WHERE family_id = ?').run(familyId)
     db.prepare('DELETE FROM family WHERE id = ?').run(familyId)
@@ -90,6 +95,8 @@ export function serializeFamilyPublic(family) {
     gender: normalizeGender(family.gender),
     createdAt: family.created_at,
     notifyNewRecord: !!family.notify_new_record,
+    nightAuto: !!family.night_auto,
+    weeklySummaryPush: !!family.weekly_summary_push,
     quickMemberRole: family.quick_member_role || '妈妈',
   }
 }
