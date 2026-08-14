@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
 import { useAuthStore } from '../stores/auth'
 import { getSleepGuidance } from '../data/guidance'
+import { resolveMomentSleepState } from '../lib/momentSleepState'
 
 const props = defineProps({
   status: { type: Object, required: true },
@@ -28,6 +29,7 @@ const props = defineProps({
       lastTemp: null,
       lastFeedingAt: null,
       lastDiaperAt: null,
+      lastAwakeAt: null,
       latestWeight: null,
       latestHeight: null,
     }),
@@ -91,16 +93,18 @@ const primaryLine = computed(() => {
 
   const soFar = props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
   const soFarLabel = formatDuration(soFar)
-  const isAwake = props.overview.currentState === 'awake'
+  // Prefer API currentState; if missing (main / older backend), derive from last signals (+60/+25).
+  const resolved = resolveMomentSleepState(props.overview, nowTick.value)
+  const isAwake = resolved.state === 'awake'
 
   if (isAwake) {
-    const awake = formatDuration(props.overview.currentAwakeMinutes)
+    const awake = formatDuration(resolved.awakeMinutes)
     if (awake && soFarLabel) return `清醒中 · 已醒 ${awake} · 今日已睡约 ${soFarLabel}（估算）`
     if (awake) return `清醒中 · 已醒 ${awake}`
     return soFarLabel ? `清醒中 · 今日已睡约 ${soFarLabel}（估算）` : '清醒中'
   }
 
-  // estimated sleep (not manually timing)
+  // estimated sleep (not manually timing) — never force 清醒中 when state is sleep/unknown-derived-asleep
   if (soFarLabel) return `估算睡眠中 · 今日已睡约 ${soFarLabel}`
   const manual = props.overview.sleepMinutes || 0
   if (manual > 0) return `估算睡眠中 · 今日睡眠 ${formatDuration(manual)}`

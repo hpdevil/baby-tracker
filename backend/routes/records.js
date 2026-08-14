@@ -114,6 +114,12 @@ router.get('/today', (req, res) => {
        WHERE family_id = ? ORDER BY timestamp DESC LIMIT 1`
     )
     .get(familyId)
+  const lastAwake = db
+    .prepare(
+      `SELECT timestamp FROM awake_records
+       WHERE family_id = ? ORDER BY timestamp DESC LIMIT 1`
+    )
+    .get(familyId)
   const latestGrowth = db
     .prepare(
       `SELECT weight, height, record_date FROM growth_records
@@ -143,6 +149,7 @@ router.get('/today', (req, res) => {
       awakeCount: awakes.length,
       lastFeedingAt: lastFeeding?.timestamp ?? null,
       lastDiaperAt: lastDiaper?.timestamp ?? null,
+      lastAwakeAt: lastAwake?.timestamp ?? null,
       latestWeight: latestGrowth?.weight ?? null,
       latestHeight: latestGrowth?.height ?? null,
       latestGrowthDate: latestGrowth?.record_date ?? null,

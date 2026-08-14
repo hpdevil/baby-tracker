@@ -155,6 +155,25 @@ const day = '2026-08-14'
   assert(o.currentState === 'sleep', 'overview exposes currentState sleep')
 }
 
+// real-looking morning: feed 08:00, asOf 09:15 → sleep (streak 50 from ~08:25)
+{
+  const asOf = dayjs(`${day} 09:15:00`)
+  const r = estimateSleepFromEvents(
+    [{ kind: 'care', at: dayjs(`${day} 08:00:00`) }],
+    day,
+    { asOf }
+  )
+  assert(r.currentState === 'sleep', `feed 08:00 @09:15 → sleep (got ${r.currentState})`)
+  assert(
+    r.currentSleepStreakMinutes === 50,
+    `sleep streak from ~08:25 → 50 min (got ${r.currentSleepStreakMinutes})`
+  )
+  assert(
+    buildSleepOverviewFields(r, 30).currentState === 'sleep',
+    'overview currentState sleep @09:15'
+  )
+}
+
 // current state: feed 08:00, asOf 08:10 → still awake
 {
   const asOf = dayjs(`${day} 08:10:00`)
