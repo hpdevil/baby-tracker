@@ -21,6 +21,10 @@ const props = defineProps({
       recommendedSleepLabel: null,
       recommendedSleepSource: null,
       sleepTip: null,
+      currentState: null,
+      currentStateSince: null,
+      currentAwakeMinutes: null,
+      currentSleepStreakMinutes: null,
       lastTemp: null,
       lastFeedingAt: null,
       lastDiaperAt: null,
@@ -79,18 +83,28 @@ const sleepElapsedMinutes = computed(() => {
 })
 
 const primaryLine = computed(() => {
+  void nowTick.value
   if (props.activeSleep) {
     const elapsed = formatDuration(sleepElapsedMinutes.value)
     return elapsed ? `正在睡觉 · 已睡 ${elapsed}` : '正在睡觉'
   }
-  const estimated = props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
-  if (estimated != null) {
-    const today = formatDuration(estimated)
-    return today ? `清醒中 · 今日已睡约 ${today}（估算）` : '清醒中'
+
+  const soFar = props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
+  const soFarLabel = formatDuration(soFar)
+  const isAwake = props.overview.currentState === 'awake'
+
+  if (isAwake) {
+    const awake = formatDuration(props.overview.currentAwakeMinutes)
+    if (awake && soFarLabel) return `清醒中 · 已醒 ${awake} · 今日已睡约 ${soFarLabel}（估算）`
+    if (awake) return `清醒中 · 已醒 ${awake}`
+    return soFarLabel ? `清醒中 · 今日已睡约 ${soFarLabel}（估算）` : '清醒中'
   }
+
+  // estimated sleep (not manually timing)
+  if (soFarLabel) return `估算睡眠中 · 今日已睡约 ${soFarLabel}`
   const manual = props.overview.sleepMinutes || 0
-  if (manual > 0) return `清醒中 · 今日睡眠 ${formatDuration(manual)}`
-  return '清醒中'
+  if (manual > 0) return `估算睡眠中 · 今日睡眠 ${formatDuration(manual)}`
+  return '估算睡眠中'
 })
 
 const recommendLine = computed(() => {

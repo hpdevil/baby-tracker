@@ -9,6 +9,7 @@ import {
   AWAKE_EXCESS_BUFFER_MIN,
   DAY_MINUTES,
   estimateSleepFromEvents,
+  deriveCurrentState,
   recommendedSleepMinutesByAgeDays,
   sleepTipForExcessAwake,
   buildSleepOverviewFields,
@@ -136,6 +137,60 @@ const day = '2026-08-14'
   assert(o.sleepSoFarMinutes === est.estimatedSleepMinutesSoFar, 'overview so-far')
   assert(o.elapsedMinutesToday === 12 * 60, 'overview elapsed')
   assert(typeof o.expectedSleepSoFarMin === 'number', 'expected sleep so far min')
+  assert(o.currentState === 'sleep', 'overview currentState sleep after awake window')
+}
+
+// current state: feed 08:00, asOf 09:05 → asleep (care window ended ~08:25), not awake
+{
+  const asOf = dayjs(`${day} 09:05:00`)
+  const events = [{ kind: 'care', at: dayjs(`${day} 08:00:00`) }]
+  const r = estimateSleepFromEvents(events, day, { asOf })
+  assert(r.currentState === 'sleep', `feed 08:00 @09:05 → sleep (got ${r.currentState})`)
+  assert(r.currentAwakeMinutes == null, 'not awake minutes when sleeping')
+  assert(
+    r.currentSleepStreakMinutes === 40,
+    `sleep streak from ~08:25 → 40 min (got ${r.currentSleepStreakMinutes})`
+  )
+  const o = buildSleepOverviewFields(r, 30)
+  assert(o.currentState === 'sleep', 'overview exposes currentState sleep')
+}
+
+// current state: feed 08:00, asOf 08:10 → still awake
+{
+  const asOf = dayjs(`${day} 08:10:00`)
+  const r = estimateSleepFromEvents(
+    [{ kind: 'care', at: dayjs(`${day} 08:00:00`) }],
+    day,
+    { asOf }
+  )
+  assert(r.currentState === 'awake', `feed 08:00 @08:10 → awake (got ${r.currentState})`)
+  assert(r.currentAwakeMinutes === 10, `awake 10 min (got ${r.currentAwakeMinutes})`)
+}
+
+// current state: awake 08:00, asOf 08:30 → awake; @09:30 → sleep
+{
+  const mid = estimateSleepFromEvents(
+    [{ kind: 'awake', at: dayjs(`${day} 08:00:00`) }],
+    day,
+    { asOf: dayjs(`${day} 08:30:00`) }
+  )
+  assert(mid.currentState === 'awake' && mid.currentAwakeMinutes === 30, 'awake window mid')
+  const after = estimateSleepFromEvents(
+    [{ kind: 'awake', at: dayjs(`${day} 08:00:00`) }],
+    day,
+    { asOf: dayjs(`${day} 09:30:00`) }
+  )
+  assert(after.currentState === 'sleep', 'after wake+60 → sleep')
+  assert(after.currentSleepStreakMinutes === 30, `sleep streak 30 (got ${after.currentSleepStreakMinutes})`)
+}
+
+// deriveCurrentState matches estimateSleepFromEvents
+{
+  const events = [{ kind: 'care', at: dayjs(`${day} 08:00:00`) }]
+  const asOf = dayjs(`${day} 09:05:00`)
+  const d = deriveCurrentState(events, day, asOf)
+  const r = estimateSleepFromEvents(events, day, { asOf })
+  assert(d.currentState === r.currentState, 'deriveCurrentState aligns with estimate')
 }
 
 if (process.exitCode) {

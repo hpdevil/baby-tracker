@@ -82,6 +82,53 @@ function sumAwakeMinutes(intervals) {
 }
 
 /**
+ * Current awake/sleep from the same interval model as so-far estimate.
+ * Awake only while `asOf` sits inside an open awake window (wake→+60 / care→+25);
+ * a feed hours ago does not keep state awake.
+ *
+ * @param {{ kind: 'awake'|'care', at: dayjs.Dayjs|string|number|Date }[]} events
+ * @param {string} day YYYY-MM-DD
+ * @param {dayjs.Dayjs} asOf
+ * @returns {{
+ *   currentState: 'awake'|'sleep',
+ *   currentStateSince: string,
+ *   currentAwakeMinutes: number|null,
+ *   currentSleepStreakMinutes: number|null,
+ * }}
+ */
+export function deriveCurrentState(events, day, asOf) {
+  const dayStart = dayjs(`${day} 00:00:00`)
+  const dayEnd = dayjs(`${day} 23:59:59`)
+  const dayStartMs = dayStart.valueOf()
+  const asOfMs = asOf.valueOf()
+
+  // Natural interval ends (not clipped to asOf) so a window still open past now stays awake.
+  const eventsUpToNow = events.filter((e) => dayjs(e.at).valueOf() <= asOfMs)
+  const intervals = mergeIntervals(
+    buildAwakeIntervals(eventsUpToNow, dayStartMs, dayEnd.valueOf())
+  )
+
+  const containing = intervals.find(([a, b]) => asOfMs >= a && asOfMs < b)
+  if (containing) {
+    return {
+      currentState: 'awake',
+      currentStateSince: new Date(containing[0]).toISOString(),
+      currentAwakeMinutes: Math.max(0, Math.round((asOfMs - containing[0]) / 60000)),
+      currentSleepStreakMinutes: null,
+    }
+  }
+
+  const ended = intervals.filter(([, b]) => b <= asOfMs)
+  const sleepStartMs = ended.length ? ended[ended.length - 1][1] : dayStartMs
+  return {
+    currentState: 'sleep',
+    currentStateSince: new Date(sleepStartMs).toISOString(),
+    currentAwakeMinutes: null,
+    currentSleepStreakMinutes: Math.max(0, Math.round((asOfMs - sleepStartMs) / 60000)),
+  }
+}
+
+/**
  * Resolve asOf for a calendar day.
  * Default: now if day is today; end-of-day for past/future days.
  * @param {string} day YYYY-MM-DD
@@ -163,6 +210,8 @@ export function estimateSleepFromEvents(events, day, options = {}) {
   const asOfMs = asOf.valueOf()
   const elapsedMinutes = Math.max(0, Math.round((asOfMs - dayStartMs) / 60000))
 
+  const current = deriveCurrentState(events, day, asOf)
+
   if (!events.length) {
     return {
       estimatedMinutes: null,
@@ -174,6 +223,7 @@ export function estimateSleepFromEvents(events, day, options = {}) {
       elapsedMinutes,
       eventCount: 0,
       asOf: asOf.toISOString(),
+      ...current,
     }
   }
 
@@ -195,6 +245,7 @@ export function estimateSleepFromEvents(events, day, options = {}) {
     elapsedMinutes,
     eventCount: events.length,
     asOf: asOf.toISOString(),
+    ...current,
   }
 }
 
@@ -238,6 +289,10 @@ export function buildSleepOverviewFields(est, ageDays) {
     expectedSleepSoFarMax,
     expectedAwakeSoFarMax,
     sleepTip,
+    currentState: est.currentState ?? 'sleep',
+    currentStateSince: est.currentStateSince ?? null,
+    currentAwakeMinutes: est.currentAwakeMinutes ?? null,
+    currentSleepStreakMinutes: est.currentSleepStreakMinutes ?? null,
   }
 }
 
