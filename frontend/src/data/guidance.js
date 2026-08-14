@@ -59,8 +59,10 @@ export function getFeedingGuidance(ageDays) {
   }
 }
 
+/** 与 backend getSleepRef / recommendedSleepMinutesByAgeDays 对齐（AAP/NSF 24h 含小睡） */
 export function getSleepGuidance(ageDays) {
-  if (ageDays <= 90) {
+  const d = Math.max(0, Number(ageDays) || 0)
+  if (d <= 90) {
     return {
       hint: '全天 14-17h · 仰卧最安全',
       detail: 'AAP 建议仰卧睡、硬质床垫、同房不同床。清醒间隔约 45-90 分钟，勿过度叫醒喂奶。',
@@ -71,10 +73,10 @@ export function getSleepGuidance(ageDays) {
       dailyMax: 17 * 60,
     }
   }
-  if (ageDays <= 180) {
+  if (d <= 365) {
     return {
       hint: '全天 12-16h · 夜间渐长',
-      detail: '3-6 月龄夜间睡眠逐渐延长，白天 2-3 个小睡。持续仰卧，避免柔软被褥和过热。',
+      detail: '4–12 月龄夜间睡眠逐渐延长，白天 2–3 个小睡。持续仰卧至约 1 岁，避免柔软被褥和过热。',
       totalHours: '12-16小时',
       position: '仰卧（AAP 推荐）',
       wakeWindow: '1-2小时',
@@ -82,14 +84,25 @@ export function getSleepGuidance(ageDays) {
       dailyMax: 16 * 60,
     }
   }
+  if (d <= 730) {
+    return {
+      hint: '全天 11-14h',
+      detail: '1–2 岁建议建立规律作息与睡前仪式；白天通常 1–2 个小睡（NSF/AAP 时长参考）。',
+      totalHours: '11-14小时',
+      position: '仰卧或侧卧均可',
+      wakeWindow: '2-3小时',
+      dailyMin: 11 * 60,
+      dailyMax: 14 * 60,
+    }
+  }
   return {
-    hint: '全天 12-15h',
-    detail: '建立规律作息，睡前固定仪式。仍建议仰卧至 1 岁，以降低 SIDS 风险。',
-    totalHours: '12-15小时',
-    position: '仰卧（AAP 推荐）',
+    hint: '全天 10-13h',
+    detail: '学龄前儿童以夜间睡眠为主，可保留一次小睡；关注规律作息即可。',
+    totalHours: '10-13小时',
+    position: '舒适安全即可',
     wakeWindow: '2-3小时',
-    dailyMin: 12 * 60,
-    dailyMax: 15 * 60,
+    dailyMin: 10 * 60,
+    dailyMax: 13 * 60,
   }
 }
 

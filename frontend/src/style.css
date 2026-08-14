@@ -317,6 +317,13 @@ html, body {
   color: var(--app-muted);
   line-height: 1.45;
 }
+.moment-card__tip {
+  margin-top: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--app-status-warn);
+  line-height: 1.4;
+}
 .moment-card__stats {
   margin-top: 0.65rem;
   padding-top: 0.55rem;

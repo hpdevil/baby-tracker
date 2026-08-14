@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
 import { useAuthStore } from '../stores/auth'
-import { compareSleepToday, getSleepGuidance } from '../data/guidance'
+import { getSleepGuidance } from '../data/guidance'
 
 const props = defineProps({
   status: { type: Object, required: true },
@@ -14,6 +14,13 @@ const props = defineProps({
       poopCount: 0,
       sleepMinutes: 0,
       estimatedSleepMinutes: null,
+      sleepSoFarMinutes: null,
+      recommendedSleepMin: null,
+      recommendedSleepMax: null,
+      recommendedSleepHours: null,
+      recommendedSleepLabel: null,
+      recommendedSleepSource: null,
+      sleepTip: null,
       lastTemp: null,
       lastFeedingAt: null,
       lastDiaperAt: null,
@@ -71,25 +78,48 @@ const sleepElapsedMinutes = computed(() => {
   return Math.max(0, dayjs().diff(dayjs(props.activeSleep.start_time), 'minute'))
 })
 
-const displaySleepMinutes = computed(() => {
-  if (props.overview.estimatedSleepMinutes != null) return props.overview.estimatedSleepMinutes
-  return props.overview.sleepMinutes || 0
-})
-
-const sleepIsEstimated = computed(() => props.overview.estimatedSleepMinutes != null)
-
 const primaryLine = computed(() => {
   if (props.activeSleep) {
     const elapsed = formatDuration(sleepElapsedMinutes.value)
     return elapsed ? `正在睡觉 · 已睡 ${elapsed}` : '正在睡觉'
   }
-  const today = formatDuration(displaySleepMinutes.value)
-  if (today) {
-    return sleepIsEstimated.value
-      ? `清醒中 · 今日估睡 ${today}`
-      : `清醒中 · 今日睡眠 ${today}`
+  const estimated = props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
+  if (estimated != null) {
+    const today = formatDuration(estimated)
+    return today ? `清醒中 · 今日已睡约 ${today}（估算）` : '清醒中'
   }
+  const manual = props.overview.sleepMinutes || 0
+  if (manual > 0) return `清醒中 · 今日睡眠 ${formatDuration(manual)}`
   return '清醒中'
+})
+
+const recommendLine = computed(() => {
+  const label = props.overview.recommendedSleepLabel || '按日龄'
+  const source = props.overview.recommendedSleepSource || 'AAP/NSF'
+  if (props.overview.recommendedSleepHours) {
+    return `建议全天睡眠 ${props.overview.recommendedSleepHours}（${label} · ${source}）`
+  }
+  if (props.overview.recommendedSleepMin != null) {
+    const a = Math.round(props.overview.recommendedSleepMin / 60)
+    const b = Math.round(props.overview.recommendedSleepMax / 60)
+    return `建议全天睡眠 ${a}–${b} 小时（${label} · ${source}）`
+  }
+  const g = getSleepGuidance(auth.daysSinceBirth)
+  return `建议全天睡眠 ${g.totalHours}（按日龄 · AAP/NSF）`
+})
+
+const progressLine = computed(() => {
+  if (props.activeSleep) return null
+  const soFar = props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
+  if (soFar == null || props.overview.recommendedSleepMin == null) return null
+  const minH = Math.round(props.overview.recommendedSleepMin / 60)
+  const maxH = Math.round(props.overview.recommendedSleepMax / 60)
+  return `已睡约 ${formatDuration(soFar)}，对照建议全天 ${minH}–${maxH} 小时`
+})
+
+const sleepTip = computed(() => {
+  if (props.activeSleep) return null
+  return props.overview.sleepTip || null
 })
 
 const feedLine = computed(() => {
@@ -124,8 +154,6 @@ const growthLine = computed(() => {
 
 const statusLine = computed(() => {
   if (props.activeSleep) {
-    const compare = compareSleepToday(displaySleepMinutes.value, auth.daysSinceBirth)
-    if (compare.level === 'warn') return compare.text
     const g = getSleepGuidance(auth.daysSinceBirth)
     return `状态平稳 · 参考清醒间隔 ${g.wakeWindow}`
   }
@@ -149,7 +177,7 @@ const overviewBits = computed(() => {
     class="moment-card"
     :class="{
       'moment-card--sleep': activeSleep,
-      'moment-card--warn': !activeSleep && status.level === 'yellow',
+      'moment-card--warn': !activeSleep && (status.level === 'yellow' || !!sleepTip),
       'moment-card--alert': !activeSleep && status.level === 'red',
       'moment-card--clickable': activeSleep,
     }"
@@ -157,9 +185,12 @@ const overviewBits = computed(() => {
   >
     <div class="moment-card__label">此刻</div>
     <div class="moment-card__primary">{{ primaryLine }}</div>
+    <div class="moment-card__feed moment-card__meta">{{ recommendLine }}</div>
+    <div v-if="progressLine" class="moment-card__feed moment-card__meta">{{ progressLine }}</div>
     <div class="moment-card__feed">{{ feedLine }}</div>
     <div class="moment-card__feed moment-card__meta">{{ diaperLine }}</div>
     <div v-if="growthLine" class="moment-card__feed moment-card__meta">{{ growthLine }}</div>
+    <p v-if="sleepTip" class="moment-card__tip">{{ sleepTip }}</p>
     <p v-if="statusLine" class="moment-card__status">{{ statusLine }}</p>
     <div class="moment-card__stats">今日 · {{ overviewBits }}</div>
     <div v-if="activeSleep" class="moment-card__action">点击结束睡眠</div>

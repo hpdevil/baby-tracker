@@ -2,7 +2,10 @@ import { Router } from 'express'
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
-import { estimateSleepMinutes } from '../services/sleepEstimate.js'
+import {
+  estimateSleepMinutes,
+  buildSleepOverviewFields,
+} from '../services/sleepEstimate.js'
 import { feedingVolumeMl, estimateBreastMl } from '../lib/breastMilkEstimate.js'
 
 const router = Router()
@@ -92,7 +95,9 @@ router.get('/today', (req, res) => {
   const pumpingTotalMl = pumpings.reduce((s, r) => s + (r.amount_total || 0), 0)
   const poopCount = diapers.filter((d) => d.type === 'poop' || d.type === 'both').length
   const sleepMinutes = sleeps.reduce((s, r) => s + (r.duration || 0), 0)
-  const est = estimateSleepMinutes(familyId, today)
+  // 「此刻」用截止目前的 so-far；full-day 仍保留在 est.estimatedMinutesFullDay
+  const est = estimateSleepMinutes(familyId, today, { asOf: dayjs() })
+  const sleepCompare = buildSleepOverviewFields(est, ageDays)
   const lastTemp = temperatures.length
     ? [...temperatures].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0]
     : null
@@ -125,8 +130,12 @@ router.get('/today', (req, res) => {
       pumpingTotalMl,
       poopCount,
       sleepMinutes,
-      estimatedSleepMinutes: est.estimatedMinutes,
-      awakeMinutes: est.awakeMinutes,
+      /** @deprecated prefer sleepSoFarMinutes for「此刻」; kept as so-far alias */
+      estimatedSleepMinutes: est.estimatedSleepMinutesSoFar,
+      estimatedSleepMinutesFullDay: est.estimatedMinutesFullDay,
+      awakeMinutes: est.awakeMinutesSoFar,
+      awakeMinutesFullDay: est.awakeMinutesFullDay,
+      ...sleepCompare,
       feedingCount: feedings.length,
       lastTemp: lastTemp?.value ?? null,
       tempCount: temperatures.length,

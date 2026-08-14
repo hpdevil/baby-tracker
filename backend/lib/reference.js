@@ -62,11 +62,22 @@ export function getFeedingRef(ageDays) {
   return { minMlPerDay: 700, maxMlPerDay: 1000, feedsPerDay: '5-7次', perFeed: '150-180ml/次', interval: '3-4小时' }
 }
 
-/** 每日总睡眠分钟参考（AAP / NSF） */
+/**
+ * 每日总睡眠分钟参考（含小睡）— AAP Safe Sleep / NSF duration bands（简化家用）。
+ * 0–3月 14–17h；4–12月 12–16h；1–2岁 11–14h；≥3岁 10–13h。
+ */
 export function getSleepRef(ageDays) {
-  if (ageDays <= 90) return { minMinutes: 14 * 60, maxMinutes: 17 * 60, totalHours: '14-17小时', position: '仰卧最安全', wakeWindow: '45-90分钟' }
-  if (ageDays <= 180) return { minMinutes: 12 * 60, maxMinutes: 16 * 60, totalHours: '12-16小时', position: '仰卧最安全', wakeWindow: '1-2小时' }
-  return { minMinutes: 12 * 60, maxMinutes: 15 * 60, totalHours: '12-15小时', position: '仰卧最安全', wakeWindow: '2-3小时' }
+  const d = Math.max(0, Number(ageDays) || 0)
+  if (d <= 90) {
+    return { minMinutes: 14 * 60, maxMinutes: 17 * 60, totalHours: '14-17小时', position: '仰卧最安全', wakeWindow: '45-90分钟' }
+  }
+  if (d <= 365) {
+    return { minMinutes: 12 * 60, maxMinutes: 16 * 60, totalHours: '12-16小时', position: '仰卧最安全', wakeWindow: '1-2小时' }
+  }
+  if (d <= 730) {
+    return { minMinutes: 11 * 60, maxMinutes: 14 * 60, totalHours: '11-14小时', position: '仰卧最安全', wakeWindow: '2-3小时' }
+  }
+  return { minMinutes: 10 * 60, maxMinutes: 13 * 60, totalHours: '10-13小时', position: '仰卧最安全', wakeWindow: '2-3小时' }
 }
 
 /** 体温参考（腋温，中国儿科常用） */

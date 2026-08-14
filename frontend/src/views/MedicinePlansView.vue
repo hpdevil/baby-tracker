@@ -210,12 +210,15 @@ onMounted(load)
         还没有用药计划
       </div>
       <div v-else class="space-y-3">
-        <div v-for="p in plans" :key="p.id" class="card p-4">
+        <div v-for="p in plans" :key="p.id" class="card p-4" :class="{ 'opacity-60': !p.active }">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-sm font-bold text-cocoa">
                 {{ p.name }}
                 <span class="text-[10px] font-semibold text-muted ml-1">{{ p.category === 'medicine' ? '药品' : '补剂' }}</span>
+                <span class="text-[10px] font-semibold ml-1" :class="p.active ? 'text-btn-milk-text' : 'text-muted'">
+                  {{ p.active ? '使用中' : '已停用' }}
+                </span>
               </div>
               <div class="text-xs font-medium text-muted mt-1">
                 {{ p.dose || '未填用量' }} · {{ freqLabel(p) }} · {{ (p.times || []).join(' / ') || '无时刻' }}
@@ -230,7 +233,7 @@ onMounted(load)
               :class="{ 'btn-chip--active': p.active }"
               @click="toggleActive(p)"
             >
-              {{ p.active ? '启用' : '停用' }}
+              {{ p.active ? '停用' : '启用' }}
             </button>
           </div>
           <div class="flex gap-3 mt-3">

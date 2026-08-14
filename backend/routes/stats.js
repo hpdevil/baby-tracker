@@ -8,7 +8,7 @@ import {
   getSleepRef,
   TEMP_REF,
 } from '../lib/reference.js'
-import { estimateSleepMinutes } from '../services/sleepEstimate.js'
+import { estimateSleepMinutes, estimateSleepSeries } from '../services/sleepEstimate.js'
 import { feedingVolumeMl } from '../lib/breastMilkEstimate.js'
 
 const router = Router()
@@ -115,16 +115,16 @@ router.get('/sleep', (req, res) => {
     .all(req.family.id, startDate)
 
   const map = Object.fromEntries(rows.map((r) => [r.d, r]))
-  const data = labels.map((d) => {
-    const est = estimateSleepMinutes(req.family.id, d)
-    return {
-      date: d,
-      label: dayjs(d).format('M/D'),
-      minutes: map[d]?.minutes || 0,
-      estimatedMinutes: est.estimatedMinutes,
-      awakeMinutes: est.awakeMinutes,
-    }
-  })
+  // Charts: past days = full-day; today = so-far (see estimateSleepSeries)
+  const series = estimateSleepSeries(req.family.id, labels)
+  const data = series.map((s) => ({
+    date: s.date,
+    label: s.label,
+    minutes: map[s.date]?.minutes || 0,
+    estimatedMinutes: s.estimatedMinutes,
+    estimatedMinutesFullDay: s.estimatedMinutesFullDay,
+    awakeMinutes: s.awakeMinutes,
+  }))
 
   res.json({ days, data, reference: ref })
 })
@@ -171,10 +171,14 @@ export function buildWeeklySummary(familyId, birthDate) {
 
   let estimatedSleepMinutes = 0
   let estimatedDays = 0
+  const todayStr = today.format('YYYY-MM-DD')
   for (const d of labels) {
     const est = estimateSleepMinutes(familyId, d)
-    if (est.estimatedMinutes != null) {
-      estimatedSleepMinutes += est.estimatedMinutes
+    // Weekly: past days full-day; today so-far (aligned with home「此刻」)
+    const mins =
+      d === todayStr ? est.estimatedSleepMinutesSoFar : est.estimatedMinutesFullDay
+    if (mins != null) {
+      estimatedSleepMinutes += mins
       estimatedDays += 1
     }
   }
