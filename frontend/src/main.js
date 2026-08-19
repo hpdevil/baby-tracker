@@ -13,6 +13,7 @@ import {
   SwipeCell,
   TimePicker,
   DatePicker,
+  PickerGroup,
   Loading,
   setToastDefaultOptions,
 } from 'vant'
@@ -58,6 +59,7 @@ setToastDefaultOptions('fail', { className: 'app-toast--fail' })
 setToastDefaultOptions('success', { className: 'app-toast--success' })
 app.use(TimePicker)
 app.use(DatePicker)
+app.use(PickerGroup)
 app.use(Loading)
 
 app.mount('#app')
