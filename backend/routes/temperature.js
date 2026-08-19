@@ -2,6 +2,7 @@ import { Router } from 'express'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { notifyNewRecord } from '../services/notification.js'
+import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -10,7 +11,7 @@ const METHOD_LABELS = { armpit: '腋下', ear: '耳温', forehead: '额温' }
 
 router.post('/', async (req, res) => {
   const { timestamp, value, method, remark } = req.body
-  if (!timestamp || value == null) {
+  if (value == null) {
     return res.status(400).json({ error: '请填写时间和体温' })
   }
   const v = Number(value)
@@ -18,12 +19,15 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: '体温数值无效（34-42°C）' })
   }
 
+  const ts = requireRecordTimestamp(req, res, timestamp)
+  if (!ts) return
+
   const result = db
     .prepare(
       `INSERT INTO temperature_records (family_id, member_id, timestamp, value, method, remark)
        VALUES (?, ?, ?, ?, ?, ?)`
     )
-    .run(req.family.id, req.member.id, timestamp, v, method ?? 'armpit', remark ?? null)
+    .run(req.family.id, req.member.id, ts, v, method ?? 'armpit', remark ?? null)
 
   const record = db.prepare('SELECT * FROM temperature_records WHERE id = ?').get(result.lastInsertRowid)
   const methodLabel = METHOD_LABELS[method] || '腋下'
@@ -44,11 +48,18 @@ router.put('/:id', (req, res) => {
     return res.status(400).json({ error: '体温数值无效（34-42°C）' })
   }
 
+  let nextTs = existing.timestamp
+  if (timestamp) {
+    const ts = requireRecordTimestamp(req, res, timestamp)
+    if (!ts) return
+    nextTs = ts
+  }
+
   db.prepare(
     `UPDATE temperature_records SET timestamp = ?, value = ?, method = ?, remark = ?
      WHERE id = ?`
   ).run(
-    timestamp || existing.timestamp,
+    nextTs,
     v,
     method || existing.method,
     remark !== undefined ? remark : existing.remark,

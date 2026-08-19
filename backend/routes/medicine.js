@@ -2,6 +2,7 @@ import { Router } from 'express'
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
+import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 import { notifyNewRecord, sendNotification } from '../services/notification.js'
 import {
   parseTimes,
@@ -268,9 +269,11 @@ router.delete('/plans/:id', (req, res) => {
 
 router.post('/', async (req, res) => {
   const { timestamp, name, category, dose, remark } = req.body
-  if (!timestamp || !name?.trim()) {
+  if (!name?.trim()) {
     return res.status(400).json({ error: '请填写时间和名称' })
   }
+  const ts = requireRecordTimestamp(req, res, timestamp)
+  if (!ts) return
   const cat = category === 'medicine' ? 'medicine' : 'supplement'
 
   const result = db
@@ -281,7 +284,7 @@ router.post('/', async (req, res) => {
     .run(
       req.family.id,
       req.member.id,
-      timestamp,
+      ts,
       name.trim(),
       cat,
       dose ?? null,
@@ -312,7 +315,12 @@ router.put('/:id', (req, res) => {
     : existing.category
   const dose = req.body.dose !== undefined ? req.body.dose : existing.dose
   const remark = req.body.remark !== undefined ? req.body.remark : existing.remark
-  const timestamp = req.body.timestamp || existing.timestamp
+  let timestamp = existing.timestamp
+  if (req.body.timestamp) {
+    const ts = requireRecordTimestamp(req, res, req.body.timestamp)
+    if (!ts) return
+    timestamp = ts
+  }
 
   db.prepare(
     `UPDATE medicine_records SET timestamp = ?, name = ?, category = ?, dose = ?, remark = ? WHERE id = ?`

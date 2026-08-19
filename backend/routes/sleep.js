@@ -3,6 +3,7 @@ import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { notifyNewRecord } from '../services/notification.js'
+import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -66,13 +67,21 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: '请填写开始和结束时间' })
   }
 
-  const mins = duration ?? dayjs(endTime).diff(dayjs(startTime), 'minute')
+  const start = requireRecordTimestamp(req, res, startTime)
+  if (!start) return
+  const end = requireRecordTimestamp(req, res, endTime)
+  if (!end) return
+  if (dayjs(end).isBefore(dayjs(start))) {
+    return res.status(400).json({ error: '结束时间须晚于开始时间' })
+  }
+
+  const mins = duration ?? dayjs(end).diff(dayjs(start), 'minute')
   const result = db
     .prepare(
       `INSERT INTO sleep_records (family_id, member_id, start_time, end_time, duration, position)
        VALUES (?, ?, ?, ?, ?, ?)`
     )
-    .run(req.family.id, req.member.id, startTime, endTime, mins, position ?? null)
+    .run(req.family.id, req.member.id, start, end, mins, position ?? null)
 
   const record = db.prepare('SELECT * FROM sleep_records WHERE id = ?').get(result.lastInsertRowid)
   notifyNewRecord(req.family.baby_name, req.member.role, '睡觉', `睡眠 ${mins} 分钟`, req.family).catch(console.error)

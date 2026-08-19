@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, inject, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast, showConfirmDialog } from 'vant'
 import { useAuthStore } from '../stores/auth'
 import {
@@ -40,6 +41,7 @@ const overview = ref({
   lastTemp: null,
 })
 const timeline = ref([])
+const viewDate = ref(dayjs().format('YYYY-MM-DD'))
 const alerts = ref([])
 const activeSleep = ref(null)
 const showFeedingForm = ref(false)
@@ -57,15 +59,19 @@ const markingAwake = ref(false)
 
 async function loadData() {
   try {
-    const [lastRes, todayRes, sleepRes, alertsRes] = await Promise.all([
+    const day = viewDate.value
+    const today = dayjs().format('YYYY-MM-DD')
+    const [lastRes, dayRes, sleepRes, alertsRes, todayOnlyRes] = await Promise.all([
       feedingApi.getLast(),
-      recordsApi.getToday(),
+      recordsApi.getToday(day),
       sleepApi.getActive(),
       insightsApi.alerts().catch(() => ({ data: { alerts: [] } })),
+      day !== today ? recordsApi.getToday(today) : Promise.resolve(null),
     ])
     setLastFeeding(lastRes.data.last)
-    overview.value = todayRes.data.overview
-    timeline.value = todayRes.data.timeline
+    // 顶部「今日」概览始终用当天；时间线可翻到历史日
+    overview.value = (todayOnlyRes || dayRes).data.overview
+    timeline.value = dayRes.data.timeline
     activeSleep.value = sleepRes.data.active
     alerts.value = alertsRes.data.alerts || []
     medRefreshKey.value++
@@ -76,9 +82,19 @@ async function loadData() {
   }
 }
 
+function onRecordSaved(record) {
+  const ts = record?.timestamp || record?.start_time
+  const d = ts ? dayjs(ts).format('YYYY-MM-DD') : null
+  if (d && d !== viewDate.value) {
+    viewDate.value = d // watch(viewDate) → loadData
+  } else {
+    loadData()
+  }
+}
+
 function onFeedingSaved(record) {
   setLastFeeding(record)
-  loadData()
+  onRecordSaved(record)
 }
 
 function openCreate(type) {
@@ -157,6 +173,10 @@ async function maybeRedirectNight() {
 }
 
 watch(homeResetSignal, () => closeAllForms())
+
+watch(viewDate, () => {
+  loadData()
+})
 
 watch(
   [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm],
@@ -237,16 +257,21 @@ onMounted(async () => {
           @medicine="openCreate('medicine')"
         />
 
-        <TodayTimeline :items="timeline" @deleted="loadData" @edit="onEdit" />
+        <TodayTimeline
+          v-model:view-date="viewDate"
+          :items="timeline"
+          @deleted="loadData"
+          @edit="onEdit"
+        />
       </template>
     </div>
 
     <FeedingForm v-model:show="showFeedingForm" :edit-record="editRecord?.record_type === 'feeding' ? editRecord : null" @saved="onFeedingSaved" />
-    <DiaperForm v-model:show="showDiaperForm" :edit-record="editRecord?.record_type === 'diaper' ? editRecord : null" @saved="loadData" />
-    <SleepForm v-model:show="showSleepForm" :active-sleep="activeSleep" @saved="loadData" @ended="loadData" />
-    <TemperatureForm v-model:show="showTempForm" :edit-record="editRecord?.record_type === 'temperature' ? editRecord : null" @saved="loadData" />
-    <PumpForm v-model:show="showPumpForm" :edit-record="editRecord?.record_type === 'pumping' ? editRecord : null" @saved="loadData" />
-    <MedicineForm v-model:show="showMedicineForm" :edit-record="editRecord?.record_type === 'medicine' ? editRecord : null" @saved="loadData" />
+    <DiaperForm v-model:show="showDiaperForm" :edit-record="editRecord?.record_type === 'diaper' ? editRecord : null" @saved="onRecordSaved" />
+    <SleepForm v-model:show="showSleepForm" :active-sleep="activeSleep" @saved="onRecordSaved" @ended="loadData" />
+    <TemperatureForm v-model:show="showTempForm" :edit-record="editRecord?.record_type === 'temperature' ? editRecord : null" @saved="onRecordSaved" />
+    <PumpForm v-model:show="showPumpForm" :edit-record="editRecord?.record_type === 'pumping' ? editRecord : null" @saved="onRecordSaved" />
+    <MedicineForm v-model:show="showMedicineForm" :edit-record="editRecord?.record_type === 'medicine' ? editRecord : null" @saved="onRecordSaved" />
     <SettingsSheet v-model:show="showSettings" />
   </div>
 </template>

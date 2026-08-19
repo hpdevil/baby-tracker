@@ -7,20 +7,50 @@ import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import { SLEEP_POSITIONS } from '../data/guidance'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { useAuthStore } from '../stores/auth'
+import { recordTimestampBounds } from '../lib/recordTimestamp'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
+  /** YYYY-MM-DD，默认今天 */
+  viewDate: { type: String, default: () => dayjs().format('YYYY-MM-DD') },
 })
-const emit = defineEmits(['deleted', 'edit'])
+const emit = defineEmits(['deleted', 'edit', 'update:viewDate'])
 
 const auth = useAuthStore()
 const PREVIEW_COUNT = 4
 const expanded = ref(false)
 
+const todayStr = computed(() => dayjs().format('YYYY-MM-DD'))
+const isToday = computed(() => props.viewDate === todayStr.value)
+
+const minViewDate = computed(() => {
+  const { minDayjs } = recordTimestampBounds(auth.birthDate)
+  return minDayjs.format('YYYY-MM-DD')
+})
+const canGoPrev = computed(() => props.viewDate > minViewDate.value)
+const canGoNext = computed(() => props.viewDate < todayStr.value)
+
+const titleLabel = computed(() => {
+  if (isToday.value) return '今日时间线'
+  if (props.viewDate === dayjs().subtract(1, 'day').format('YYYY-MM-DD')) return '昨天时间线'
+  return `${dayjs(props.viewDate).format('M月D日')}时间线`
+})
+
+const emptyLabel = computed(() =>
+  isToday.value ? '今天还没有记录' : `${dayjs(props.viewDate).format('M月D日')}还没有记录`
+)
+
 watch(
   () => props.items.length,
   (len) => {
     if (len <= PREVIEW_COUNT) expanded.value = false
+  }
+)
+
+watch(
+  () => props.viewDate,
+  () => {
+    expanded.value = false
   }
 )
 
@@ -43,19 +73,34 @@ const removeApi = {
 
 const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine'])
 
+function shiftDay(delta) {
+  const next = dayjs(props.viewDate).add(delta, 'day').format('YYYY-MM-DD')
+  if (next < minViewDate.value || next > todayStr.value) return
+  emit('update:viewDate', next)
+}
+
+function goToday() {
+  emit('update:viewDate', todayStr.value)
+}
+
 function formatItem(item) {
   if (item.record_type === 'feeding') {
     const label = TYPE_LABELS[item.type] || '喂奶'
     let detail
     if (item.type === 'breast_milk') {
-      const est =
-        item.estimatedMl ??
-        (item.duration ? estimateBreastMl(item.duration, auth.daysSinceBirth) : null)
-      const dur = item.duration ? `${item.duration}分钟` : null
-      if (est != null) {
-        detail = [dur, `约${est}ml（估算）`].filter(Boolean).join(' · ')
+      if (item.amount > 0) {
+        const dur = item.duration ? `${item.duration}分钟` : null
+        detail = [dur, `${item.amount}ml`].filter(Boolean).join(' · ')
       } else {
-        detail = item.remark || dur || '亲喂'
+        const est =
+          item.estimatedMl ??
+          (item.duration ? estimateBreastMl(item.duration, auth.daysSinceBirth) : null)
+        const dur = item.duration ? `${item.duration}分钟` : null
+        if (est != null) {
+          detail = [dur, `约${est}ml（估算）`].filter(Boolean).join(' · ')
+        } else {
+          detail = item.remark || dur || '亲喂'
+        }
       }
     } else {
       detail = `${item.amount || 0}ml`
@@ -110,10 +155,42 @@ async function onDelete(item) {
 
 <template>
   <div>
-    <h3 class="section-title">今日时间线</h3>
-    <p class="text-[10px] font-semibold text-muted -mt-2 mb-2">点按可编辑 · 左滑删除</p>
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <h3 class="section-title !mb-0">{{ titleLabel }}</h3>
+      <div class="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          class="timeline-nav-btn"
+          :disabled="!canGoPrev"
+          aria-label="前一天"
+          @click="shiftDay(-1)"
+        >
+          ‹
+        </button>
+        <button
+          v-if="!isToday"
+          type="button"
+          class="text-[10px] font-bold text-cocoa-secondary px-1.5 py-1 rounded-lg btn-chip"
+          @click="goToday"
+        >
+          今天
+        </button>
+        <button
+          type="button"
+          class="timeline-nav-btn"
+          :disabled="!canGoNext"
+          aria-label="后一天"
+          @click="shiftDay(1)"
+        >
+          ›
+        </button>
+      </div>
+    </div>
+    <p class="text-[10px] font-semibold text-muted mb-2">
+      {{ isToday ? '点按可编辑 · 左滑删除 · 可补录历史' : '查看历史记录 · 点按可编辑 · 左滑删除' }}
+    </p>
     <div v-if="!items.length" class="card card--soft py-10 text-center text-cocoa-secondary text-sm font-medium">
-      今天还没有记录
+      {{ emptyLabel }}
     </div>
     <template v-else>
       <div class="timeline-list">
@@ -148,3 +225,20 @@ async function onDelete(item) {
     </template>
   </div>
 </template>
+
+<style scoped>
+.timeline-nav-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--app-cocoa, #5c4033);
+  background: var(--app-surface, #fff);
+  border: 1px solid var(--app-border-soft, #e8ddd4);
+}
+.timeline-nav-btn:disabled {
+  opacity: 0.35;
+}
+</style>

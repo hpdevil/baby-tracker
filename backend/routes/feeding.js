@@ -4,6 +4,7 @@ import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { notifyNewRecord } from '../services/notification.js'
 import { checkFeedingReminder } from '../services/feedingReminder.js'
+import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -64,13 +65,16 @@ router.get('/today', (req, res) => {
 router.post('/', async (req, res) => {
   const { timestamp, type, amount, duration, remark } = req.body
 
-  if (!timestamp || !type) {
+  if (!type) {
     return res.status(400).json({ error: '请填写喂奶时间和类型' })
   }
 
   if (!['breast_milk', 'formula', 'pumped_milk'].includes(type)) {
     return res.status(400).json({ error: '无效的喂奶类型' })
   }
+
+  const ts = requireRecordTimestamp(req, res, timestamp)
+  if (!ts) return
 
   const result = db
     .prepare(
@@ -80,7 +84,7 @@ router.post('/', async (req, res) => {
     .run(
       req.family.id,
       req.member.id,
-      timestamp,
+      ts,
       type,
       amount ?? null,
       duration ?? null,
@@ -113,11 +117,18 @@ router.put('/:id', (req, res) => {
     return res.status(400).json({ error: '无效的喂奶类型' })
   }
 
+  let nextTs = existing.timestamp
+  if (timestamp) {
+    const ts = requireRecordTimestamp(req, res, timestamp)
+    if (!ts) return
+    nextTs = ts
+  }
+
   db.prepare(
     `UPDATE feeding_records SET timestamp = ?, type = ?, amount = ?, duration = ?, remark = ?
      WHERE id = ?`
   ).run(
-    timestamp || existing.timestamp,
+    nextTs,
     nextType,
     amount !== undefined ? amount : existing.amount,
     duration !== undefined ? duration : existing.duration,

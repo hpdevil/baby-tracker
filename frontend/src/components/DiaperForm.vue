@@ -3,6 +3,8 @@ import { ref, watch, computed } from 'vue'
 import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { diaperApi } from '../api'
+import RecordDateTimeField from './RecordDateTimeField.vue'
+import { saveSuccessMessage } from '../lib/recordTimestamp'
 
 const props = defineProps({
   show: Boolean,
@@ -11,8 +13,6 @@ const props = defineProps({
 const emit = defineEmits(['update:show', 'saved'])
 
 const form = ref({ type: 'pee', color: '', texture: '', remark: '', timestamp: new Date() })
-const showTimePicker = ref(false)
-const pickerValue = ref(['08', '00'])
 const submitting = ref(false)
 const isEdit = computed(() => !!props.editRecord?.id)
 
@@ -37,19 +37,10 @@ watch(() => props.show, (v) => {
       remark: r.remark || '',
       timestamp: ts.toDate(),
     }
-    pickerValue.value = [ts.format('HH'), ts.format('mm')]
   } else {
-    const now = new Date()
-    form.value = { type: 'pee', color: '', texture: '', remark: '', timestamp: now }
-    pickerValue.value = [String(now.getHours()).padStart(2, '0'), String(now.getMinutes()).padStart(2, '0')]
+    form.value = { type: 'pee', color: '', texture: '', remark: '', timestamp: new Date() }
   }
 })
-
-function onTimeConfirm({ selectedValues }) {
-  const [h, m] = selectedValues
-  form.value.timestamp = dayjs(form.value.timestamp).hour(+h).minute(+m).second(0).toDate()
-  showTimePicker.value = false
-}
 
 async function submit() {
   submitting.value = true
@@ -64,7 +55,7 @@ async function submit() {
     const { data } = isEdit.value
       ? await diaperApi.update(props.editRecord.id, payload)
       : await diaperApi.create(payload)
-    showSuccessToast(isEdit.value ? '已更新' : '记录成功')
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
     emit('update:show', false)
     emit('saved', data)
   } catch (err) {
@@ -97,10 +88,7 @@ async function submit() {
       </div>
 
       <div class="mb-4">
-        <label class="label-text mb-2 block">时间</label>
-        <button type="button" class="w-full py-3 btn-chip rounded-xl text-lg font-bold text-cocoa" @click="showTimePicker = true">
-          {{ dayjs(form.timestamp).format('HH:mm') }}
-        </button>
+        <RecordDateTimeField v-model="form.timestamp" />
       </div>
 
       <div v-if="form.type !== 'pee'" class="mb-4">
@@ -139,9 +127,5 @@ async function submit() {
         {{ isEdit ? '保存修改' : '保存记录' }}
       </van-button>
     </div>
-
-    <van-popup v-model:show="showTimePicker" position="bottom" round>
-      <van-time-picker v-model="pickerValue" title="选择时间" @confirm="onTimeConfirm" @cancel="showTimePicker = false" />
-    </van-popup>
   </van-popup>
 </template>

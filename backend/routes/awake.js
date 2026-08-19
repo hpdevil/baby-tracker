@@ -2,6 +2,7 @@ import { Router } from 'express'
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
+import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -19,7 +20,9 @@ router.get('/today', (req, res) => {
 })
 
 router.post('/', (req, res) => {
-  const timestamp = req.body.timestamp || dayjs().format('YYYY-MM-DD HH:mm:ss')
+  const raw = req.body.timestamp || dayjs().format('YYYY-MM-DD HH:mm:ss')
+  const timestamp = requireRecordTimestamp(req, res, raw)
+  if (!timestamp) return
   const remark = req.body.remark || '醒了'
   const result = db
     .prepare(

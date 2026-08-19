@@ -2,6 +2,7 @@ import { Router } from 'express'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { notifyNewRecord } from '../services/notification.js'
+import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -13,7 +14,8 @@ function calcTotal(left, right, total) {
 
 router.post('/', async (req, res) => {
   const { timestamp, amountLeft, amountRight, amountTotal, duration, remark } = req.body
-  if (!timestamp) return res.status(400).json({ error: '请填写时间' })
+  const ts = requireRecordTimestamp(req, res, timestamp)
+  if (!ts) return
 
   const total = calcTotal(amountLeft, amountRight, amountTotal)
   if (!total || total <= 0) return res.status(400).json({ error: '请填写泵奶量' })
@@ -27,7 +29,7 @@ router.post('/', async (req, res) => {
     .run(
       req.family.id,
       req.member.id,
-      timestamp,
+      ts,
       amountLeft != null && amountLeft !== '' ? Number(amountLeft) : null,
       amountRight != null && amountRight !== '' ? Number(amountRight) : null,
       total,
@@ -54,12 +56,19 @@ router.put('/:id', (req, res) => {
   )
   if (!total || total <= 0) return res.status(400).json({ error: '请填写泵奶量' })
 
+  let nextTs = existing.timestamp
+  if (timestamp) {
+    const ts = requireRecordTimestamp(req, res, timestamp)
+    if (!ts) return
+    nextTs = ts
+  }
+
   db.prepare(
     `UPDATE pumping_records SET
        timestamp = ?, amount_left = ?, amount_right = ?, amount_total = ?, duration = ?, remark = ?
      WHERE id = ?`
   ).run(
-    timestamp || existing.timestamp,
+    nextTs,
     amountLeft != null && amountLeft !== '' ? Number(amountLeft) : existing.amount_left,
     amountRight != null && amountRight !== '' ? Number(amountRight) : existing.amount_right,
     total,

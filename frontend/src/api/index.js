@@ -165,7 +165,8 @@ export const adminApi = {
 }
 
 export const recordsApi = {
-  getToday: () => api.get('/records/today'),
+  getToday: (date) =>
+    api.get('/records/today', date ? { params: { date } } : undefined),
 }
 
 export const statsApi = {

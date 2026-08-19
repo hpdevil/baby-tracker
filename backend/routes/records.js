@@ -7,21 +7,38 @@ import {
   buildSleepOverviewFields,
 } from '../services/sleepEstimate.js'
 import { feedingVolumeMl, estimateBreastMl } from '../lib/breastMilkEstimate.js'
+import { BACKFILL_FALLBACK_DAYS } from '../lib/recordTimestamp.js'
 
 const router = Router()
 router.use(authMiddleware)
 
-router.get('/today', (req, res) => {
+/** Resolve view day: optional ?date=YYYY-MM-DD, clamped to birth/90d .. today */
+function resolveViewDay(req) {
   const today = dayjs().format('YYYY-MM-DD')
+  const raw = typeof req.query.date === 'string' ? req.query.date.trim() : ''
+  let day = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : today
+
+  let minDay = dayjs().subtract(BACKFILL_FALLBACK_DAYS, 'day').format('YYYY-MM-DD')
+  if (req.family.birth_date) {
+    const birth = dayjs(req.family.birth_date).format('YYYY-MM-DD')
+    if (birth > minDay) minDay = birth
+  }
+  if (day < minDay) day = minDay
+  if (day > today) day = today
+  return { day, today, isToday: day === today }
+}
+
+router.get('/today', (req, res) => {
+  const { day, today, isToday } = resolveViewDay(req)
   const familyId = req.family.id
-  const ageDays = Math.max(0, dayjs().diff(dayjs(req.family.birth_date), 'day'))
+  const ageDays = Math.max(0, dayjs(day).diff(dayjs(req.family.birth_date), 'day'))
 
   const feedings = db
     .prepare(
       `SELECT id, timestamp, type, amount, duration, remark, 'feeding' as record_type
        FROM feeding_records WHERE family_id = ? AND date(timestamp) = ?`
     )
-    .all(familyId, today)
+    .all(familyId, day)
     .map((r) => {
       const vol = feedingVolumeMl(r, ageDays)
       const estimatedMl =
@@ -36,42 +53,42 @@ router.get('/today', (req, res) => {
       `SELECT id, timestamp, type, color, texture, remark, 'diaper' as record_type
        FROM diaper_records WHERE family_id = ? AND date(timestamp) = ?`
     )
-    .all(familyId, today)
+    .all(familyId, day)
 
   const sleeps = db
     .prepare(
       `SELECT id, start_time as timestamp, duration, position, 'sleep' as record_type
        FROM sleep_records WHERE family_id = ? AND date(start_time) = ?`
     )
-    .all(familyId, today)
+    .all(familyId, day)
 
   const temperatures = db
     .prepare(
       `SELECT id, timestamp, value, method, remark, 'temperature' as record_type
        FROM temperature_records WHERE family_id = ? AND date(timestamp) = ?`
     )
-    .all(familyId, today)
+    .all(familyId, day)
 
   const pumpings = db
     .prepare(
       `SELECT id, timestamp, amount_left, amount_right, amount_total, duration, remark, 'pumping' as record_type
        FROM pumping_records WHERE family_id = ? AND date(timestamp) = ?`
     )
-    .all(familyId, today)
+    .all(familyId, day)
 
   const medicines = db
     .prepare(
       `SELECT id, timestamp, name, category, dose, remark, 'medicine' as record_type
        FROM medicine_records WHERE family_id = ? AND date(timestamp) = ?`
     )
-    .all(familyId, today)
+    .all(familyId, day)
 
   const awakes = db
     .prepare(
       `SELECT id, timestamp, remark, 'awake' as record_type
        FROM awake_records WHERE family_id = ? AND date(timestamp) = ?`
     )
-    .all(familyId, today)
+    .all(familyId, day)
 
   const timeline = [
     ...feedings,
@@ -95,8 +112,9 @@ router.get('/today', (req, res) => {
   const pumpingTotalMl = pumpings.reduce((s, r) => s + (r.amount_total || 0), 0)
   const poopCount = diapers.filter((d) => d.type === 'poop' || d.type === 'both').length
   const sleepMinutes = sleeps.reduce((s, r) => s + (r.duration || 0), 0)
-  // 「此刻」用截止目前的 so-far；full-day 仍保留在 est.estimatedMinutesFullDay
-  const est = estimateSleepMinutes(familyId, today, { asOf: dayjs() })
+  // 「此刻」用截止目前的 so-far；过去日用当天结束
+  const asOf = isToday ? dayjs() : dayjs(`${day} 23:59:59`)
+  const est = estimateSleepMinutes(familyId, day, { asOf })
   const sleepCompare = buildSleepOverviewFields(est, ageDays)
   const lastTemp = temperatures.length
     ? [...temperatures].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0]
@@ -128,6 +146,8 @@ router.get('/today', (req, res) => {
     .get(familyId)
 
   res.json({
+    date: day,
+    isToday,
     timeline,
     overview: {
       feedingTotalMl,

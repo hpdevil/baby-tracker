@@ -1,13 +1,15 @@
 <script setup>
 import { ref, watch, computed, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
-import { showToast, showSuccessToast, showFailToast } from 'vant'
+import { showFailToast, showSuccessToast } from 'vant'
 import { feedingApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import GuidanceHint from './GuidanceHint.vue'
+import RecordDateTimeField from './RecordDateTimeField.vue'
 import { getFeedingGuidance } from '../data/guidance'
 import { useAuthStore } from '../stores/auth'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
+import { saveSuccessMessage } from '../lib/recordTimestamp'
 
 const auth = useAuthStore()
 const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
@@ -25,8 +27,6 @@ const form = ref({
   timestamp: new Date(),
 })
 
-const showTimePicker = ref(false)
-const pickerValue = ref(['08', '00'])
 const submitting = ref(false)
 
 // 母乳计时器 + 手动分钟
@@ -51,12 +51,17 @@ const rightMinutes = computed(() => {
   return Math.ceil(sideTimes.value.right / 60)
 })
 const totalBreastMinutes = computed(() => leftMinutes.value + rightMinutes.value)
-const breastEstimateMl = computed(() =>
-  isBreast.value && totalBreastMinutes.value > 0
-    ? estimateBreastMl(totalBreastMinutes.value, auth.daysSinceBirth)
-    : null
-)
-const totalBreastSeconds = computed(() => sideTimes.value.left + sideTimes.value.right)
+/** 有手动指定 ml 时不再用估算展示 */
+const measuredBreastMl = computed(() => {
+  if (!isBreast.value) return null
+  const n = Number(form.value.amount)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
+const breastEstimateMl = computed(() => {
+  if (!isBreast.value || measuredBreastMl.value != null) return null
+  if (totalBreastMinutes.value <= 0) return null
+  return estimateBreastMl(totalBreastMinutes.value, auth.daysSinceBirth)
+})
 
 watch(() => props.show, (v) => { if (v) resetForm() })
 
@@ -71,7 +76,6 @@ function resetForm() {
       remark: r.remark || '',
       timestamp: ts.toDate(),
     }
-    pickerValue.value = [ts.format('HH'), ts.format('mm')]
     activeSide.value = 'left'
     sideTimes.value = { left: 0, right: 0 }
     // 从备注或总时长还原手动分钟
@@ -92,10 +96,6 @@ function resetForm() {
   }
   const now = new Date()
   form.value = { type: 'formula', amount: '', remark: '', timestamp: now }
-  pickerValue.value = [
-    String(now.getHours()).padStart(2, '0'),
-    String(now.getMinutes()).padStart(2, '0'),
-  ]
   activeSide.value = 'left'
   sideTimes.value = { left: 0, right: 0 }
   manualMinutes.value = { left: '', right: '' }
@@ -154,38 +154,45 @@ function buildBreastRemark() {
   return parts.join('/') || null
 }
 
-function onTimeConfirm({ selectedValues }) {
-  const [h, m] = selectedValues
-  form.value.timestamp = dayjs(form.value.timestamp).hour(+h).minute(+m).second(0).toDate()
-  showTimePicker.value = false
-}
-
-const timeDisplay = computed(() => dayjs(form.value.timestamp).format('HH:mm'))
-
 async function submit() {
   if (showAmount.value && !form.value.amount) {
     showFailToast('请填写毫升数')
     return
   }
-  if (isBreast.value && totalBreastMinutes.value === 0 && !form.value.remark) {
-    showFailToast('请计时、手动填分钟，或填写备注')
+  if (
+    isBreast.value &&
+    totalBreastMinutes.value === 0 &&
+    !measuredBreastMl.value &&
+    !form.value.remark
+  ) {
+    showFailToast('请计时、填分钟、指定 ml，或填写备注')
     return
   }
 
   stopTimer()
   submitting.value = true
   try {
+    const breastAmount = measuredBreastMl.value
     const payload = {
       type: form.value.type,
       timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
-      amount: showAmount.value ? Number(form.value.amount) : null,
-      duration: isBreast.value ? Math.max(1, totalBreastMinutes.value || 1) : null,
-      remark: isBreast.value ? (buildBreastRemark() || form.value.remark || null) : (form.value.remark || null),
+      amount: showAmount.value
+        ? Number(form.value.amount)
+        : breastAmount != null
+          ? breastAmount
+          : null,
+      duration:
+        isBreast.value && totalBreastMinutes.value > 0
+          ? totalBreastMinutes.value
+          : null,
+      remark: isBreast.value
+        ? buildBreastRemark() || form.value.remark || null
+        : form.value.remark || null,
     }
     const { data } = isEdit.value
       ? await feedingApi.update(props.editRecord.id, payload)
       : await feedingApi.create(payload)
-    showSuccessToast(isEdit.value ? '已更新' : '记录成功')
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
     emit('update:show', false)
     emit('saved', data)
   } catch (err) {
@@ -206,7 +213,7 @@ onUnmounted(stopTimer)
     :style="{ maxHeight: '90vh' }"
     @update:show="emit('update:show', $event)"
   >
-    <div class="p-5 pb-8 safe-bottom bg-warm">
+    <div class="p-5 pb-8 safe-bottom bg-warm overflow-y-auto">
       <h2 class="text-lg font-bold text-center mb-2 text-cocoa">{{ isEdit ? '编辑喂奶' : '记录喂奶' }}</h2>
       <GuidanceHint :text="feedingGuide.hint" source="按需喂养" class="mb-4" />
 
@@ -220,7 +227,7 @@ onUnmounted(stopTimer)
             type="button"
             class="flex-1 py-4 rounded-xl text-base font-bold btn-chip min-h-14"
             :class="{ 'btn-chip--active': form.type === t }"
-            @click="form.type = t; stopTimer()"
+            @click="form.type = t; if (t === 'breast_milk') form.amount = ''; stopTimer()"
           >
             {{ TYPE_LABELS[t] }}
           </button>
@@ -254,7 +261,8 @@ onUnmounted(stopTimer)
           </div>
           <div class="text-xs font-semibold text-cocoa-secondary mb-4">
             当前 {{ activeSide === 'left' ? '左' : '右' }}侧 · 合计 {{ totalBreastMinutes }} 分钟
-            <span v-if="breastEstimateMl != null"> · 约 {{ breastEstimateMl }}ml（估算）</span>
+            <span v-if="measuredBreastMl != null"> · {{ measuredBreastMl }}ml（指定）</span>
+            <span v-else-if="breastEstimateMl != null"> · 约 {{ breastEstimateMl }}ml（估算）</span>
           </div>
           <div class="flex gap-3 justify-center">
             <button
@@ -290,18 +298,44 @@ onUnmounted(stopTimer)
           class="!rounded-xl !bg-surface !border !border-border-soft"
           input-align="center"
         />
+
+        <label class="label-text mb-2 mt-4 block">手动指定奶量 (ml)</label>
+        <p class="text-[11px] font-medium text-muted mb-2 leading-relaxed">
+          填写后按你指定的 ml 记录；不填则按时长估算
+        </p>
+        <van-field
+          v-model="form.amount"
+          type="number"
+          placeholder="例如 90（可选）"
+          class="!rounded-xl !bg-surface !border !border-border-soft"
+          input-align="center"
+          :style="{ fontSize: '22px' }"
+        />
+        <div class="flex gap-2 mt-2 flex-wrap">
+          <button
+            v-for="ml in [60, 90, 120, 150, 180]"
+            :key="'breast-ml-' + ml"
+            type="button"
+            class="flex-1 min-w-[18%] px-3 py-3.5 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-12"
+            :class="{ 'btn-chip--active btn-chip': measuredBreastMl === ml }"
+            @click="form.amount = String(ml)"
+          >
+            {{ ml }}ml
+          </button>
+        </div>
+        <button
+          v-if="measuredBreastMl != null"
+          type="button"
+          class="mt-2 w-full py-2 text-xs font-bold text-muted"
+          @click="form.amount = ''"
+        >
+          清除指定，改用时长估算
+        </button>
       </div>
 
-      <!-- 时间 -->
+      <!-- 时间：默认此刻，可改日期补录 -->
       <div class="mb-4">
-        <label class="label-text mb-2 block">喂奶时间</label>
-        <button
-          type="button"
-          class="w-full py-3 px-4 btn-chip rounded-xl text-lg font-bold text-cocoa"
-          @click="showTimePicker = true"
-        >
-          {{ timeDisplay }}
-        </button>
+        <RecordDateTimeField v-model="form.timestamp" label="喂奶时间" />
       </div>
 
       <!-- 奶粉/瓶喂 ml -->
@@ -345,9 +379,5 @@ onUnmounted(stopTimer)
         {{ isEdit ? '保存修改' : '保存记录' }}
       </van-button>
     </div>
-
-    <van-popup v-model:show="showTimePicker" position="bottom" round>
-      <van-time-picker v-model="pickerValue" title="选择时间" @confirm="onTimeConfirm" @cancel="showTimePicker = false" />
-    </van-popup>
   </van-popup>
 </template>

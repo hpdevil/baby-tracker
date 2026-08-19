@@ -6,9 +6,17 @@ import { sleepApi } from '../api'
 import GuidanceHint from './GuidanceHint.vue'
 import { getSleepGuidance } from '../data/guidance'
 import { useAuthStore } from '../stores/auth'
+import { recordTimestampBounds, saveSuccessMessage } from '../lib/recordTimestamp'
 
 const auth = useAuthStore()
 const sleepGuide = computed(() => getSleepGuidance(auth.daysSinceBirth))
+const datetimeBounds = computed(() => {
+  const { minDayjs, maxDayjs } = recordTimestampBounds(auth.birthDate)
+  return {
+    min: minDayjs.format('YYYY-MM-DDTHH:mm'),
+    max: maxDayjs.format('YYYY-MM-DDTHH:mm'),
+  }
+})
 
 const props = defineProps({ show: Boolean, activeSleep: { type: Object, default: null } })
 const emit = defineEmits(['update:show', 'saved', 'ended'])
@@ -101,14 +109,29 @@ async function endSleep() {
 }
 
 async function submitManual() {
+  const start = dayjs(manual.value.startTime)
+  const end = dayjs(manual.value.endTime)
+  const { minDayjs, maxDayjs } = recordTimestampBounds(auth.birthDate)
+  if (!start.isValid() || !end.isValid()) {
+    showFailToast('请填写有效时间')
+    return
+  }
+  if (end.isBefore(start)) {
+    showFailToast('结束时间须晚于开始时间')
+    return
+  }
+  if (start.isBefore(minDayjs) || end.isAfter(maxDayjs)) {
+    showFailToast('请在生日或近90天内补录，不可选未来')
+    return
+  }
   submitting.value = true
   try {
     const { data } = await sleepApi.create({
-      startTime: dayjs(manual.value.startTime).format('YYYY-MM-DD HH:mm:ss'),
-      endTime: dayjs(manual.value.endTime).format('YYYY-MM-DD HH:mm:ss'),
+      startTime: start.format('YYYY-MM-DD HH:mm:ss'),
+      endTime: end.format('YYYY-MM-DD HH:mm:ss'),
       position: manual.value.position,
     })
-    showSuccessToast('记录成功')
+    showSuccessToast(saveSuccessMessage(start.toDate()))
     emit('update:show', false)
     emit('saved', data)
   } catch (err) {
@@ -198,11 +221,14 @@ onUnmounted(stopElapsedTick)
       </div>
 
       <div v-else class="space-y-4">
+        <p class="text-xs font-semibold text-muted -mt-1">可补录历史睡眠（生日或近90天内，不可未来）</p>
         <div>
           <label class="label-text mb-1 block">开始时间</label>
           <input
             v-model="manual.startTime"
             type="datetime-local"
+            :min="datetimeBounds.min"
+            :max="datetimeBounds.max"
             class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
           />
         </div>
@@ -211,6 +237,8 @@ onUnmounted(stopElapsedTick)
           <input
             v-model="manual.endTime"
             type="datetime-local"
+            :min="datetimeBounds.min"
+            :max="datetimeBounds.max"
             class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
           />
         </div>
