@@ -15,6 +15,7 @@ const showComments = ref(false)
 const commentDay = ref(null)
 const commentText = ref('')
 const fileInput = ref(null)
+const previewPhoto = ref(null)
 
 const empty = computed(() => !loading.value && days.value.length === 0)
 
@@ -37,6 +38,10 @@ function formatDay(date) {
 function existingCount(date) {
   const day = days.value.find((d) => d.date === date)
   return day?.photos?.length || 0
+}
+
+function openPreview(photo) {
+  previewPhoto.value = photo
 }
 
 function pickFiles() {
@@ -183,9 +188,9 @@ load()
         <div class="timeline-card">
           <van-swipe :show-indicators="day.photos.length > 1" lazy-render>
             <van-swipe-item v-for="photo in day.photos" :key="photo.id">
-              <div class="timeline-photo">
+              <div class="timeline-photo" @click="openPreview(photo)">
                 <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
-                <button type="button" class="timeline-del" @click="removePhoto(day, photo)">删除</button>
+                <button type="button" class="timeline-del" @click.stop="removePhoto(day, photo)">删除</button>
               </div>
             </van-swipe-item>
           </van-swipe>
@@ -216,6 +221,24 @@ load()
     <button type="button" class="timeline-fab" :disabled="uploading" @click="pickFiles">
       {{ uploading ? '…' : '+' }}
     </button>
+
+    <van-popup
+      :show="!!previewPhoto"
+      teleport="body"
+      style="width: 100%; height: 100%; background: #111;"
+      @click="previewPhoto = null"
+      @update:show="(v) => { if (!v) previewPhoto = null }"
+    >
+      <div v-if="previewPhoto" class="timeline-preview">
+        <PhotoBlobImg
+          :photo-id="previewPhoto.id"
+          size="full"
+          fit="contain"
+          :alt="previewPhoto.caption || '时光'"
+        />
+        <p class="timeline-preview__hint">点击空白处关闭</p>
+      </div>
+    </van-popup>
 
     <van-popup v-model:show="showComments" position="bottom" round :style="{ maxHeight: '70vh' }">
       <div class="p-5 pb-8 bg-warm">
@@ -336,5 +359,27 @@ load()
 }
 .timeline-fab:disabled {
   opacity: 0.6;
+}
+.timeline-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 0.75rem 3rem;
+  box-sizing: border-box;
+}
+.timeline-preview :deep(.photo-blob-img) {
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 5.5rem);
+  object-fit: contain;
+}
+.timeline-preview__hint {
+  margin-top: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
 }
 </style>

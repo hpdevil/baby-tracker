@@ -6,6 +6,7 @@ const props = defineProps({
   photoId: { type: Number, required: true },
   size: { type: String, default: 'thumb' },
   alt: { type: String, default: '' },
+  fit: { type: String, default: 'cover' },
 })
 
 const src = ref('')
@@ -35,7 +36,13 @@ onUnmounted(revoke)
 </script>
 
 <template>
-  <img v-if="src" :src="src" :alt="alt" class="photo-blob-img" />
+  <img
+    v-if="src"
+    :src="src"
+    :alt="alt"
+    class="photo-blob-img"
+    :style="{ objectFit: fit === 'contain' ? 'contain' : 'cover' }"
+  />
   <div v-else class="photo-blob-img photo-blob-img--ph" />
 </template>
 
