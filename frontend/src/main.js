@@ -14,6 +14,8 @@ import {
   TimePicker,
   DatePicker,
   PickerGroup,
+  Swipe,
+  SwipeItem,
   Loading,
   setToastDefaultOptions,
 } from 'vant'
@@ -60,6 +62,8 @@ setToastDefaultOptions('success', { className: 'app-toast--success' })
 app.use(TimePicker)
 app.use(DatePicker)
 app.use(PickerGroup)
+app.use(Swipe)
+app.use(SwipeItem)
 app.use(Loading)
 
 app.mount('#app')

@@ -32,6 +32,7 @@ import familyRoutes from './routes/family.js'
 import adminRoutes from './routes/admin.js'
 import awakeRoutes from './routes/awake.js'
 import insightsRoutes from './routes/insights.js'
+import photosRoutes from './routes/photos.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
 import { sendNotification } from './services/notification.js'
 import { requestLogger, logRequestStart } from './middleware/logger.js'
@@ -48,7 +49,7 @@ app.use(cors({
   origin: true,
   allowedHeaders: ['Content-Type', 'x-family-code', 'x-member-id', 'x-member-role', 'x-admin-token'],
 }))
-app.use(express.json())
+app.use(express.json({ limit: '4mb' }))
 app.use(requestLogger)
 app.use((req, _res, next) => {
   logRequestStart(req)
@@ -68,6 +69,7 @@ app.use('/api/pumping', pumpingRoutes)
 app.use('/api/medicine', medicineRoutes)
 app.use('/api/awake', awakeRoutes)
 app.use('/api/insights', insightsRoutes)
+app.use('/api/photos', photosRoutes)
 app.use('/api/settings', settingsRoutes)
 app.use('/api/quick', quickRoutes)
 app.use('/api/family', familyRoutes)

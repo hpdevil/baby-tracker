@@ -1,5 +1,6 @@
 import db from '../db/database.js'
 import { normalizeGender } from './reference.js'
+import { removeFamilyPhotoDir } from './photoStorage.js'
 
 export const RECORD_TABLES = {
   feeding: 'feeding_records',
@@ -78,12 +79,16 @@ export function deleteFamilyCascade(familyId) {
     for (const table of Object.values(RECORD_TABLES)) {
       db.prepare(`DELETE FROM ${table} WHERE family_id = ?`).run(familyId)
     }
+    db.prepare('DELETE FROM photo_day_comments WHERE family_id = ?').run(familyId)
+    db.prepare('DELETE FROM photo_day_likes WHERE family_id = ?').run(familyId)
+    db.prepare('DELETE FROM photos WHERE family_id = ?').run(familyId)
     db.prepare('DELETE FROM medicine_plans WHERE family_id = ?').run(familyId)
     db.prepare('DELETE FROM notification_log WHERE family_id = ?').run(familyId)
     db.prepare('DELETE FROM members WHERE family_id = ?').run(familyId)
     db.prepare('DELETE FROM family WHERE id = ?').run(familyId)
   })
   run()
+  removeFamilyPhotoDir(familyId)
 }
 
 export function serializeFamilyPublic(family) {

@@ -5,7 +5,11 @@ function formatBody(body) {
   const keys = Object.keys(body)
   if (!keys.length) return ''
   try {
-    const text = JSON.stringify(body)
+    const copy = { ...body }
+    for (const k of ['image', 'thumb']) {
+      if (copy[k]) copy[k] = `[base64 ${String(copy[k]).length} chars]`
+    }
+    const text = JSON.stringify(copy)
     return text.length > 200 ? `${text.slice(0, 200)}…` : text
   } catch {
     return '[unserializable]'

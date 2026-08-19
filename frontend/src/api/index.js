@@ -169,6 +169,17 @@ export const recordsApi = {
     api.get('/records/today', date ? { params: { date } } : undefined),
 }
 
+export const photosApi = {
+  list: () => api.get('/photos'),
+  create: (data) => api.post('/photos', data, { timeout: 60000 }),
+  remove: (id) => api.delete(`/photos/${id}`),
+  likeDay: (date) => api.post(`/photos/days/${date}/like`),
+  commentDay: (date, content) => api.post(`/photos/days/${date}/comments`, { content }),
+  removeComment: (id) => api.delete(`/photos/comments/${id}`),
+  fileUrl: (id, size = 'thumb') =>
+    api.get(`/photos/${id}/file`, { params: { size }, responseType: 'blob', timeout: 30000 }),
+}
+
 export const statsApi = {
   feeding: (days) => api.get('/stats/feeding', { params: { days } }),
   diaper: (days) => api.get('/stats/diaper', { params: { days } }),

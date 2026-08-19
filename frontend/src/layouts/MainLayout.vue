@@ -11,8 +11,9 @@ provide('homeResetSignal', homeResetSignal)
 
 const activeTab = computed({
   get() {
-    if (route.path.startsWith('/stats')) return 1
-    if (route.path.startsWith('/tips')) return 2
+    if (route.path.startsWith('/timeline')) return 1
+    if (route.path.startsWith('/stats')) return 2
+    if (route.path.startsWith('/tips')) return 3
     return 0
   },
   set() {},
@@ -28,7 +29,7 @@ function goHome() {
 }
 
 function onTabChange(index) {
-  const paths = ['/', '/stats', '/tips']
+  const paths = ['/', '/timeline', '/stats', '/tips']
   if (index === 0) { goHome(); return }
   if (route.path !== paths[index]) router.push(paths[index])
   else mainRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -47,8 +48,9 @@ function onTabChange(index) {
       @change="onTabChange"
     >
       <van-tabbar-item>首页</van-tabbar-item>
+      <van-tabbar-item>时光轴</van-tabbar-item>
       <van-tabbar-item>统计</van-tabbar-item>
-        <van-tabbar-item>参考</van-tabbar-item>
+      <van-tabbar-item>参考</van-tabbar-item>
     </van-tabbar>
   </div>
 </template>

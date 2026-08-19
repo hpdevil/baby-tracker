@@ -162,6 +162,34 @@ const SCHEMA = `
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS photos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    photo_date TEXT NOT NULL,
+    caption TEXT,
+    filename TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS photo_day_likes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER NOT NULL REFERENCES members(id),
+    photo_date TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(family_id, member_id, photo_date)
+  );
+
+  CREATE TABLE IF NOT EXISTS photo_day_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER NOT NULL REFERENCES members(id),
+    photo_date TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diaper_family_ts ON diaper_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_sleep_family_ts ON sleep_records(family_id, start_time DESC);
@@ -171,6 +199,9 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_medicine_family_ts ON medicine_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_awake_family_ts ON awake_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_medicine_plans_family ON medicine_plans(family_id);
+  CREATE INDEX IF NOT EXISTS idx_photos_family_date ON photos(family_id, photo_date DESC, id DESC);
+  CREATE INDEX IF NOT EXISTS idx_photo_likes_day ON photo_day_likes(family_id, photo_date);
+  CREATE INDEX IF NOT EXISTS idx_photo_comments_day ON photo_day_comments(family_id, photo_date, id);
 `
 
 function runMigrations(db) {

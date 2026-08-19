@@ -44,6 +44,7 @@ const routes = [
     meta: { requiresAuth: true },
     children: [
       { path: '', name: 'home', component: () => import('../views/HomeView.vue') },
+      { path: 'timeline', name: 'timeline', component: () => import('../views/TimelineView.vue') },
       { path: 'stats', name: 'stats', component: () => import('../views/StatsView.vue') },
       { path: 'tips', name: 'tips', component: () => import('../views/TipsView.vue') },
       { path: 'manage', name: 'manage', component: () => import('../views/ManageView.vue') },
