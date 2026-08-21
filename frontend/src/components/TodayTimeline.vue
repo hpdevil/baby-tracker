@@ -55,8 +55,10 @@ watch(
 )
 
 const visibleItems = computed(() => {
-  if (expanded.value || props.items.length <= PREVIEW_COUNT) return props.items
-  return props.items.slice(0, PREVIEW_COUNT)
+  const list = expanded.value || props.items.length <= PREVIEW_COUNT
+    ? props.items
+    : props.items.slice(0, PREVIEW_COUNT)
+  return list.map((item) => ({ raw: item, view: formatItem(item) }))
 })
 
 const canToggle = computed(() => props.items.length > PREVIEW_COUNT)
@@ -83,7 +85,23 @@ function goToday() {
   emit('update:viewDate', todayStr.value)
 }
 
+/** 母乳自动写入的「左侧/右侧分钟」不算用户备注 */
+function displayRemark(item) {
+  const raw = String(item.remark || '').trim()
+  if (!raw) return ''
+  if (item.record_type === 'feeding' && item.type === 'breast_milk') {
+    const cleaned = raw
+      .replace(/左侧\s*\d+\s*分钟/g, '')
+      .replace(/右侧\s*\d+\s*分钟/g, '')
+      .replace(/^[·\s]+|[·\s]+$/g, '')
+      .trim()
+    return cleaned
+  }
+  return raw
+}
+
 function formatItem(item) {
+  const remark = displayRemark(item)
   if (item.record_type === 'feeding') {
     const label = TYPE_LABELS[item.type] || '喂奶'
     let detail
@@ -99,43 +117,63 @@ function formatItem(item) {
         if (est != null) {
           detail = [dur, `约${est}ml（估算）`].filter(Boolean).join(' · ')
         } else {
-          detail = item.remark || dur || '亲喂'
+          detail = dur || '亲喂'
         }
       }
     } else {
       detail = `${item.amount || 0}ml`
     }
-    return { type: 'feeding', title: `${label} · ${detail}`, time: item.timestamp }
+    return { type: 'feeding', title: `${label} · ${detail}`, remark, time: item.timestamp }
   }
   if (item.record_type === 'diaper') {
     const map = { pee: '小便', poop: '大便', both: '大小便' }
     const extra = [item.color, item.texture].filter(Boolean).join(' · ')
-    return { type: 'diaper', title: `换尿布 · ${map[item.type]}${extra ? ' · ' + extra : ''}`, time: item.timestamp }
+    return {
+      type: 'diaper',
+      title: `换尿布 · ${map[item.type]}${extra ? ' · ' + extra : ''}`,
+      remark,
+      time: item.timestamp,
+    }
   }
   if (item.record_type === 'sleep') {
     const dur = item.duration ? `${item.duration}分钟` : '进行中'
     const pos = item.position ? ` · ${SLEEP_POSITIONS[item.position] || item.position}` : ''
-    return { type: 'sleep', title: `睡觉 · ${dur}${pos}`, time: item.timestamp }
+    return { type: 'sleep', title: `睡觉 · ${dur}${pos}`, remark, time: item.timestamp }
   }
   if (item.record_type === 'temperature') {
     const method = { armpit: '腋', ear: '耳', forehead: '额' }[item.method] || ''
-    return { type: 'temperature', title: `体温 · ${method}${item.value}°C`, time: item.timestamp }
+    return {
+      type: 'temperature',
+      title: `体温 · ${method}${item.value}°C`,
+      remark,
+      time: item.timestamp,
+    }
   }
   if (item.record_type === 'pumping') {
     const parts = []
     if (item.amount_left) parts.push(`左${item.amount_left}`)
     if (item.amount_right) parts.push(`右${item.amount_right}`)
     const detail = parts.length ? parts.join('/') : `${item.amount_total || 0}ml`
-    return { type: 'pumping', title: `泵奶 · ${detail}${parts.length ? ` · 共${item.amount_total}ml` : ''}`, time: item.timestamp }
+    return {
+      type: 'pumping',
+      title: `泵奶 · ${detail}${parts.length ? ` · 共${item.amount_total}ml` : ''}`,
+      remark,
+      time: item.timestamp,
+    }
   }
   if (item.record_type === 'medicine') {
     const cat = item.category === 'medicine' ? '用药' : '补剂'
-    return { type: 'medicine', title: `${cat} · ${item.name}${item.dose ? ' · ' + item.dose : ''}`, time: item.timestamp }
+    return {
+      type: 'medicine',
+      title: `${cat} · ${item.name}${item.dose ? ' · ' + item.dose : ''}`,
+      remark,
+      time: item.timestamp,
+    }
   }
   if (item.record_type === 'awake') {
-    return { type: 'awake', title: item.remark || '醒了', time: item.timestamp }
+    return { type: 'awake', title: '醒了', remark, time: item.timestamp }
   }
-  return { type: 'feeding', title: '记录', time: item.timestamp }
+  return { type: 'feeding', title: '记录', remark, time: item.timestamp }
 }
 
 function onEdit(item) {
@@ -194,18 +232,21 @@ async function onDelete(item) {
     </div>
     <template v-else>
       <div class="timeline-list">
-        <van-swipe-cell v-for="item in visibleItems" :key="`${item.record_type}-${item.id}`">
+        <van-swipe-cell v-for="{ raw: item, view } in visibleItems" :key="`${item.record_type}-${item.id}`">
           <div
             class="timeline-item timeline-item--soft"
             :class="{ 'timeline-item--clickable': editableTypes.has(item.record_type) }"
             @click="onEdit(item)"
           >
-            <div class="type-dot self-stretch" :class="`type-dot--${formatItem(item).type}`" />
-            <div class="flex-1 min-w-0">
-              <div class="text-sm font-semibold text-cocoa truncate">{{ formatItem(item).title }}</div>
+            <div class="type-dot self-stretch" :class="`type-dot--${view.type}`" />
+            <div class="shrink-0 max-w-[42%] min-w-0">
+              <div class="text-sm font-semibold text-cocoa truncate">{{ view.title }}</div>
+            </div>
+            <div class="flex-1 min-w-0 px-2">
+              <div v-if="view.remark" class="timeline-item__remark truncate">{{ view.remark }}</div>
             </div>
             <div class="text-xs font-bold text-cocoa-secondary shrink-0 tabular-nums">
-              {{ dayjs(formatItem(item).time).format('HH:mm') }}
+              {{ dayjs(view.time).format('HH:mm') }}
               <span v-if="editableTypes.has(item.record_type)" class="text-muted font-semibold ml-0.5">›</span>
             </div>
           </div>
@@ -240,5 +281,11 @@ async function onDelete(item) {
 }
 .timeline-nav-btn:disabled {
   opacity: 0.35;
+}
+.timeline-item__remark {
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--app-muted, #9a8f86);
 }
 </style>
