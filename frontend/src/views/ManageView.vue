@@ -16,6 +16,7 @@ const TYPE_OPTIONS = [
   { key: 'temperature', label: '体温' },
   { key: 'pumping', label: '泵奶' },
   { key: 'medicine', label: '用药' },
+  { key: 'spit', label: '吐奶' },
   { key: 'growth', label: '成长' },
 ]
 

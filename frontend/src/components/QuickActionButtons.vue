@@ -1,9 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
-import { getFeedingGuidance, getSleepGuidance, getDiaperGuidance, getTempGuidance } from '../data/guidance'
+import { getFeedingGuidance, getDiaperGuidance, getTempGuidance } from '../data/guidance'
 
-const emit = defineEmits(['feeding', 'diaper', 'sleep', 'awake', 'temperature', 'pumping', 'medicine'])
+const emit = defineEmits(['feeding', 'diaper', 'spit', 'awake', 'temperature', 'pumping', 'medicine'])
 
 const auth = useAuthStore()
 const ageDays = computed(() => auth.daysSinceBirth)
@@ -16,7 +16,7 @@ const primary = computed(() => [
 ])
 
 const secondary = computed(() => [
-  { key: 'sleep', label: '睡觉', emit: 'sleep', class: 'btn-action--sleep', hint: getSleepGuidance(ageDays.value).hint },
+  { key: 'spit', label: '吐奶', emit: 'spit', class: 'btn-action--spit', hint: '记量 · 涌出/喷射' },
   { key: 'temperature', label: '体温', emit: 'temperature', class: 'btn-action--temp', hint: getTempGuidance().hint },
   { key: 'medicine', label: '临时用药', emit: 'medicine', class: 'btn-action--med', hint: '单次记录，非计划' },
 ])

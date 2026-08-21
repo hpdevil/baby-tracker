@@ -90,6 +90,22 @@ router.get('/today', (req, res) => {
     )
     .all(familyId, day)
 
+  const spits = db
+    .prepare(
+      `SELECT id, timestamp, amount, overflow, projectile, nose, calm_after, material_normal, remark,
+              'spit' as record_type
+       FROM spit_records WHERE family_id = ? AND date(timestamp) = ?`
+    )
+    .all(familyId, day)
+    .map((r) => ({
+      ...r,
+      overflow: !!r.overflow,
+      projectile: !!r.projectile,
+      nose: !!r.nose,
+      calm_after: !!r.calm_after,
+      material_normal: !!r.material_normal,
+    }))
+
   const timeline = [
     ...feedings,
     ...diapers,
@@ -98,6 +114,7 @@ router.get('/today', (req, res) => {
     ...pumpings,
     ...medicines,
     ...awakes,
+    ...spits,
   ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
 
   let feedingMeasuredMl = 0
@@ -118,6 +135,12 @@ router.get('/today', (req, res) => {
   const sleepCompare = buildSleepOverviewFields(est, ageDays)
   const lastTemp = temperatures.length
     ? [...temperatures].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0]
+    : null
+
+  const spitTotalMl = spits.reduce((s, r) => s + (Number(r.amount) || 0), 0)
+  const spitCount = spits.length
+  const lastSpit = spits.length
+    ? [...spits].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0]
     : null
 
   const lastFeeding = db
@@ -167,6 +190,10 @@ router.get('/today', (req, res) => {
       tempCount: temperatures.length,
       medicineCount: medicines.length,
       awakeCount: awakes.length,
+      spitCount,
+      spitTotalMl,
+      lastSpitAt: lastSpit?.timestamp ?? null,
+      lastSpitAmount: lastSpit?.amount ?? null,
       lastFeedingAt: lastFeeding?.timestamp ?? null,
       lastDiaperAt: lastDiaper?.timestamp ?? null,
       lastAwakeAt: lastAwake?.timestamp ?? null,

@@ -20,6 +20,7 @@ import TodayTimeline from '../components/TodayTimeline.vue'
 import FeedingForm from '../components/FeedingForm.vue'
 import DiaperForm from '../components/DiaperForm.vue'
 import SleepForm from '../components/SleepForm.vue'
+import SpitForm from '../components/SpitForm.vue'
 import TemperatureForm from '../components/TemperatureForm.vue'
 import PumpForm from '../components/PumpForm.vue'
 import MedicineForm from '../components/MedicineForm.vue'
@@ -47,6 +48,7 @@ const activeSleep = ref(null)
 const showFeedingForm = ref(false)
 const showDiaperForm = ref(false)
 const showSleepForm = ref(false)
+const showSpitForm = ref(false)
 const showTempForm = ref(false)
 const showPumpForm = ref(false)
 const showMedicineForm = ref(false)
@@ -102,6 +104,7 @@ function openCreate(type) {
   if (type === 'feeding') showFeedingForm.value = true
   if (type === 'diaper') showDiaperForm.value = true
   if (type === 'sleep') showSleepForm.value = true
+  if (type === 'spit') showSpitForm.value = true
   if (type === 'temperature') showTempForm.value = true
   if (type === 'pumping') showPumpForm.value = true
   if (type === 'medicine') showMedicineForm.value = true
@@ -138,12 +141,14 @@ function onEdit(item) {
   else if (item.record_type === 'temperature') showTempForm.value = true
   else if (item.record_type === 'pumping') showPumpForm.value = true
   else if (item.record_type === 'medicine') showMedicineForm.value = true
+  else if (item.record_type === 'spit') showSpitForm.value = true
 }
 
 function closeAllForms() {
   showFeedingForm.value = false
   showDiaperForm.value = false
   showSleepForm.value = false
+  showSpitForm.value = false
   showTempForm.value = false
   showPumpForm.value = false
   showMedicineForm.value = false
@@ -179,9 +184,9 @@ watch(viewDate, () => {
 })
 
 watch(
-  [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm],
-  ([f, d, t, p, m]) => {
-    if (!f && !d && !t && !p && !m) editRecord.value = null
+  [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm, showSpitForm],
+  ([f, d, t, p, m, s]) => {
+    if (!f && !d && !t && !p && !m && !s) editRecord.value = null
   }
 )
 
@@ -250,7 +255,7 @@ onMounted(async () => {
         <QuickActionButtons
           @feeding="openCreate('feeding')"
           @diaper="openCreate('diaper')"
-          @sleep="openCreate('sleep')"
+          @spit="openCreate('spit')"
           @awake="markAwake"
           @temperature="openCreate('temperature')"
           @pumping="openCreate('pumping')"
@@ -269,6 +274,7 @@ onMounted(async () => {
     <FeedingForm v-model:show="showFeedingForm" :edit-record="editRecord?.record_type === 'feeding' ? editRecord : null" @saved="onFeedingSaved" />
     <DiaperForm v-model:show="showDiaperForm" :edit-record="editRecord?.record_type === 'diaper' ? editRecord : null" @saved="onRecordSaved" />
     <SleepForm v-model:show="showSleepForm" :active-sleep="activeSleep" @saved="onRecordSaved" @ended="loadData" />
+    <SpitForm v-model:show="showSpitForm" :edit-record="editRecord?.record_type === 'spit' ? editRecord : null" @saved="onRecordSaved" />
     <TemperatureForm v-model:show="showTempForm" :edit-record="editRecord?.record_type === 'temperature' ? editRecord : null" @saved="onRecordSaved" />
     <PumpForm v-model:show="showPumpForm" :edit-record="editRecord?.record_type === 'pumping' ? editRecord : null" @saved="onRecordSaved" />
     <MedicineForm v-model:show="showMedicineForm" :edit-record="editRecord?.record_type === 'medicine' ? editRecord : null" @saved="onRecordSaved" />

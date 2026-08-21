@@ -201,6 +201,14 @@ export function buildWeeklySummary(familyId, birthDate) {
     )
     .get(familyId, from, to)
 
+  const spit = db
+    .prepare(
+      `SELECT COUNT(*) AS count, SUM(COALESCE(amount, 0)) AS total_ml
+       FROM spit_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .get(familyId, from, to)
+
   return {
     from,
     to,
@@ -232,6 +240,10 @@ export function buildWeeklySummary(familyId, birthDate) {
     },
     medicine: {
       count: medicine?.count || 0,
+    },
+    spit: {
+      count: spit?.count || 0,
+      totalMl: spit?.total_ml || 0,
     },
   }
 }
@@ -291,6 +303,39 @@ router.get('/pumping', (req, res) => {
     label: dayjs(d).format('M/D'),
     totalMl: map[d]?.total_ml || 0,
     count: map[d]?.count || 0,
+  }))
+
+  res.json({ days, data })
+})
+
+router.get('/spit', (req, res) => {
+  const days = parseDays(req.query.days)
+  const labels = dateRange(days)
+  const startDate = labels[0]
+
+  const rows = db
+    .prepare(
+      `SELECT date(timestamp) as d,
+              COUNT(*) as count,
+              SUM(COALESCE(amount, 0)) as total_ml,
+              SUM(CASE WHEN overflow = 1 THEN 1 ELSE 0 END) as overflow_count,
+              SUM(CASE WHEN projectile = 1 THEN 1 ELSE 0 END) as projectile_count,
+              SUM(CASE WHEN nose = 1 THEN 1 ELSE 0 END) as nose_count
+       FROM spit_records
+       WHERE family_id = ? AND date(timestamp) >= ?
+       GROUP BY date(timestamp)`
+    )
+    .all(req.family.id, startDate)
+
+  const map = Object.fromEntries(rows.map((r) => [r.d, r]))
+  const data = labels.map((d) => ({
+    date: d,
+    label: dayjs(d).format('M/D'),
+    count: map[d]?.count || 0,
+    totalMl: map[d] ? Math.round(Number(map[d].total_ml) * 10) / 10 : 0,
+    overflowCount: map[d]?.overflow_count || 0,
+    projectileCount: map[d]?.projectile_count || 0,
+    noseCount: map[d]?.nose_count || 0,
   }))
 
   res.json({ days, data })

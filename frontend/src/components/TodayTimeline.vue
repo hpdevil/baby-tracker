@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import dayjs from 'dayjs'
-import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi } from '../api'
+import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi, spitApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import { SLEEP_POSITIONS } from '../data/guidance'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
@@ -71,9 +71,10 @@ const removeApi = {
   pumping: pumpingApi.remove,
   medicine: medicineApi.remove,
   awake: awakeApi.remove,
+  spit: spitApi.remove,
 }
 
-const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine'])
+const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine', 'spit'])
 
 function shiftDay(delta) {
   const next = dayjs(props.viewDate).add(delta, 'day').format('YYYY-MM-DD')
@@ -172,6 +173,24 @@ function formatItem(item) {
   }
   if (item.record_type === 'awake') {
     return { type: 'awake', title: '醒了', remark, time: item.timestamp }
+  }
+  if (item.record_type === 'spit') {
+    const modes = [
+      item.overflow ? '涌出' : null,
+      item.projectile ? '喷射' : null,
+    ].filter(Boolean)
+    const flags = [
+      item.nose ? '鼻出' : null,
+      item.calm_after === false ? '未平静' : null,
+      item.material_normal === false ? '物异常' : null,
+    ].filter(Boolean)
+    const extra = [...modes, ...flags].join(' · ')
+    return {
+      type: 'spit',
+      title: `吐奶 · ${item.amount || 0}ml${extra ? ' · ' + extra : ''}`,
+      remark,
+      time: item.timestamp,
+    }
   }
   return { type: 'feeding', title: '记录', remark, time: item.timestamp }
 }

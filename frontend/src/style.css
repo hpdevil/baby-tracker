@@ -37,6 +37,10 @@
   --app-btn-med-text: #4A2A55;
   --app-btn-med-active: #D0BED8;
 
+  --app-btn-spit: #E8D4C8;
+  --app-btn-spit-text: #5C2E1A;
+  --app-btn-spit-active: #D8BCA8;
+
   --app-status-safe: #145214;
   --app-status-safe-bg: #D4EAD4;
   --app-status-warn: #7A3E00;
@@ -85,6 +89,10 @@
   --app-btn-med-text: #E0C0E8;
   --app-btn-med-active: #281E28;
 
+  --app-btn-spit: #352820;
+  --app-btn-spit-text: #E8C0A8;
+  --app-btn-spit-active: #2A2018;
+
   --app-status-safe: #A5D6A7;
   --app-status-safe-bg: #1E2E1E;
   --app-status-warn: #FFCC80;
@@ -125,6 +133,9 @@
   --color-btn-med: var(--app-btn-med);
   --color-btn-med-text: var(--app-btn-med-text);
   --color-btn-med-active: var(--app-btn-med-active);
+  --color-btn-spit: var(--app-btn-spit);
+  --color-btn-spit-text: var(--app-btn-spit-text);
+  --color-btn-spit-active: var(--app-btn-spit-active);
 
   --color-status-safe: var(--app-status-safe);
   --color-status-safe-bg: var(--app-status-safe-bg);
@@ -698,6 +709,12 @@ button {
 }
 .btn-action--med:active { background: var(--app-btn-med-active); }
 
+.btn-action--spit {
+  color: var(--app-btn-spit-text);
+  background: var(--app-btn-spit);
+}
+.btn-action--spit:active { background: var(--app-btn-spit-active); }
+
 .type-dot {
   width: 3px;
   height: 100%;
@@ -712,6 +729,7 @@ button {
 .type-dot--temperature { background: var(--app-btn-temp-text); }
 .type-dot--pumping { background: var(--app-btn-pump-text); }
 .type-dot--medicine { background: var(--app-btn-med-text); }
+.type-dot--spit { background: var(--app-btn-spit-text); }
 
 .timeline-item--clickable {
   cursor: pointer;

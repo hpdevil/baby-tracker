@@ -185,6 +185,7 @@ const statusLine = computed(() => {
 const overviewBits = computed(() => {
   const bits = [`喂奶 ${props.overview.feedingTotalMl || 0}ml`, `臭臭 ${props.overview.poopCount || 0}次`]
   if (props.overview.feedingEstimatedMl > 0) bits[0] = `喂奶 ${props.overview.feedingTotalMl || 0}ml（含估算）`
+  bits.push(`吐奶 ${props.overview.spitCount || 0}次 · ${props.overview.spitTotalMl || 0}ml`)
   if (props.overview.lastTemp != null) bits.push(`体温 ${props.overview.lastTemp}°`)
   return bits.join(' · ')
 })

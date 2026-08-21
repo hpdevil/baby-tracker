@@ -190,6 +190,21 @@ const SCHEMA = `
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS spit_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    amount REAL NOT NULL,
+    overflow INTEGER NOT NULL DEFAULT 0,
+    projectile INTEGER NOT NULL DEFAULT 0,
+    nose INTEGER NOT NULL DEFAULT 0,
+    calm_after INTEGER NOT NULL DEFAULT 1,
+    material_normal INTEGER NOT NULL DEFAULT 1,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diaper_family_ts ON diaper_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_sleep_family_ts ON sleep_records(family_id, start_time DESC);
@@ -202,6 +217,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_photos_family_date ON photos(family_id, photo_date DESC, id DESC);
   CREATE INDEX IF NOT EXISTS idx_photo_likes_day ON photo_day_likes(family_id, photo_date);
   CREATE INDEX IF NOT EXISTS idx_photo_comments_day ON photo_day_comments(family_id, photo_date, id);
+  CREATE INDEX IF NOT EXISTS idx_spit_family_ts ON spit_records(family_id, timestamp DESC);
 `
 
 function runMigrations(db) {

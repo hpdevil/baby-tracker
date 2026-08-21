@@ -77,6 +77,12 @@ export const sleepApi = {
   remove: (id) => api.delete(`/sleep/${id}`),
 }
 
+export const spitApi = {
+  create: (data) => api.post('/spit', data),
+  update: (id, data) => api.put(`/spit/${id}`, data),
+  remove: (id) => api.delete(`/spit/${id}`),
+}
+
 export const temperatureApi = {
   create: (data) => api.post('/temperature', data),
   update: (id, data) => api.put(`/temperature/${id}`, data),
@@ -190,4 +196,5 @@ export const statsApi = {
   addGrowth: (data) => api.post('/stats/growth', data),
   removeGrowth: (id) => api.delete(`/stats/growth/${id}`),
   weekly: () => api.get('/stats/weekly'),
+  spit: (days) => api.get('/stats/spit', { params: { days } }),
 }

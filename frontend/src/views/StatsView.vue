@@ -41,6 +41,7 @@ const weekly = ref(null)
 const feeding = ref({ data: [], reference: null })
 const diaper = ref({ data: [] })
 const sleep = ref({ data: [], reference: null })
+const spit = ref({ data: [] })
 const temperature = ref({ data: [], reference: TEMP_REF })
 const pumping = ref({ data: [] })
 const growth = ref({
@@ -88,6 +89,9 @@ const chartColors = computed(() => {
     peeFill: dark ? 'rgba(144, 202, 249, 0.25)' : 'rgba(21, 101, 192, 0.2)',
     pump: dark ? '#CE93D8' : '#6A1B9A',
     pumpFill: dark ? 'rgba(206, 147, 216, 0.15)' : 'rgba(106, 27, 154, 0.1)',
+    spit: dark ? '#E8C0A8' : '#8B4518',
+    spitFill: dark ? 'rgba(232, 192, 168, 0.2)' : 'rgba(139, 69, 24, 0.15)',
+    spitCount: dark ? '#F0A898' : '#B84A28',
     temp: dark ? '#F0A898' : '#B84A28',
     ref: dark ? 'rgba(237, 228, 218, 0.35)' : 'rgba(90, 70, 50, 0.25)',
     tick: dark ? '#A39E98' : '#6B6560',
@@ -233,6 +237,59 @@ const pumpingChart = computed(() => {
   }
 })
 
+const spitChart = computed(() => {
+  const labels = spit.value.data.map((d) => d.label)
+  return {
+    labels,
+    datasets: [
+      {
+        label: '吐奶量 ml',
+        data: spit.value.data.map((d) => d.totalMl),
+        borderColor: chartColors.value.spit,
+        backgroundColor: chartColors.value.spitFill,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: chartColors.value.spit,
+        borderWidth: 2.5,
+        yAxisID: 'y',
+      },
+      {
+        label: '次数',
+        data: spit.value.data.map((d) => d.count),
+        borderColor: chartColors.value.spitCount,
+        backgroundColor: 'transparent',
+        fill: false,
+        tension: 0.35,
+        pointRadius: 3,
+        borderWidth: 1.5,
+        borderDash: [4, 3],
+        yAxisID: 'y1',
+      },
+    ],
+  }
+})
+
+const spitChartOptions = computed(() => ({
+  ...feedingLegend.value,
+  scales: {
+    ...commonOptions.value.scales,
+    y: { ...commonOptions.value.scales.y, position: 'left' },
+    y1: {
+      ...commonOptions.value.scales.y,
+      position: 'right',
+      grid: { drawOnChartArea: false },
+      ticks: { ...commonOptions.value.scales.y.ticks, stepSize: 1 },
+    },
+  },
+}))
+
+const avgSpitMl = computed(() => {
+  const d = spit.value.data.filter((x) => x.totalMl > 0)
+  if (!d.length) return 0
+  return Math.round((d.reduce((s, x) => s + x.totalMl, 0) / d.length) * 10) / 10
+})
+
 const tempChart = computed(() => {
   const ref = temperature.value.reference || TEMP_REF
   const labels = temperature.value.data.map((d) => d.label)
@@ -329,7 +386,7 @@ async function loadStats() {
   loading.value = true
   auth.refreshAgeDays()
   try {
-    const [f, d, s, t, p, g, w] = await Promise.all([
+    const [f, d, s, t, p, g, w, sp] = await Promise.all([
       statsApi.feeding(days.value),
       statsApi.diaper(days.value),
       statsApi.sleep(days.value),
@@ -337,6 +394,7 @@ async function loadStats() {
       statsApi.pumping(days.value),
       statsApi.growth(days.value),
       statsApi.weekly().catch(() => ({ data: null })),
+      statsApi.spit(days.value),
     ])
     feeding.value = { data: f.data.data, reference: f.data.reference }
     diaper.value = { data: d.data.data }
@@ -345,6 +403,7 @@ async function loadStats() {
     pumping.value = { data: p.data.data }
     growth.value = g.data
     weekly.value = w.data
+    spit.value = { data: sp.data.data }
   } catch (err) {
     console.error(err)
   } finally {
@@ -429,6 +488,10 @@ onMounted(loadStats)
             <div class="text-muted font-medium">用药</div>
             <div class="mt-0.5 tabular-nums">{{ weekly.medicine.count }} 次</div>
           </div>
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">吐奶</div>
+            <div class="mt-0.5 tabular-nums">{{ weekly.spit?.count || 0 }} 次 · {{ weekly.spit?.totalMl || 0 }} ml</div>
+          </div>
         </div>
       </div>
     </div>
@@ -476,6 +539,22 @@ onMounted(loadStats)
           <p class="stat-card__ref">每日泵出总量（ml）</p>
           <div class="stat-card__chart">
             <Line :data="pumpingChart" :options="feedingLegend" />
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="stat-card__title">吐奶</h3>
+              <p class="stat-card__ref">实线为每日吐出量（ml）· 虚线为次数</p>
+            </div>
+            <div v-if="avgSpitMl" class="text-right shrink-0">
+              <div class="text-lg font-bold text-btn-spit-text tabular-nums">{{ avgSpitMl }}</div>
+              <div class="text-[10px] font-semibold text-muted">有吐日均 ml</div>
+            </div>
+          </div>
+          <div class="stat-card__chart">
+            <Line :data="spitChart" :options="spitChartOptions" />
           </div>
         </div>
 
