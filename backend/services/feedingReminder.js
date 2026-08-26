@@ -6,6 +6,7 @@ const THRESHOLDS = {
   breast_milk: 3.5,
   formula: 4,
   pumped_milk: 4,
+  hydrolyzed_formula: 4,
 }
 
 function getLastFeeding(familyId) {

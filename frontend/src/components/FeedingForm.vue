@@ -220,12 +220,12 @@ onUnmounted(stopTimer)
       <!-- 类型选择 -->
       <div class="mb-4">
         <label class="label-text mb-2 block">喂奶类型</label>
-        <div class="flex gap-2">
+        <div class="grid grid-cols-2 gap-2">
           <button
-            v-for="t in ['breast_milk', 'formula', 'pumped_milk']"
+            v-for="t in ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']"
             :key="t"
             type="button"
-            class="flex-1 py-4 rounded-xl text-base font-bold btn-chip min-h-14"
+            class="py-4 rounded-xl text-sm font-bold btn-chip min-h-14"
             :class="{ 'btn-chip--active': form.type === t }"
             @click="form.type = t; if (t === 'breast_milk') form.amount = ''; stopTimer()"
           >

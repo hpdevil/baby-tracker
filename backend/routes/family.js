@@ -193,6 +193,7 @@ router.get('/doctor-export', (req, res) => {
       breast_milk: feedings.filter((f) => f.type === 'breast_milk').length,
       formula: feedings.filter((f) => f.type === 'formula').length,
       pumped_milk: feedings.filter((f) => f.type === 'pumped_milk').length,
+      hydrolyzed_formula: feedings.filter((f) => f.type === 'hydrolyzed_formula').length,
     },
   }
 

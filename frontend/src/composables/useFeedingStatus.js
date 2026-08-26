@@ -18,6 +18,7 @@ const TYPE_LABELS = {
   breast_milk: '母乳',
   formula: '奶粉',
   pumped_milk: '瓶喂母乳',
+  hydrolyzed_formula: '深度水解',
 }
 
 function getLevel(deltaHours, type) {

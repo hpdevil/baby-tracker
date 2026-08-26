@@ -9,10 +9,13 @@ import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 const router = Router()
 router.use(authMiddleware)
 
+const FEEDING_TYPES = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
+
 const TYPE_LABELS = {
   breast_milk: '母乳亲喂',
   formula: '奶粉',
   pumped_milk: '瓶喂母乳',
+  hydrolyzed_formula: '深度水解',
 }
 
 router.get('/last', (req, res) => {
@@ -69,7 +72,7 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: '请填写喂奶时间和类型' })
   }
 
-  if (!['breast_milk', 'formula', 'pumped_milk'].includes(type)) {
+  if (!FEEDING_TYPES.includes(type)) {
     return res.status(400).json({ error: '无效的喂奶类型' })
   }
 
@@ -113,7 +116,7 @@ router.put('/:id', (req, res) => {
 
   const { timestamp, type, amount, duration, remark } = req.body
   const nextType = type || existing.type
-  if (!['breast_milk', 'formula', 'pumped_milk'].includes(nextType)) {
+  if (!FEEDING_TYPES.includes(nextType)) {
     return res.status(400).json({ error: '无效的喂奶类型' })
   }
 

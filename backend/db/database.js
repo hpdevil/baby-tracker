@@ -50,7 +50,7 @@ const SCHEMA = `
     family_id INTEGER NOT NULL REFERENCES family(id),
     member_id INTEGER REFERENCES members(id),
     timestamp TEXT NOT NULL,
-    type TEXT NOT NULL CHECK(type IN ('breast_milk', 'formula', 'pumped_milk')),
+    type TEXT NOT NULL CHECK(type IN ('breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula')),
     amount REAL,
     duration INTEGER,
     remark TEXT,
@@ -250,6 +250,36 @@ function runMigrations(db) {
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }
   }
+  migrateFeedingHydrolyzedType(db)
+}
+
+/** SQLite 无法直接改 CHECK：重建表以允许深度水解奶粉 */
+function migrateFeedingHydrolyzedType(db) {
+  const row = db
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'feeding_records'`)
+    .get()
+  if (!row?.sql || row.sql.includes('hydrolyzed_formula')) return
+
+  db.exec(`
+    CREATE TABLE feeding_records_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      family_id INTEGER NOT NULL REFERENCES family(id),
+      member_id INTEGER REFERENCES members(id),
+      timestamp TEXT NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula')),
+      amount REAL,
+      duration INTEGER,
+      remark TEXT,
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+    INSERT INTO feeding_records_new
+      (id, family_id, member_id, timestamp, type, amount, duration, remark, created_at)
+    SELECT id, family_id, member_id, timestamp, type, amount, duration, remark, created_at
+    FROM feeding_records;
+    DROP TABLE feeding_records;
+    ALTER TABLE feeding_records_new RENAME TO feeding_records;
+    CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
+  `)
 }
 
 function openAndInit(attempt = 1) {

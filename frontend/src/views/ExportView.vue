@@ -17,6 +17,7 @@ const TYPE_LABEL = {
   breast_milk: '亲喂',
   formula: '奶粉',
   pumped_milk: '瓶喂母乳',
+  hydrolyzed_formula: '深度水解',
 }
 
 async function load() {
@@ -74,7 +75,7 @@ function printReport() {
         <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">汇总</h2>
         <ul class="text-sm font-medium text-cocoa space-y-1 leading-relaxed">
           <li>喂奶 {{ report.summary.feeding.count }} 次 · 计量合计 {{ report.summary.feeding.totalMl }} ml
-            （亲喂 {{ report.summary.feeding.byType.breast_milk }} / 奶粉 {{ report.summary.feeding.byType.formula }} / 瓶喂 {{ report.summary.feeding.byType.pumped_milk }}）</li>
+            （亲喂 {{ report.summary.feeding.byType.breast_milk }} / 奶粉 {{ report.summary.feeding.byType.formula }} / 深度水解 {{ report.summary.feeding.byType.hydrolyzed_formula || 0 }} / 瓶喂 {{ report.summary.feeding.byType.pumped_milk }}）</li>
           <li>体温 {{ report.summary.temperature.count }} 次 · 最高 {{ report.summary.temperature.max ?? '—' }}°C · ≥38°C {{ report.summary.temperature.feverCount }} 次</li>
           <li>用药/补剂 {{ report.summary.medicine.count }} 次</li>
           <li>尿布：小便 {{ report.diaperSummary.pee }} · 大便 {{ report.diaperSummary.poop }} · 合计记录 {{ report.diaperSummary.total }}</li>
