@@ -205,6 +205,18 @@ const SCHEMA = `
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS diet_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    food TEXT NOT NULL,
+    amount REAL,
+    unit TEXT,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diaper_family_ts ON diaper_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_sleep_family_ts ON sleep_records(family_id, start_time DESC);
@@ -218,6 +230,8 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_photo_likes_day ON photo_day_likes(family_id, photo_date);
   CREATE INDEX IF NOT EXISTS idx_photo_comments_day ON photo_day_comments(family_id, photo_date, id);
   CREATE INDEX IF NOT EXISTS idx_spit_family_ts ON spit_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_diet_family_ts ON diet_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_diet_family_food ON diet_records(family_id, food);
 `
 
 function runMigrations(db) {

@@ -12,6 +12,7 @@ export const RECORD_TABLES = {
   growth: 'growth_records',
   awake: 'awake_records',
   spit: 'spit_records',
+  diet: 'diet_records',
 }
 
 export function countByType(familyId) {

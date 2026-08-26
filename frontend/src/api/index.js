@@ -83,6 +83,15 @@ export const spitApi = {
   remove: (id) => api.delete(`/spit/${id}`),
 }
 
+export const dietApi = {
+  listByDate: (date) => api.get('/diet', { params: { date } }),
+  recentFoods: (limit = 20) => api.get('/diet/foods/recent', { params: { limit } }),
+  byFood: (q, days = 90) => api.get('/diet/by-food', { params: { q, days } }),
+  create: (data) => api.post('/diet', data),
+  update: (id, data) => api.put(`/diet/${id}`, data),
+  remove: (id) => api.delete(`/diet/${id}`),
+}
+
 export const temperatureApi = {
   create: (data) => api.post('/temperature', data),
   update: (id, data) => api.put(`/temperature/${id}`, data),
