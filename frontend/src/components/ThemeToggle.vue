@@ -2,6 +2,10 @@
 import { computed } from 'vue'
 import { useThemeStore } from '../stores/theme'
 
+defineProps({
+  chip: { type: Boolean, default: false },
+})
+
 const theme = useThemeStore()
 
 const label = computed(() => {
@@ -14,7 +18,8 @@ const label = computed(() => {
 <template>
   <button
     type="button"
-    class="theme-toggle btn-chip text-xs font-bold px-3 py-1.5 rounded-lg"
+    class="theme-toggle"
+    :class="chip ? 'home-header__chip home-header__chip--theme' : 'btn-chip text-xs font-bold px-3 py-1.5 rounded-lg'"
     :aria-label="`切换主题，当前${label}`"
     @click="theme.cycle()"
   >
@@ -23,12 +28,12 @@ const label = computed(() => {
 </template>
 
 <style scoped>
-.theme-toggle {
+.theme-toggle:not(.home-header__chip) {
   min-height: 32px;
   color: var(--app-cocoa);
   background: var(--app-surface);
 }
-.theme-toggle:active {
+.theme-toggle:not(.home-header__chip):active {
   filter: brightness(0.94);
 }
 </style>

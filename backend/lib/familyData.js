@@ -102,7 +102,7 @@ export function serializeFamilyPublic(family) {
     gender: normalizeGender(family.gender),
     createdAt: family.created_at,
     notifyNewRecord: !!family.notify_new_record,
-    nightAuto: !!family.night_auto,
+    simpleModeDefault: !!family.night_auto,
     weeklySummaryPush: !!family.weekly_summary_push,
     quickMemberRole: family.quick_member_role || '妈妈',
   }

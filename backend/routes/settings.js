@@ -17,7 +17,7 @@ function familySettings(family) {
   return {
     notifyNewRecord: !!family.notify_new_record,
     notifyFeedingOverdue: true,
-    nightAuto: !!family.night_auto,
+    simpleModeDefault: !!family.night_auto,
     weeklySummaryPush: !!family.weekly_summary_push,
     gender: normalizeGender(family.gender),
     babyName: family.baby_name,
@@ -48,9 +48,9 @@ router.patch('/', (req, res) => {
     )
   }
 
-  if (typeof req.body.nightAuto === 'boolean') {
+  if (typeof req.body.simpleModeDefault === 'boolean') {
     db.prepare('UPDATE family SET night_auto = ? WHERE id = ?').run(
-      req.body.nightAuto ? 1 : 0,
+      req.body.simpleModeDefault ? 1 : 0,
       req.family.id
     )
   }

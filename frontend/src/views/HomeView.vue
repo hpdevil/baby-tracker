@@ -146,17 +146,12 @@ function closeAllForms() {
 
 const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
 
-function isNightHours() {
-  const h = new Date().getHours()
-  return h >= 21 || h < 6
-}
-
-async function maybeRedirectNight() {
+async function maybeRedirectSimple() {
+  if (sessionStorage.getItem('baby_tracker_skip_simple') === '1') return false
   if (sessionStorage.getItem('baby_tracker_skip_night') === '1') return false
-  if (!isNightHours()) return false
   try {
     const { data } = await settingsApi.get()
-    if (data.nightAuto) {
+    if (data.simpleModeDefault) {
       router.replace({ name: 'night' })
       return true
     }
@@ -182,7 +177,7 @@ watch(
 onMounted(async () => {
   auth.refreshAgeDays()
   apiOffline.value = !(await checkApiHealth())
-  if (await maybeRedirectNight()) return
+  if (await maybeRedirectSimple()) return
   loadData()
 })
 </script>
@@ -197,12 +192,12 @@ onMounted(async () => {
           <span class="home-header__age-suf">天</span>
         </div>
         <div class="home-header__actions">
-          <button type="button" class="home-header__ref-badge" @click="router.push({ name: 'tips' })">
+          <button type="button" class="home-header__chip home-header__chip--accent" @click="router.push({ name: 'tips' })">
             参考
           </button>
-          <button type="button" class="settings-btn" @click="router.push({ name: 'night' })">夜间</button>
-          <button type="button" class="settings-btn" @click="showSettings = true">设置</button>
-          <ThemeToggle />
+          <button type="button" class="home-header__chip" @click="router.push({ name: 'night' })">简易</button>
+          <button type="button" class="home-header__chip" @click="showSettings = true">设置</button>
+          <ThemeToggle chip />
         </div>
       </div>
       <div class="home-header__name">{{ auth.babyName }}</div>

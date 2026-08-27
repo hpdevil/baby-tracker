@@ -11,7 +11,7 @@ const emit = defineEmits(['update:show'])
 const auth = useAuthStore()
 const router = useRouter()
 const notifyNewRecord = ref(false)
-const nightAuto = ref(false)
+const simpleModeDefault = ref(false)
 const weeklySummaryPush = ref(false)
 const gender = ref('boy')
 const barkConfigured = ref(true)
@@ -37,7 +37,7 @@ watch(() => props.show, async (v) => {
   try {
     const { data } = await settingsApi.get()
     notifyNewRecord.value = !!data.notifyNewRecord
-    nightAuto.value = !!data.nightAuto
+    simpleModeDefault.value = !!data.simpleModeDefault
     weeklySummaryPush.value = !!data.weeklySummaryPush
     gender.value = data.gender === 'girl' ? 'girl' : 'boy'
     barkConfigured.value = data.barkConfigured !== false
@@ -46,7 +46,7 @@ watch(() => props.show, async (v) => {
     if (data.gender) auth.setGender(gender.value)
   } catch {
     notifyNewRecord.value = false
-    nightAuto.value = false
+    simpleModeDefault.value = false
     weeklySummaryPush.value = false
     gender.value = auth.gender
     barkConfigured.value = true
@@ -69,13 +69,13 @@ async function toggleNotify() {
   }
 }
 
-async function toggleNightAuto() {
+async function toggleSimpleModeDefault() {
   saving.value = true
   try {
-    const next = !nightAuto.value
-    const { data } = await settingsApi.update({ nightAuto: next })
-    nightAuto.value = !!data.nightAuto
-    showSuccessToast(next ? '21:00–06:00 将自动进夜间页' : '已关闭夜间自动进入')
+    const next = !simpleModeDefault.value
+    const { data } = await settingsApi.update({ simpleModeDefault: next })
+    simpleModeDefault.value = !!data.simpleModeDefault
+    showSuccessToast(next ? '下次打开将进入简易模式' : '已关闭默认简易模式')
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -212,10 +212,10 @@ async function logout() {
         <div class="card p-4 mb-3">
           <div class="text-sm font-bold text-cocoa mb-1">护理工具</div>
           <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            夜间极简、用药计划、导出给医生。
+            简易模式、用药计划、导出给医生。
           </p>
           <div class="space-y-2">
-            <van-button block round size="small" class="!h-10 !font-bold" @click="go('night')">打开夜间模式</van-button>
+            <van-button block round size="small" class="!h-10 !font-bold" @click="go('night')">打开简易模式</van-button>
             <van-button block round size="small" class="!h-10 !font-bold" @click="go('medicine-plans')">管理用药计划</van-button>
             <van-button block round size="small" class="!h-10 !font-bold" @click="go('export')">导出给医生</van-button>
           </div>
@@ -224,19 +224,19 @@ async function logout() {
         <div class="card p-4 mb-3">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <div class="text-sm font-bold text-cocoa">夜间自动进入</div>
+              <div class="text-sm font-bold text-cocoa">默认简易模式</div>
               <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
-                默认关闭。开启后 21:00–06:00 打开首页会进入夜间极简页（可随时回完整首页）。
+                适合长辈使用：大字按钮、常用记录。开启后打开 App 先进简易页，可点「完整版」回首页。
               </p>
             </div>
             <button
               type="button"
               class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
-              :class="{ 'btn-chip--active': nightAuto }"
+              :class="{ 'btn-chip--active': simpleModeDefault }"
               :disabled="saving"
-              @click="toggleNightAuto"
+              @click="toggleSimpleModeDefault"
             >
-              {{ nightAuto ? '已开' : '已关' }}
+              {{ simpleModeDefault ? '已开' : '已关' }}
             </button>
           </div>
         </div>

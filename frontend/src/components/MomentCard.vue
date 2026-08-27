@@ -39,6 +39,8 @@ const props = defineProps({
   },
   feedingHint: { type: String, default: '' },
   alerts: { type: Array, default: () => [] },
+  /** default | simple — 简易模式只展示喂奶核心信息 */
+  variant: { type: String, default: 'default' },
 })
 
 const emit = defineEmits(['end-sleep'])
@@ -206,19 +208,80 @@ const cardTone = computed(() => {
 const insightAlerts = computed(() =>
   (props.alerts || []).filter((a) => a.id !== 'feeding_overdue')
 )
+
+const topInsight = computed(() => insightAlerts.value[0] || null)
+
+const simpleHero = computed(() => {
+  void nowTick.value
+  const ago =
+    props.status.deltaHours != null
+      ? formatDurationLong(Math.round(props.status.deltaHours * 60))
+      : null
+  if (ago) return { headline: ago, sub: '距上次喂奶' }
+  const clock = formatClock(props.overview.lastFeedingAt) || props.status.lastTime
+  if (clock) return { headline: clock, sub: '上次喂奶时间' }
+  return { headline: '—', sub: '还没有喂奶记录' }
+})
+
+const isSimple = computed(() => props.variant === 'simple')
 </script>
 
 <template>
   <div
     class="moment-card"
     :class="{
-      'moment-card--sleep': cardTone === 'sleep',
+      'moment-card--sleep': !isSimple && cardTone === 'sleep',
       'moment-card--warn': cardTone === 'warn',
       'moment-card--alert': cardTone === 'alert',
-      'moment-card--clickable': activeSleep,
+      'moment-card--simple': isSimple,
+      'moment-card--clickable': !isSimple && activeSleep,
     }"
-    @click="activeSleep && emit('end-sleep')"
+    @click="!isSimple && activeSleep && emit('end-sleep')"
   >
+    <template v-if="isSimple">
+      <div class="moment-card__head">
+        <span class="moment-card__label">此刻</span>
+        <span
+          v-if="status.level === 'red' || status.level === 'yellow'"
+          class="moment-card__badge"
+          :class="status.level === 'red' ? 'moment-card__badge--alert' : 'moment-card__badge--warn'"
+        >
+          {{ status.level === 'red' ? '该喂了' : '留意' }}
+        </span>
+      </div>
+
+      <div class="moment-card__hero moment-card__hero--simple">
+        <div class="moment-card__hero-value">{{ simpleHero.headline }}</div>
+        <div class="moment-card__hero-sub">{{ simpleHero.sub }}</div>
+      </div>
+
+      <div class="moment-card__today moment-card__today--simple">
+        <div class="moment-card__today-feed">
+          <span class="moment-card__today-num">{{ todayFeed.total }}</span>
+          <span class="moment-card__today-unit">ml</span>
+          <span class="moment-card__today-caption">今日喂奶</span>
+        </div>
+      </div>
+
+      <div
+        v-if="signal?.text"
+        class="moment-card__signal"
+        :class="signal.level ? `moment-card__signal--${signal.level}` : ''"
+      >
+        {{ signal.text }}
+      </div>
+
+      <div
+        v-if="topInsight"
+        class="moment-card__signal"
+        :class="topInsight.level === 'alert' ? 'moment-card__signal--alert' : 'moment-card__signal--warn'"
+      >
+        <span class="font-extrabold">{{ topInsight.title }}</span>
+        <span class="opacity-90"> · {{ topInsight.message }}</span>
+      </div>
+    </template>
+
+    <template v-else>
     <div class="moment-card__head">
       <span class="moment-card__label">此刻</span>
       <span
@@ -278,5 +341,6 @@ const insightAlerts = computed(() =>
     </div>
 
     <div v-if="activeSleep" class="moment-card__action">点击结束睡眠</div>
+    </template>
   </div>
 </template>
