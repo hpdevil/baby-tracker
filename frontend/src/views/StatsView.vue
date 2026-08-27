@@ -23,6 +23,7 @@ import {
   compareFeedingToday,
   TEMP_REF,
 } from '../data/guidance'
+import { TYPE_LABELS } from '../lib/feedingTypes'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler)
 
@@ -39,6 +40,7 @@ const DAY_OPTIONS = [
 const days = ref(7)
 const weekly = ref(null)
 const feeding = ref({ data: [], reference: null })
+const feedingTypes = ref({ data: [], totals: {} })
 const diaper = ref({ data: [] })
 const sleep = ref({ data: [], reference: null })
 const spit = ref({ data: [] })
@@ -52,6 +54,8 @@ const growth = ref({
   ageDays: 0,
 })
 const loading = ref(true)
+const chartsLoading = ref(false)
+const chartsReady = ref(false)
 const growthGenderLabel = computed(() => growth.value.genderLabel || auth.genderLabel || '男孩')
 
 const showGrowthForm = ref(false)
@@ -67,6 +71,8 @@ function formatSleepShort(minutes) {
   const m = minutes % 60
   return h ? `${h}h${m ? m + 'm' : ''}` : `${m}m`
 }
+
+const FEEDING_TYPE_KEYS = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
 
 const avgFeeding = computed(() => {
   const d = feeding.value.data.filter((x) => x.totalMl > 0)
@@ -147,6 +153,43 @@ const feedingChart = computed(() => {
     ],
   }
 })
+
+const feedingTypeColors = computed(() => ({
+  breast_milk: theme.isDark ? '#8EC4B8' : '#1F6B5C',
+  formula: theme.isDark ? '#E8B090' : '#8B4518',
+  pumped_milk: theme.isDark ? '#CE93D8' : '#6A1B9A',
+  hydrolyzed_formula: theme.isDark ? '#90CAF9' : '#1565C0',
+}))
+
+const feedingTypeChart = computed(() => {
+  const labels = feedingTypes.value.data.map((d) => d.label)
+  return {
+    labels,
+    datasets: FEEDING_TYPE_KEYS.map((key) => ({
+      label: TYPE_LABELS[key],
+      data: feedingTypes.value.data.map((d) => d.byType?.[key]?.totalMl || 0),
+      backgroundColor: feedingTypeColors.value[key],
+      stack: 'ml',
+      borderRadius: 4,
+    })),
+  }
+})
+
+const feedingTypeStackOptions = computed(() => ({
+  ...commonOptions.value,
+  plugins: {
+    ...commonOptions.value.plugins,
+    legend: {
+      display: true,
+      labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
+    },
+  },
+  scales: {
+    ...commonOptions.value.scales,
+    x: { ...commonOptions.value.scales.x, stacked: true },
+    y: { ...commonOptions.value.scales.y, stacked: true },
+  },
+}))
 
 const feedingLegend = computed(() => ({
   ...commonOptions.value,
@@ -382,33 +425,54 @@ const growthLegendOptions = computed(() => ({
   },
 }))
 
-async function loadStats() {
+async function loadCore() {
   loading.value = true
+  chartsReady.value = false
   auth.refreshAgeDays()
   try {
-    const [f, d, s, t, p, g, w, sp] = await Promise.all([
+    const [f, ft, w] = await Promise.all([
       statsApi.feeding(days.value),
-      statsApi.diaper(days.value),
-      statsApi.sleep(days.value),
-      statsApi.temperature(days.value),
-      statsApi.pumping(days.value),
-      statsApi.growth(days.value),
+      statsApi.feedingTypes(days.value),
       statsApi.weekly().catch(() => ({ data: null })),
-      statsApi.spit(days.value),
     ])
     feeding.value = { data: f.data.data, reference: f.data.reference }
-    diaper.value = { data: d.data.data }
-    sleep.value = { data: s.data.data, reference: s.data.reference }
-    temperature.value = { data: t.data.data, reference: t.data.reference }
-    pumping.value = { data: p.data.data }
-    growth.value = g.data
+    feedingTypes.value = { data: ft.data.data, totals: ft.data.totals }
     weekly.value = w.data
-    spit.value = { data: sp.data.data }
   } catch (err) {
     console.error(err)
   } finally {
     loading.value = false
   }
+  loadCharts()
+}
+
+async function loadCharts() {
+  chartsLoading.value = true
+  try {
+    const [d, s, t, p, g, sp] = await Promise.all([
+      statsApi.diaper(days.value),
+      statsApi.sleep(days.value),
+      statsApi.temperature(days.value),
+      statsApi.pumping(days.value),
+      statsApi.growth(days.value),
+      statsApi.spit(days.value),
+    ])
+    diaper.value = { data: d.data.data }
+    sleep.value = { data: s.data.data, reference: s.data.reference }
+    temperature.value = { data: t.data.data, reference: t.data.reference }
+    pumping.value = { data: p.data.data }
+    growth.value = g.data
+    spit.value = { data: sp.data.data }
+    chartsReady.value = true
+  } catch (err) {
+    console.error(err)
+  } finally {
+    chartsLoading.value = false
+  }
+}
+
+async function loadStats() {
+  await loadCore()
 }
 
 async function saveGrowth() {
@@ -439,7 +503,7 @@ async function saveGrowth() {
   }
 }
 
-watch([days, () => theme.isDark], loadStats)
+watch(days, loadStats)
 onMounted(loadStats)
 </script>
 
@@ -492,6 +556,10 @@ onMounted(loadStats)
             <div class="text-muted font-medium">吐奶</div>
             <div class="mt-0.5 tabular-nums">{{ weekly.spit?.count || 0 }} 次 · {{ weekly.spit?.totalMl || 0 }} ml</div>
           </div>
+          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
+            <div class="text-muted font-medium">妈妈饮食</div>
+            <div class="mt-0.5 tabular-nums">{{ weekly.diet?.count || 0 }} 条</div>
+          </div>
         </div>
       </div>
     </div>
@@ -534,6 +602,22 @@ onMounted(loadStats)
           </div>
         </div>
 
+        <div class="stat-card">
+          <h3 class="stat-card__title">喂奶按类型</h3>
+          <p class="stat-card__ref">每日各类型计量合计（ml）· 堆叠柱状图</p>
+          <div v-if="feedingTypes.totals" class="flex flex-wrap gap-2 mb-2 text-[10px] font-bold text-cocoa">
+            <span v-for="key in FEEDING_TYPE_KEYS" :key="key" class="px-2 py-0.5 rounded-full bg-surface border border-border-soft tabular-nums">
+              {{ TYPE_LABELS[key] }} {{ feedingTypes.totals[key]?.totalMl || 0 }} ml
+            </span>
+          </div>
+          <div class="stat-card__chart">
+            <Bar :data="feedingTypeChart" :options="feedingTypeStackOptions" />
+          </div>
+        </div>
+
+        <van-loading v-if="chartsLoading && !chartsReady" class="flex justify-center py-6" />
+
+        <template v-if="chartsReady">
         <div class="stat-card">
           <h3 class="stat-card__title">泵奶合计</h3>
           <p class="stat-card__ref">每日泵出总量（ml）</p>
@@ -621,6 +705,7 @@ onMounted(loadStats)
             本区间已记录 {{ growth.records.length }} 次 · WHO 生长标准
           </p>
         </div>
+        </template>
       </div>
     </template>
 

@@ -5,15 +5,16 @@
 ## 技术栈
 
 - **前端**: Vue 3 + Vite + Tailwind CSS + Vant UI
-- **后端**: Node.js + Express + SQLite
+- **后端**: Node.js 22+ + Express + SQLite
 - **通知**: Bark（iPhone）/ 微信推送（可选）
+- **CI**: GitHub Actions（后端校验 + 前端构建）
 
 ## 快速开始
 
 需要 **Node.js >= 22**（项目根目录有 `.nvmrc`）
 
 ```bash
-nvm use 22             # 重要！必须用 Node 22
+nvm use 22
 
 # 终端 1 — 后端
 cd backend
@@ -25,84 +26,82 @@ cd frontend
 npm run dev            # http://localhost:5173
 ```
 
-### iPad 访问
+### iPad / 局域网访问
 
-前端 dev 服务已开启局域网访问（`0.0.0.0:5173`），在同一 WiFi 下用 iPad 打开：
+前端 dev 服务已开启局域网访问（`0.0.0.0:5173`），在同一 WiFi 下用 iPad 打开 `http://<你的电脑IP>:5173`。API 通过 Vite 代理转发到本机 backend，**两个服务都必须运行**。
 
-```
-http://<你的电脑IP>:5173
-```
+## 导航结构
 
-API 请求会通过 Vite 代理转发到本机 backend，**两个服务都必须运行**。
+底栏 4 项：**首页 · 时光轴 · 饮食 · 统计**
 
-### 保存失败排查
+- **参考**（WHO/AAP 育儿提示）已从底栏移至**首页顶栏徽章**，点击进入 `/tips`
+- 夜间模式页、导出页等从首页或设置入口进入
 
-1. 确认 backend 终端显示：`路由: /api/auth /api/feeding /api/diaper /api/sleep ...`
-2. 若只有旧版路由，**重启 backend**：`Ctrl+C` 后重新 `npm run dev`
-3. 确认 Node 版本：`node -v` 应 ≥ 22
-4. 首页顶部出现黄色警告条 = 后端未连接
-
-## 功能（第一阶段）
+## 主要功能
 
 ### 首页
-- 宝宝信息 + 出生天数
-- **弹性按需喂养提示卡片**（绿/黄/红三色，根据母乳/奶粉不同阈值）
-- 今日概览（喂奶量、臭臭、睡眠）
-- 超大快捷按钮（喂奶已实现，换尿布/睡觉待开发）
+- 顶栏：宝宝名、出生天数、**参考**徽章
+- **此刻**卡片：上次喂奶/睡眠、今日概览、洞察告警（与喂奶超时去重）
+- 快捷记录：喂奶、换尿布、吐奶、睡觉等
 - 今日动态流（左滑删除）
+- 合并 API：`GET /api/records/home` 一次拉取 timeline、概览、睡眠、告警
 
-### 喂奶模块
-- 三种类型：母乳亲喂 / 奶粉 / 瓶喂母乳
-- 智能提示逻辑（见 `frontend/src/composables/useFeedingStatus.js`）
+### 喂奶
+- 四种类型：母乳亲喂 / 奶粉 / 瓶喂母乳 / **深度水解**
+- 弹性按需提示（绿/黄/红），阈值见 `frontend/src/lib/feedingTypes.js`
 - 后端定时检查超时 + Bark 推送
 
-### 登录
-- 家庭暗号 + 角色，LocalStorage 永久登录
+### 饮食 / 吐奶
+- 独立「饮食」Tab 记录妈妈饮食
+- 首页快捷吐奶；统计与导出均含吐奶、饮食数据
+
+### 时光轴
+- 按天照片墙，支持点赞、评论
+- **按月筛选**快速跳转
+
+### 统计
+- 本周小结（含吐奶、妈妈饮食）
+- 喂奶量趋势 + **按类型堆叠图**
+- 泵奶、吐奶、睡眠、体温、大小便、WHO 生长曲线
+- 分阶段加载：先展示核心喂奶图表，其余图表异步加载
+
+### 导出给医生
+- 日期范围摘要 + 明细表（含吐奶、饮食）
 
 ## Bark 通知配置
 
 1. App Store 安装 [Bark](https://apps.apple.com/cn/app/bark-customed-notifications/id1403753865)
 2. 打开 App 复制设备 Key
-3. 填入项目根目录 `.env` 的 `BARK_DEVICE_KEYS`（两人用逗号分隔）
-4. 爱人装好 Bark 后，把她的 Key 追加到同一行，逗号隔开
+3. 填入项目根目录 `.env` 的 `BARK_DEVICE_KEYS`（多人用逗号分隔）
 
 ## 项目结构
 
 ```
-├── frontend/          # Vue 3 前端
-│   └── src/
-│       ├── composables/useFeedingStatus.js  # 核心提示逻辑
-│       ├── components/FeedingStatusCard.vue   # 状态卡片
-│       └── components/FeedingForm.vue         # 喂奶表单
-├── backend/           # Express 后端
-│   ├── db/database.js           # SQLite 建表
-│   ├── routes/feeding.js        # 喂奶 API
-│   └── services/
-│       ├── notification.js      # Bark / 微信推送
-│       └── feedingReminder.js   # 定时提醒逻辑
+├── frontend/src/
+│   ├── composables/useFeedingStatus.js
+│   ├── lib/feedingTypes.js          # 前后端一致的类型与阈值
+│   ├── views/HomeView.vue
+│   └── components/MomentCard.vue
+├── backend/
+│   ├── lib/alerts.js                # 洞察告警
+│   ├── lib/dayRecords.js            # 单日聚合
+│   ├── routes/records.js            # /today, /home
+│   └── services/feedingReminder.js
+├── .github/workflows/ci.yml
 └── README.md
 ```
 
-## 部署（阿里云 Docker）
+## 部署（Docker）
 
-单容器提供网页 + API，默认端口 **5252**，无需 Nginx。
+单容器提供网页 + API，默认端口 **5252**。
 
 ```bash
-# 1. 配置（根目录 .env 已含 Bark Key 时跳过）
 cp .env.example .env
-
-# 2. 构建启动
 docker compose up -d --build
-
-# 3. 验证
 curl http://localhost:5252/api/health
 ```
 
-浏览器访问：`http://你的ECS公网IP:5252`
-
-**阿里云安全组**：入方向放行 **5252/TCP**。
-
-数据持久化在 Docker volume `baby-data`，重建容器不丢记录。
+浏览器访问：`http://你的ECS公网IP:5252`。阿里云安全组入方向放行 **5252/TCP**。数据持久化在 Docker volume `baby-data`。
 
 ### 本地手动部署
 
@@ -110,6 +109,11 @@ curl http://localhost:5252/api/health
 cd frontend && npm run build
 cp -r dist ../backend/public
 cd ../backend && npm start
-# http://localhost:5252
 ```
 
+## 故障排查
+
+1. 确认 backend 终端显示完整 `/api/*` 路由列表
+2. 若只有旧版路由，**重启 backend**：`Ctrl+C` 后重新 `npm run dev`
+3. `node -v` 应 ≥ 22
+4. 首页顶部黄色警告条 = 后端未连接

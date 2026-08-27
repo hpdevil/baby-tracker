@@ -182,6 +182,8 @@ export const adminApi = {
 export const recordsApi = {
   getToday: (date) =>
     api.get('/records/today', date ? { params: { date } } : undefined),
+  getHome: (date) =>
+    api.get('/records/home', date ? { params: { date } } : undefined),
 }
 
 export const photosApi = {
@@ -197,6 +199,7 @@ export const photosApi = {
 
 export const statsApi = {
   feeding: (days) => api.get('/stats/feeding', { params: { days } }),
+  feedingTypes: (days) => api.get('/stats/feeding-types', { params: { days } }),
   diaper: (days) => api.get('/stats/diaper', { params: { days } }),
   sleep: (days) => api.get('/stats/sleep', { params: { days } }),
   temperature: (days) => api.get('/stats/temperature', { params: { days } }),

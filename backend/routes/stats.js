@@ -69,6 +69,49 @@ router.get('/feeding', (req, res) => {
   res.json({ days, ageDays: age, data, reference: ref })
 })
 
+router.get('/feeding-types', (req, res) => {
+  const days = parseDays(req.query.days)
+  const labels = dateRange(days)
+  const startDate = labels[0]
+  const age = ageDays(req.family.birth_date)
+  const types = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
+
+  const feedRows = db
+    .prepare(
+      `SELECT date(timestamp) as d, type, amount, duration
+       FROM feeding_records
+       WHERE family_id = ? AND date(timestamp) >= ?`
+    )
+    .all(req.family.id, startDate)
+
+  const map = {}
+  const totals = Object.fromEntries(types.map((t) => [t, { count: 0, totalMl: 0 }]))
+
+  for (const r of feedRows) {
+    if (!map[r.d]) {
+      map[r.d] = Object.fromEntries(types.map((t) => [t, { count: 0, totalMl: 0 }]))
+    }
+    const vol = feedingVolumeMl(r, age)
+    const bucket = map[r.d][r.type]
+    if (bucket) {
+      bucket.count += 1
+      bucket.totalMl += vol.ml
+    }
+    if (totals[r.type]) {
+      totals[r.type].count += 1
+      totals[r.type].totalMl += vol.ml
+    }
+  }
+
+  const data = labels.map((d) => ({
+    date: d,
+    label: dayjs(d).format('M/D'),
+    byType: map[d] || Object.fromEntries(types.map((t) => [t, { count: 0, totalMl: 0 }])),
+  }))
+
+  res.json({ days, data, totals })
+})
+
 router.get('/diaper', (req, res) => {
   const days = parseDays(req.query.days)
   const labels = dateRange(days)
@@ -209,6 +252,14 @@ export function buildWeeklySummary(familyId, birthDate) {
     )
     .get(familyId, from, to)
 
+  const diet = db
+    .prepare(
+      `SELECT COUNT(*) AS count
+       FROM diet_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+    )
+    .get(familyId, from, to)
+
   return {
     from,
     to,
@@ -244,6 +295,9 @@ export function buildWeeklySummary(familyId, birthDate) {
     spit: {
       count: spit?.count || 0,
       totalMl: spit?.total_ml || 0,
+    },
+    diet: {
+      count: diet?.count || 0,
     },
   }
 }

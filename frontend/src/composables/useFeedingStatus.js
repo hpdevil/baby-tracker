@@ -1,5 +1,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
+import { TYPE_LABELS, FEEDING_THRESHOLDS } from '../lib/feedingTypes'
 
 const MESSAGES = {
   breast_milk: {
@@ -14,22 +15,15 @@ const MESSAGES = {
   },
 }
 
-const TYPE_LABELS = {
-  breast_milk: '母乳',
-  formula: '奶粉',
-  pumped_milk: '瓶喂母乳',
-  hydrolyzed_formula: '深度水解',
-}
-
 function getLevel(deltaHours, type) {
   if (type === 'breast_milk') {
     if (deltaHours < 2) return 'green'
-    if (deltaHours <= 3.5) return 'yellow'
+    if (deltaHours <= FEEDING_THRESHOLDS.breast_milk) return 'yellow'
     return 'red'
   }
-  // formula / pumped_milk
+  const threshold = FEEDING_THRESHOLDS[type] ?? FEEDING_THRESHOLDS.formula
   if (deltaHours < 2.5) return 'green'
-  if (deltaHours <= 4) return 'yellow'
+  if (deltaHours <= threshold) return 'yellow'
   return 'red'
 }
 

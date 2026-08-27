@@ -19,6 +19,23 @@ const previewPhoto = ref(null)
 
 const empty = computed(() => !loading.value && days.value.length === 0)
 
+const filterMonth = ref('')
+
+const monthOptions = computed(() => {
+  const set = new Set(days.value.map((d) => d.date.slice(0, 7)))
+  return [...set].sort().reverse()
+})
+
+const visibleDays = computed(() => {
+  if (!filterMonth.value) return days.value
+  return days.value.filter((d) => d.date.startsWith(filterMonth.value))
+})
+
+function formatMonth(ym) {
+  const [y, mo] = ym.split('-')
+  return `${y}年${Number(mo)}月`
+}
+
 async function load() {
   loading.value = true
   try {
@@ -172,12 +189,26 @@ load()
     </header>
 
     <div class="home-body mt-3">
+      <div v-if="days.length" class="px-4 mb-3 flex items-center gap-2">
+        <label class="text-xs font-bold text-muted shrink-0">按月查看</label>
+        <select
+          v-model="filterMonth"
+          class="flex-1 py-2 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
+        >
+          <option value="">全部</option>
+          <option v-for="m in monthOptions" :key="m" :value="m">{{ formatMonth(m) }}</option>
+        </select>
+      </div>
+
       <p v-if="loading" class="text-center text-sm text-muted py-10">加载中…</p>
       <p v-else-if="empty" class="text-center text-sm text-muted py-10 leading-relaxed px-6">
         还没有照片。点右下角 +，从相册选图，会按拍摄日期自动排进时光轴。
       </p>
+      <p v-else-if="filterMonth && !visibleDays.length" class="text-center text-sm text-muted py-10">
+        {{ formatMonth(filterMonth) }} 还没有照片
+      </p>
 
-      <div v-for="day in days" :key="day.date" class="timeline-day">
+      <div v-for="day in visibleDays" :key="day.date" class="timeline-day">
         <div class="timeline-day__rail" />
         <div class="timeline-day__dot" />
         <div class="timeline-day__head">

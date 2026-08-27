@@ -180,6 +180,24 @@ router.get('/doctor-export', (req, res) => {
     )
     .all(familyId, from, to)
 
+  const spitRows = db
+    .prepare(
+      `SELECT timestamp, amount, overflow, projectile, nose, calm_after, material_normal, remark
+       FROM spit_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
+    )
+    .all(familyId, from, to)
+
+  const dietRows = db
+    .prepare(
+      `SELECT timestamp, food, amount, unit, remark
+       FROM diet_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
+    )
+    .all(familyId, from, to)
+
   const diaperSummary = {
     total: diaperRows.length,
     pee: diaperRows.filter((d) => d.type === 'pee' || d.type === 'both').length,
@@ -203,6 +221,15 @@ router.get('/doctor-export', (req, res) => {
     feverCount: temperatures.filter((t) => t.value >= TEMP_REF.fever).length,
   }
 
+  const spitSummary = {
+    count: spitRows.length,
+    totalMl: spitRows.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+  }
+
+  const dietSummary = {
+    count: dietRows.length,
+  }
+
   res.json({
     exportedAt: new Date().toISOString(),
     range: { from, to },
@@ -218,11 +245,22 @@ router.get('/doctor-export', (req, res) => {
       medicine: { count: medicines.length },
       diaper: diaperSummary,
       growth: { count: growth.length },
+      spit: spitSummary,
+      diet: dietSummary,
     },
     feeding: feedings,
     temperature: temperatures,
     medicine: medicines,
     growth,
+    spit: spitRows.map((r) => ({
+      ...r,
+      overflow: !!r.overflow,
+      projectile: !!r.projectile,
+      nose: !!r.nose,
+      calm_after: !!r.calm_after,
+      material_normal: !!r.material_normal,
+    })),
+    diet: dietRows,
     diaperSummary,
   })
 })

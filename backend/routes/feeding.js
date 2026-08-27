@@ -5,18 +5,15 @@ import { authMiddleware } from '../middleware/auth.js'
 import { notifyNewRecord } from '../services/notification.js'
 import { checkFeedingReminder } from '../services/feedingReminder.js'
 import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
+import {
+  FEEDING_TYPE_LABELS,
+  isValidFeedingType,
+} from '../lib/feedingTypes.js'
 
 const router = Router()
 router.use(authMiddleware)
 
-const FEEDING_TYPES = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
-
-const TYPE_LABELS = {
-  breast_milk: '母乳亲喂',
-  formula: '奶粉',
-  pumped_milk: '瓶喂母乳',
-  hydrolyzed_formula: '深度水解',
-}
+const TYPE_LABELS = FEEDING_TYPE_LABELS
 
 router.get('/last', (req, res) => {
   const last = db
@@ -72,7 +69,7 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: '请填写喂奶时间和类型' })
   }
 
-  if (!FEEDING_TYPES.includes(type)) {
+  if (!isValidFeedingType(type)) {
     return res.status(400).json({ error: '无效的喂奶类型' })
   }
 
@@ -116,7 +113,7 @@ router.put('/:id', (req, res) => {
 
   const { timestamp, type, amount, duration, remark } = req.body
   const nextType = type || existing.type
-  if (!FEEDING_TYPES.includes(nextType)) {
+  if (!isValidFeedingType(nextType)) {
     return res.status(400).json({ error: '无效的喂奶类型' })
   }
 

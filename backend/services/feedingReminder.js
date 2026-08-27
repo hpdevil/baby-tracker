@@ -1,13 +1,7 @@
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { notifyFeedingOverdue } from './notification.js'
-
-const THRESHOLDS = {
-  breast_milk: 3.5,
-  formula: 4,
-  pumped_milk: 4,
-  hydrolyzed_formula: 4,
-}
+import { feedingThresholdHours } from '../lib/feedingTypes.js'
 
 function getLastFeeding(familyId) {
   return db
@@ -43,7 +37,7 @@ export function checkFeedingReminder(familyId, babyName) {
   if (!last) return { overdue: false }
 
   const deltaHours = dayjs().diff(dayjs(last.timestamp), 'minute') / 60
-  const threshold = THRESHOLDS[last.type] ?? 4
+  const threshold = feedingThresholdHours(last.type)
 
   if (deltaHours <= threshold) {
     return { overdue: false, deltaHours, threshold, lastType: last.type }

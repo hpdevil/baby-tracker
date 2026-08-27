@@ -5,11 +5,8 @@ import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast, showConfirmDialog } from 'vant'
 import { useAuthStore } from '../stores/auth'
 import {
-  feedingApi,
   recordsApi,
-  sleepApi,
   awakeApi,
-  insightsApi,
   settingsApi,
   checkApiHealth,
 } from '../api'
@@ -62,20 +59,12 @@ const markingAwake = ref(false)
 async function loadData() {
   try {
     const day = viewDate.value
-    const today = dayjs().format('YYYY-MM-DD')
-    const [lastRes, dayRes, sleepRes, alertsRes, todayOnlyRes] = await Promise.all([
-      feedingApi.getLast(),
-      recordsApi.getToday(day),
-      sleepApi.getActive(),
-      insightsApi.alerts().catch(() => ({ data: { alerts: [] } })),
-      day !== today ? recordsApi.getToday(today) : Promise.resolve(null),
-    ])
-    setLastFeeding(lastRes.data.last)
-    // 顶部「今日」概览始终用当天；时间线可翻到历史日
-    overview.value = (todayOnlyRes || dayRes).data.overview
-    timeline.value = dayRes.data.timeline
-    activeSleep.value = sleepRes.data.active
-    alerts.value = alertsRes.data.alerts || []
+    const { data } = await recordsApi.getHome(day)
+    setLastFeeding(data.lastFeeding)
+    overview.value = data.overview
+    timeline.value = data.timeline
+    activeSleep.value = data.activeSleep
+    alerts.value = data.alerts || []
     medRefreshKey.value++
   } catch (err) {
     console.error(err)
@@ -208,6 +197,9 @@ onMounted(async () => {
           <span class="home-header__age-suf">天</span>
         </div>
         <div class="home-header__actions">
+          <button type="button" class="home-header__ref-badge" @click="router.push({ name: 'tips' })">
+            参考
+          </button>
           <button type="button" class="settings-btn" @click="router.push({ name: 'night' })">夜间</button>
           <button type="button" class="settings-btn" @click="showSettings = true">设置</button>
           <ThemeToggle />
@@ -234,6 +226,7 @@ onMounted(async () => {
           :active-sleep="activeSleep"
           :overview="overview"
           :feeding-hint="feedingGuide.hint"
+          :alerts="alerts"
           @end-sleep="openCreate('sleep')"
         />
       </template>
@@ -247,16 +240,6 @@ onMounted(async () => {
 
       <template v-if="!loading">
         <GuidanceHint :text="feedingGuide.detail" source="AAP/WHO 按需喂养" />
-
-        <div v-if="alerts.length" class="soft-alerts">
-          <div v-for="a in alerts" :key="a.id" class="soft-alerts__item">
-            <span
-              class="soft-alerts__title"
-              :class="a.level === 'alert' ? 'text-status-alert' : 'text-status-warn'"
-            >{{ a.title }}</span>
-            <span class="soft-alerts__msg">{{ a.message }}</span>
-          </div>
-        </div>
 
         <QuickActionButtons
           @feeding="openCreate('feeding')"

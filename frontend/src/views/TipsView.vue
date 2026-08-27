@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { feedingApi } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
@@ -13,6 +14,7 @@ import {
 } from '../data/guidance'
 
 const auth = useAuthStore()
+const router = useRouter()
 const { status, setLastFeeding } = useFeedingStatus()
 
 onMounted(async () => {
@@ -58,6 +60,9 @@ const alertWrap = computed(() => {
 <template>
   <div class="pb-8">
     <PageHeader title="育儿参考" />
+    <div class="px-4 md:px-6 -mt-2 mb-2">
+      <button type="button" class="text-sm font-bold text-btn-milk-text" @click="router.back()">← 返回</button>
+    </div>
 
     <div class="px-4 md:px-6 space-y-4">
 

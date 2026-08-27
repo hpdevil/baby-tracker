@@ -13,12 +13,7 @@ const to = ref(dayjs().format('YYYY-MM-DD'))
 const loading = ref(false)
 const report = ref(null)
 
-const TYPE_LABEL = {
-  breast_milk: '亲喂',
-  formula: '奶粉',
-  pumped_milk: '瓶喂母乳',
-  hydrolyzed_formula: '深度水解',
-}
+import { TYPE_LABELS_EXPORT as TYPE_LABEL } from '../lib/feedingTypes'
 
 async function load() {
   loading.value = true
@@ -80,6 +75,8 @@ function printReport() {
           <li>用药/补剂 {{ report.summary.medicine.count }} 次</li>
           <li>尿布：小便 {{ report.diaperSummary.pee }} · 大便 {{ report.diaperSummary.poop }} · 合计记录 {{ report.diaperSummary.total }}</li>
           <li>成长测量 {{ report.summary.growth.count }} 次</li>
+          <li>吐奶 {{ report.summary.spit?.count || 0 }} 次 · {{ report.summary.spit?.totalMl || 0 }} ml</li>
+          <li>妈妈饮食 {{ report.summary.diet?.count || 0 }} 条</li>
         </ul>
 
         <template v-if="report.temperature.length">
@@ -137,6 +134,48 @@ function printReport() {
                 <td class="py-1.5 pr-2">{{ g.record_date }}</td>
                 <td class="py-1.5 pr-2 tabular-nums">{{ g.weight ?? '—' }}</td>
                 <td class="py-1.5 tabular-nums">{{ g.height ?? '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+
+        <template v-if="report.spit?.length">
+          <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">吐奶明细</h2>
+          <table class="w-full text-xs font-medium text-cocoa">
+            <thead>
+              <tr class="text-left text-muted border-b border-border-soft">
+                <th class="py-1 pr-2">时间</th>
+                <th class="py-1 pr-2">量 ml</th>
+                <th class="py-1">备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(s, i) in report.spit" :key="i" class="border-b border-border-soft/60">
+                <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(s.timestamp).format('M/D HH:mm') }}</td>
+                <td class="py-1.5 pr-2 tabular-nums">{{ s.amount }}</td>
+                <td class="py-1.5">{{ s.remark || '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+
+        <template v-if="report.diet?.length">
+          <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">妈妈饮食明细</h2>
+          <table class="w-full text-xs font-medium text-cocoa">
+            <thead>
+              <tr class="text-left text-muted border-b border-border-soft">
+                <th class="py-1 pr-2">时间</th>
+                <th class="py-1 pr-2">食物</th>
+                <th class="py-1">量</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(d, i) in report.diet" :key="i" class="border-b border-border-soft/60">
+                <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(d.timestamp).format('M/D HH:mm') }}</td>
+                <td class="py-1.5 pr-2">{{ d.food }}</td>
+                <td class="py-1.5 tabular-nums">
+                  {{ d.amount != null ? `${d.amount}${d.unit || ''}` : '—' }}
+                </td>
               </tr>
             </tbody>
           </table>

@@ -14,7 +14,6 @@ const activeTab = computed({
     if (route.path.startsWith('/timeline')) return 1
     if (route.path.startsWith('/diet')) return 2
     if (route.path.startsWith('/stats')) return 3
-    if (route.path.startsWith('/tips')) return 4
     return 0
   },
   set() {},
@@ -30,7 +29,7 @@ function goHome() {
 }
 
 function onTabChange(index) {
-  const paths = ['/', '/timeline', '/diet', '/stats', '/tips']
+  const paths = ['/', '/timeline', '/diet', '/stats']
   if (index === 0) { goHome(); return }
   if (route.path !== paths[index]) router.push(paths[index])
   else mainRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -52,7 +51,6 @@ function onTabChange(index) {
       <van-tabbar-item>时光轴</van-tabbar-item>
       <van-tabbar-item>饮食</van-tabbar-item>
       <van-tabbar-item>统计</van-tabbar-item>
-      <van-tabbar-item>参考</van-tabbar-item>
     </van-tabbar>
   </div>
 </template>

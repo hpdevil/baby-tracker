@@ -38,6 +38,7 @@ const props = defineProps({
     }),
   },
   feedingHint: { type: String, default: '' },
+  alerts: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['end-sleep'])
@@ -200,6 +201,11 @@ const cardTone = computed(() => {
   if (props.status.level === 'yellow' || props.overview.sleepTip) return 'warn'
   return 'default'
 })
+
+/** 喂奶间隔已在 signal 中体现，此处只展示其他洞察 */
+const insightAlerts = computed(() =>
+  (props.alerts || []).filter((a) => a.id !== 'feeding_overdue')
+)
 </script>
 
 <template>
@@ -248,6 +254,16 @@ const cardTone = computed(() => {
       :class="signal.level ? `moment-card__signal--${signal.level}` : ''"
     >
       {{ signal.text }}
+    </div>
+
+    <div
+      v-for="a in insightAlerts"
+      :key="a.id"
+      class="moment-card__signal"
+      :class="a.level === 'alert' ? 'moment-card__signal--alert' : 'moment-card__signal--warn'"
+    >
+      <span class="font-extrabold">{{ a.title }}</span>
+      <span class="opacity-90"> · {{ a.message }}</span>
     </div>
 
     <div class="moment-card__today">

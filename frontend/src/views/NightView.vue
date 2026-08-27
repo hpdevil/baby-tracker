@@ -3,7 +3,10 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { showSuccessToast } from 'vant'
 import { useAuthStore } from '../stores/auth'
-import { insightsApi } from '../api'
+import { recordsApi } from '../api'
+import { useFeedingStatus } from '../composables/useFeedingStatus'
+import { getFeedingGuidance } from '../data/guidance'
+import MomentCard from '../components/MomentCard.vue'
 import FeedingForm from '../components/FeedingForm.vue'
 import DiaperForm from '../components/DiaperForm.vue'
 import PumpForm from '../components/PumpForm.vue'
@@ -12,30 +15,40 @@ import ThemeToggle from '../components/ThemeToggle.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const { status, setLastFeeding } = useFeedingStatus()
 
 const showFeeding = ref(false)
 const showDiaper = ref(false)
 const showPump = ref(false)
 const showTemp = ref(false)
 const showAnomaly = ref(false)
+const loading = ref(true)
+const overview = ref({})
+const activeSleep = ref(null)
 const alerts = ref([])
-const loadingAlerts = ref(false)
 
-async function loadAlerts() {
-  loadingAlerts.value = true
+const feedingGuide = ref(getFeedingGuidance(0))
+
+async function loadSnapshot() {
+  loading.value = true
   try {
-    const { data } = await insightsApi.alerts()
+    auth.refreshAgeDays()
+    feedingGuide.value = getFeedingGuidance(auth.daysSinceBirth)
+    const { data } = await recordsApi.getHome()
+    setLastFeeding(data.lastFeeding)
+    overview.value = data.overview || {}
+    activeSleep.value = data.activeSleep
     alerts.value = data.alerts || []
   } catch {
-    alerts.value = []
+    /* ignore */
   } finally {
-    loadingAlerts.value = false
+    loading.value = false
   }
 }
 
 function openAnomaly() {
   showAnomaly.value = true
-  loadAlerts()
+  loadSnapshot()
 }
 
 function goHome() {
@@ -43,9 +56,7 @@ function goHome() {
   router.push({ name: 'home' })
 }
 
-onMounted(() => {
-  auth.refreshAgeDays()
-})
+onMounted(loadSnapshot)
 </script>
 
 <template>
@@ -58,6 +69,17 @@ onMounted(() => {
       </div>
       <ThemeToggle />
     </header>
+
+    <div v-if="!loading" class="px-4 mb-3">
+      <MomentCard
+        :status="status"
+        :active-sleep="activeSleep"
+        :overview="overview"
+        :feeding-hint="feedingGuide.hint"
+        :alerts="alerts"
+      />
+    </div>
+    <van-loading v-else class="flex justify-center py-6" />
 
     <div class="night-grid flex-1">
       <button type="button" class="night-tile btn-action btn-action--milk" @click="showFeeding = true">
@@ -84,17 +106,17 @@ onMounted(() => {
       </button>
     </div>
 
-    <FeedingForm v-model:show="showFeeding" @saved="showSuccessToast('已记录')" />
-    <DiaperForm v-model:show="showDiaper" @saved="showSuccessToast('已记录')" />
-    <PumpForm v-model:show="showPump" @saved="showSuccessToast('已记录')" />
-    <TemperatureForm v-model:show="showTemp" @saved="() => { showSuccessToast('体温已记'); loadAlerts() }" />
+    <FeedingForm v-model:show="showFeeding" @saved="() => { showSuccessToast('已记录'); loadSnapshot() }" />
+    <DiaperForm v-model:show="showDiaper" @saved="() => { showSuccessToast('已记录'); loadSnapshot() }" />
+    <PumpForm v-model:show="showPump" @saved="() => { showSuccessToast('已记录'); loadSnapshot() }" />
+    <TemperatureForm v-model:show="showTemp" @saved="() => { showSuccessToast('体温已记'); loadSnapshot() }" />
 
     <van-popup v-model:show="showAnomaly" position="bottom" round :style="{ maxHeight: '75vh' }">
       <div class="p-5 pb-8 safe-bottom bg-warm">
         <h2 class="text-lg font-bold text-center text-cocoa mb-1">异常与提示</h2>
         <p class="text-xs font-semibold text-muted text-center mb-4">轻提示仅供参考，不替代就医判断</p>
 
-        <van-loading v-if="loadingAlerts" class="flex justify-center py-6" />
+        <van-loading v-if="loading" class="flex justify-center py-6" />
         <div v-else-if="!alerts.length" class="card card--soft py-6 text-center text-sm font-medium text-cocoa-secondary mb-4">
           当前没有异常提示
         </div>
@@ -131,7 +153,7 @@ onMounted(() => {
 
 <style scoped>
 .night-header {
-  padding: 2.5rem 1.25rem 1rem;
+  padding: 1.75rem 1.25rem 0.75rem;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -145,7 +167,7 @@ onMounted(() => {
 }
 .night-header__name {
   margin-top: 0.35rem;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 800;
   color: var(--app-cocoa);
   letter-spacing: -0.02em;
@@ -164,7 +186,7 @@ onMounted(() => {
   align-content: stretch;
 }
 .night-tile {
-  min-height: min(42vw, 11.5rem);
+  min-height: min(38vw, 10.5rem);
   border-radius: 1.5rem;
   display: flex;
   flex-direction: column;
