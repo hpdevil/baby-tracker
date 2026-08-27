@@ -50,6 +50,7 @@
 
   --app-shadow: rgba(61, 46, 34, 0.08);
   --app-shell-max: 430px;
+  --font-display: 'Outfit', ui-rounded, system-ui, sans-serif;
 }
 
 :root.dark {
@@ -229,49 +230,69 @@ html, body {
 /* 首页头部 */
 .home-header {
   position: relative;
-  padding: 3rem 1rem 1.75rem;
-  border-radius: 0 0 1.75rem 1.75rem;
+  padding: 1.35rem 1rem 1rem;
+  border-radius: 0 0 1.5rem 1.5rem;
   background: linear-gradient(145deg, var(--app-tea) 0%, color-mix(in srgb, var(--app-tea-dark) 70%, var(--app-tea)) 100%);
 }
 @media (min-width: 768px) {
-  .home-header { padding: 3rem 1.5rem 2rem; }
+  .home-header { padding: 1.5rem 1.5rem 1.1rem; }
 }
-.home-header__badge {
-  display: inline-flex;
+.home-header__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+.home-header__age {
+  display: flex;
   align-items: baseline;
-  gap: 0.35rem;
-  font-size: 1.125rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--app-cocoa);
-  background: color-mix(in srgb, var(--app-surface) 75%, transparent);
-  padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  margin-bottom: 0.65rem;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--app-cocoa) 8%, transparent);
+  gap: 0.2rem;
+  line-height: 1;
+  min-width: 0;
 }
-.home-header__badge-num {
-  font-size: 1.5rem;
+.home-header__age-pre,
+.home-header__age-suf {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--app-cocoa) 75%, transparent);
+}
+.home-header__age-num {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 12vw, 3.25rem);
   font-weight: 900;
-  tabular-nums: true;
+  letter-spacing: -0.04em;
+  color: var(--app-cocoa);
   font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+  transform: translateY(0.06em);
+}
+.home-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding-bottom: 0.15rem;
 }
 .home-header__name {
-  font-size: 1.75rem;
+  font-size: 1.375rem;
   font-weight: 800;
   color: var(--app-cocoa);
   letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 .home-header__meta {
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--app-cocoa-secondary);
-  margin-top: 0.375rem;
+  margin-top: 0.2rem;
+  opacity: 0.9;
 }
 
 /* 此刻 */
 .moment-card {
-  padding: 1.1rem 1.15rem 1rem;
+  padding: 1rem 1rem 0.9rem;
   border-radius: 1.35rem;
   background: var(--app-surface);
   border: 1px solid var(--app-border);
@@ -295,19 +316,168 @@ html, body {
 .moment-card--clickable:active {
   filter: brightness(0.98);
 }
+.moment-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
 .moment-card__label {
   font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: var(--app-muted);
-  margin-bottom: 0.45rem;
 }
+.moment-card__badge {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
+  color: var(--app-cocoa-secondary);
+}
+.moment-card__badge--sleep {
+  background: color-mix(in srgb, var(--app-btn-sleep) 70%, var(--app-surface));
+  color: var(--app-btn-sleep-text);
+}
+.moment-card__badge--awake {
+  background: color-mix(in srgb, var(--app-status-warn-bg) 80%, var(--app-surface));
+  color: var(--app-status-warn);
+}
+.moment-card__badge--manual {
+  background: color-mix(in srgb, var(--app-btn-sleep) 85%, var(--app-surface));
+  color: var(--app-btn-sleep-text);
+}
+.moment-card__hero {
+  margin-bottom: 0.75rem;
+}
+.moment-card__hero-value {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 8vw, 2.125rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--app-cocoa);
+  font-variant-numeric: tabular-nums;
+}
+.moment-card__hero-sub {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--app-muted);
+}
+.moment-card__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+.moment-card__metric {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--app-tea) 35%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+}
+.moment-card__metric-label {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--app-muted);
+  margin-bottom: 0.2rem;
+}
+.moment-card__metric-value {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--app-cocoa);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.moment-card__metric-sub {
+  margin-top: 0.15rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--app-btn-milk-text);
+}
+.moment-card__signal {
+  margin-bottom: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.moment-card__signal--ok {
+  background: color-mix(in srgb, var(--app-status-safe-bg) 70%, var(--app-surface));
+  color: var(--app-status-safe);
+}
+.moment-card__signal--warn {
+  background: color-mix(in srgb, var(--app-status-warn-bg) 75%, var(--app-surface));
+  color: var(--app-status-warn);
+}
+.moment-card__signal--alert {
+  background: color-mix(in srgb, var(--app-status-alert-bg) 75%, var(--app-surface));
+  color: var(--app-status-alert);
+}
+.moment-card__signal--neutral {
+  background: color-mix(in srgb, var(--app-tea) 45%, var(--app-surface));
+  color: var(--app-cocoa-secondary);
+}
+.moment-card__today {
+  padding-top: 0.55rem;
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+}
+.moment-card__today-feed {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.35rem;
+}
+.moment-card__today-num {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--app-btn-milk-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.moment-card__today-unit {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--app-btn-milk-text);
+  opacity: 0.85;
+}
+.moment-card__today-caption {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--app-muted);
+  margin-left: 0.15rem;
+}
+.moment-card__today-extra {
+  margin-top: 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--app-cocoa-secondary);
+  line-height: 1.45;
+}
+.moment-card__action {
+  margin-top: 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  color: var(--app-btn-sleep-text);
+  text-align: center;
+}
+
+/* legacy moment-card classes kept for other views if any */
 .moment-card__primary {
   font-size: 1.25rem;
   font-weight: 800;
   color: var(--app-cocoa);
   line-height: 1.3;
-  letter-spacing: -0.01em;
 }
 .moment-card__feed {
   margin-top: 0.45rem;
@@ -342,13 +512,6 @@ html, body {
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--app-cocoa-secondary);
-  letter-spacing: 0.01em;
-}
-.moment-card__action {
-  margin-top: 0.45rem;
-  font-size: 0.6875rem;
-  font-weight: 800;
-  color: var(--app-btn-sleep-text);
 }
 
 /* 软提醒条 */

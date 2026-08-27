@@ -201,12 +201,18 @@ onMounted(async () => {
 <template>
   <div class="pb-4">
     <header class="home-header">
-      <div class="absolute top-10 right-4 md:right-6 flex items-center gap-2">
-        <button type="button" class="settings-btn" @click="router.push({ name: 'night' })">夜间</button>
-        <button type="button" class="settings-btn" @click="showSettings = true">设置</button>
-        <ThemeToggle />
+      <div class="home-header__row">
+        <div class="home-header__age" aria-label="出生天数">
+          <span class="home-header__age-pre">出生第</span>
+          <span class="home-header__age-num">{{ auth.daysSinceBirth }}</span>
+          <span class="home-header__age-suf">天</span>
+        </div>
+        <div class="home-header__actions">
+          <button type="button" class="settings-btn" @click="router.push({ name: 'night' })">夜间</button>
+          <button type="button" class="settings-btn" @click="showSettings = true">设置</button>
+          <ThemeToggle />
+        </div>
       </div>
-      <div class="home-header__badge">出生第 <span class="home-header__badge-num">{{ auth.daysSinceBirth }}</span> 天</div>
       <div class="home-header__name">{{ auth.babyName }}</div>
       <div class="home-header__meta">记录者 · {{ auth.memberRole }}</div>
     </header>

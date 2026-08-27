@@ -12,7 +12,10 @@ const props = defineProps({
     type: Object,
     default: () => ({
       feedingTotalMl: 0,
+      feedingEstimatedMl: 0,
       poopCount: 0,
+      spitCount: 0,
+      spitTotalMl: 0,
       sleepMinutes: 0,
       estimatedSleepMinutes: null,
       sleepSoFarMinutes: null,
@@ -64,6 +67,16 @@ function formatDuration(minutes) {
   const total = Math.floor(minutes)
   const h = Math.floor(total / 60)
   const m = total % 60
+  if (h && m) return `${h}h${m}m`
+  if (h) return `${h}h`
+  return `${m}m`
+}
+
+function formatDurationLong(minutes) {
+  if (minutes == null || minutes < 0) return ''
+  const total = Math.floor(minutes)
+  const h = Math.floor(total / 60)
+  const m = total % 60
   if (h && m) return `${h}小时${m}分`
   if (h) return `${h}小时`
   return `${m}分`
@@ -84,110 +97,108 @@ const sleepElapsedMinutes = computed(() => {
   return Math.max(0, dayjs().diff(dayjs(props.activeSleep.start_time), 'minute'))
 })
 
-const primaryLine = computed(() => {
+const sleepSoFarMinutes = computed(
+  () => props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
+)
+
+const sleepBlock = computed(() => {
   void nowTick.value
   if (props.activeSleep) {
-    const elapsed = formatDuration(sleepElapsedMinutes.value)
-    return elapsed ? `正在睡觉 · 已睡 ${elapsed}` : '正在睡觉'
+    const elapsed = sleepElapsedMinutes.value
+    return {
+      badge: '手记睡眠',
+      badgeMode: 'manual',
+      headline: formatDurationLong(elapsed) || '进行中',
+      sub: '正在睡觉',
+    }
   }
 
-  const soFar = props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
-  const soFarLabel = formatDuration(soFar)
-  // Prefer API currentState; if missing (main / older backend), derive from last signals (+60/+25).
+  const soFar = sleepSoFarMinutes.value
+  const soFarShort = formatDuration(soFar)
+  const soFarLong = formatDurationLong(soFar)
   const resolved = resolveMomentSleepState(props.overview, nowTick.value)
   const isAwake = resolved.state === 'awake'
+  const awakeShort = formatDuration(resolved.awakeMinutes)
+  const awakeLong = formatDurationLong(resolved.awakeMinutes)
 
   if (isAwake) {
-    const awake = formatDuration(resolved.awakeMinutes)
-    if (awake && soFarLabel) return `清醒中 · 已醒 ${awake} · 今日已睡约 ${soFarLabel}（估算）`
-    if (awake) return `清醒中 · 已醒 ${awake}`
-    return soFarLabel ? `清醒中 · 今日已睡约 ${soFarLabel}（估算）` : '清醒中'
+    return {
+      badge: '清醒中',
+      badgeMode: 'awake',
+      headline: awakeLong || '刚醒',
+      sub: soFarLong ? `今日已睡约 ${soFarLong}` : '估算睡眠累计',
+    }
   }
 
-  // estimated sleep (not manually timing) — never force 清醒中 when state is sleep/unknown-derived-asleep
-  if (soFarLabel) return `估算睡眠中 · 今日已睡约 ${soFarLabel}`
-  const manual = props.overview.sleepMinutes || 0
-  if (manual > 0) return `估算睡眠中 · 今日睡眠 ${formatDuration(manual)}`
-  return '估算睡眠中'
-})
-
-const recommendLine = computed(() => {
-  const label = props.overview.recommendedSleepLabel || '按日龄'
-  const source = props.overview.recommendedSleepSource || 'AAP/NSF'
-  if (props.overview.recommendedSleepHours) {
-    return `建议全天睡眠 ${props.overview.recommendedSleepHours}（${label} · ${source}）`
+  return {
+    badge: '估算睡眠',
+    badgeMode: 'sleep',
+    headline: soFarLong || '—',
+    sub: soFarShort ? '今日累计（估算）' : '等待更多记录',
   }
-  if (props.overview.recommendedSleepMin != null) {
-    const a = Math.round(props.overview.recommendedSleepMin / 60)
-    const b = Math.round(props.overview.recommendedSleepMax / 60)
-    return `建议全天睡眠 ${a}–${b} 小时（${label} · ${source}）`
-  }
-  const g = getSleepGuidance(auth.daysSinceBirth)
-  return `建议全天睡眠 ${g.totalHours}（按日龄 · AAP/NSF）`
 })
 
-const progressLine = computed(() => {
-  if (props.activeSleep) return null
-  const soFar = props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
-  if (soFar == null || props.overview.recommendedSleepMin == null) return null
-  const minH = Math.round(props.overview.recommendedSleepMin / 60)
-  const maxH = Math.round(props.overview.recommendedSleepMax / 60)
-  return `已睡约 ${formatDuration(soFar)}，对照建议全天 ${minH}–${maxH} 小时`
-})
-
-const sleepTip = computed(() => {
-  if (props.activeSleep) return null
-  return props.overview.sleepTip || null
-})
-
-const feedLine = computed(() => {
+const lastFeed = computed(() => {
   void nowTick.value
   const clock = formatClock(props.overview.lastFeedingAt) || props.status.lastTime
-  if (props.status.deltaHours == null && !clock) {
-    return '还没有喂奶记录'
-  }
-  const parts = []
-  if (clock) parts.push(`上次喂奶 ${clock}`)
-  if (props.status.deltaHours != null) {
-    const mins = Math.round(props.status.deltaHours * 60)
-    parts.push(`距上次 ${formatDuration(mins)}`)
-  }
-  return parts.join(' · ')
+  const ago =
+    props.status.deltaHours != null
+      ? formatDuration(Math.round(props.status.deltaHours * 60))
+      : null
+  return { clock, ago }
 })
 
-const diaperLine = computed(() => {
-  const clock = formatClock(props.overview.lastDiaperAt)
-  return clock ? `上次尿布 ${clock}` : '还没有尿布记录'
-})
+const lastDiaper = computed(() => ({
+  clock: formatClock(props.overview.lastDiaperAt),
+}))
 
-const growthLine = computed(() => {
-  const w = props.overview.latestWeight
-  const h = props.overview.latestHeight
-  if (w == null && h == null) return null
-  const bits = []
-  if (w != null) bits.push(`${w}kg`)
-  if (h != null) bits.push(`${h}cm`)
-  return `最新身高体重 ${bits.join(' / ')}`
-})
-
-const statusLine = computed(() => {
+const signal = computed(() => {
   if (props.activeSleep) {
     const g = getSleepGuidance(auth.daysSinceBirth)
-    return `状态平稳 · 参考清醒间隔 ${g.wakeWindow}`
+    return { level: 'neutral', text: `状态平稳 · 参考清醒间隔 ${g.wakeWindow}` }
   }
-  if (props.status.level === 'green') return '状态平稳，可留意饥饿信号'
-  if (props.status.level === 'yellow') return props.status.message?.split('。')[0] || '进入喂养窗口期'
-  if (props.status.level === 'red') return props.status.message?.split('。')[0] || '建议尽快喂养'
-  if (props.feedingHint) return props.feedingHint
-  return props.status.message?.split('。')[0] || ''
+  if (props.status.level === 'red') {
+    return {
+      level: 'alert',
+      text: props.status.message?.split('。')[0] || '建议尽快喂养',
+    }
+  }
+  if (props.status.level === 'yellow') {
+    return {
+      level: 'warn',
+      text: props.status.message?.split('。')[0] || '进入喂养窗口期',
+    }
+  }
+  if (props.overview.sleepTip) {
+    return { level: 'warn', text: props.overview.sleepTip }
+  }
+  if (props.status.level === 'green') {
+    return { level: 'ok', text: '状态平稳，可留意饥饿信号' }
+  }
+  if (props.feedingHint) return { level: 'neutral', text: props.feedingHint }
+  const msg = props.status.message?.split('。')[0]
+  return msg ? { level: 'neutral', text: msg } : null
 })
 
-const overviewBits = computed(() => {
-  const bits = [`喂奶 ${props.overview.feedingTotalMl || 0}ml`, `臭臭 ${props.overview.poopCount || 0}次`]
-  if (props.overview.feedingEstimatedMl > 0) bits[0] = `喂奶 ${props.overview.feedingTotalMl || 0}ml（含估算）`
-  bits.push(`吐奶 ${props.overview.spitCount || 0}次 · ${props.overview.spitTotalMl || 0}ml`)
+const todayFeed = computed(() => ({
+  total: props.overview.feedingTotalMl || 0,
+  hasEstimate: (props.overview.feedingEstimatedMl || 0) > 0,
+}))
+
+const todayExtras = computed(() => {
+  const bits = [`臭臭 ${props.overview.poopCount || 0}次`]
+  if (props.overview.spitCount > 0 || props.overview.spitTotalMl > 0) {
+    bits.push(`吐奶 ${props.overview.spitCount || 0}次 · ${props.overview.spitTotalMl || 0}ml`)
+  }
   if (props.overview.lastTemp != null) bits.push(`体温 ${props.overview.lastTemp}°`)
   return bits.join(' · ')
+})
+
+const cardTone = computed(() => {
+  if (props.activeSleep) return 'sleep'
+  if (props.status.level === 'red') return 'alert'
+  if (props.status.level === 'yellow' || props.overview.sleepTip) return 'warn'
+  return 'default'
 })
 </script>
 
@@ -195,23 +206,61 @@ const overviewBits = computed(() => {
   <div
     class="moment-card"
     :class="{
-      'moment-card--sleep': activeSleep,
-      'moment-card--warn': !activeSleep && (status.level === 'yellow' || !!sleepTip),
-      'moment-card--alert': !activeSleep && status.level === 'red',
+      'moment-card--sleep': cardTone === 'sleep',
+      'moment-card--warn': cardTone === 'warn',
+      'moment-card--alert': cardTone === 'alert',
       'moment-card--clickable': activeSleep,
     }"
     @click="activeSleep && emit('end-sleep')"
   >
-    <div class="moment-card__label">此刻</div>
-    <div class="moment-card__primary">{{ primaryLine }}</div>
-    <div class="moment-card__feed moment-card__meta">{{ recommendLine }}</div>
-    <div v-if="progressLine" class="moment-card__feed moment-card__meta">{{ progressLine }}</div>
-    <div class="moment-card__feed">{{ feedLine }}</div>
-    <div class="moment-card__feed moment-card__meta">{{ diaperLine }}</div>
-    <div v-if="growthLine" class="moment-card__feed moment-card__meta">{{ growthLine }}</div>
-    <p v-if="sleepTip" class="moment-card__tip">{{ sleepTip }}</p>
-    <p v-if="statusLine" class="moment-card__status">{{ statusLine }}</p>
-    <div class="moment-card__stats">今日 · {{ overviewBits }}</div>
+    <div class="moment-card__head">
+      <span class="moment-card__label">此刻</span>
+      <span
+        class="moment-card__badge"
+        :class="`moment-card__badge--${sleepBlock.badgeMode}`"
+      >
+        {{ sleepBlock.badge }}
+      </span>
+    </div>
+
+    <div class="moment-card__hero">
+      <div class="moment-card__hero-value">{{ sleepBlock.headline }}</div>
+      <div class="moment-card__hero-sub">{{ sleepBlock.sub }}</div>
+    </div>
+
+    <div class="moment-card__grid">
+      <div class="moment-card__metric">
+        <div class="moment-card__metric-label">上次喂奶</div>
+        <div class="moment-card__metric-value">{{ lastFeed.clock || '—' }}</div>
+        <div v-if="lastFeed.ago" class="moment-card__metric-sub">距上次 {{ lastFeed.ago }}</div>
+        <div v-else-if="!lastFeed.clock" class="moment-card__metric-sub">还没有记录</div>
+      </div>
+      <div class="moment-card__metric">
+        <div class="moment-card__metric-label">上次尿布</div>
+        <div class="moment-card__metric-value">{{ lastDiaper.clock || '—' }}</div>
+        <div v-if="!lastDiaper.clock" class="moment-card__metric-sub">还没有记录</div>
+      </div>
+    </div>
+
+    <div
+      v-if="signal?.text"
+      class="moment-card__signal"
+      :class="signal.level ? `moment-card__signal--${signal.level}` : ''"
+    >
+      {{ signal.text }}
+    </div>
+
+    <div class="moment-card__today">
+      <div class="moment-card__today-feed">
+        <span class="moment-card__today-num">{{ todayFeed.total }}</span>
+        <span class="moment-card__today-unit">ml</span>
+        <span class="moment-card__today-caption">
+          今日喂奶<span v-if="todayFeed.hasEstimate">（含估算）</span>
+        </span>
+      </div>
+      <div v-if="todayExtras" class="moment-card__today-extra">{{ todayExtras }}</div>
+    </div>
+
     <div v-if="activeSleep" class="moment-card__action">点击结束睡眠</div>
   </div>
 </template>
