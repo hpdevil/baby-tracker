@@ -54,6 +54,7 @@ const SCHEMA = `
     amount REAL,
     duration INTEGER,
     remark TEXT,
+    formula_region TEXT,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
@@ -246,6 +247,7 @@ function runMigrations(db) {
     "ALTER TABLE medicine_plans ADD COLUMN frequency TEXT NOT NULL DEFAULT 'daily'",
     "ALTER TABLE medicine_plans ADD COLUMN frequency_params TEXT NOT NULL DEFAULT '{}'",
     'ALTER TABLE medicine_plans ADD COLUMN notes TEXT',
+    'ALTER TABLE feeding_records ADD COLUMN formula_region TEXT',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }

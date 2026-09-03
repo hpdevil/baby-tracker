@@ -8,6 +8,7 @@ import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
 import {
   FEEDING_TYPE_LABELS,
   isValidFeedingType,
+  normalizeFormulaRegion,
 } from '../lib/feedingTypes.js'
 
 const router = Router()
@@ -39,6 +40,7 @@ router.get('/last', (req, res) => {
       amount: last.amount,
       duration: last.duration,
       remark: last.remark,
+      formulaRegion: last.formula_region || null,
     },
     deltaHours: Math.round(deltaHours * 10) / 10,
     reminder,
@@ -63,7 +65,7 @@ router.get('/today', (req, res) => {
 })
 
 router.post('/', async (req, res) => {
-  const { timestamp, type, amount, duration, remark } = req.body
+  const { timestamp, type, amount, duration, remark, formulaRegion } = req.body
 
   if (!type) {
     return res.status(400).json({ error: '请填写喂奶时间和类型' })
@@ -76,10 +78,12 @@ router.post('/', async (req, res) => {
   const ts = requireRecordTimestamp(req, res, timestamp)
   if (!ts) return
 
+  const region = normalizeFormulaRegion(type, formulaRegion)
+
   const result = db
     .prepare(
-      `INSERT INTO feeding_records (family_id, member_id, timestamp, type, amount, duration, remark)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO feeding_records (family_id, member_id, timestamp, type, amount, duration, remark, formula_region)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       req.family.id,
@@ -88,17 +92,22 @@ router.post('/', async (req, res) => {
       type,
       amount ?? null,
       duration ?? null,
-      remark ?? null
+      remark ?? null,
+      region
     )
 
   const record = db
     .prepare('SELECT * FROM feeding_records WHERE id = ?')
     .get(result.lastInsertRowid)
 
+  const regionTag =
+    type === 'hydrolyzed_formula' && region
+      ? `·${region === 'cn' ? '国' : '港'}`
+      : ''
   const summary =
     type === 'breast_milk'
       ? `母乳亲喂 ${duration ? duration + '分钟' : ''}${remark ? ' · ' + remark : ''}`
-      : `${TYPE_LABELS[type]} ${amount}ml${remark ? ' · ' + remark : ''}`
+      : `${TYPE_LABELS[type]}${regionTag} ${amount}ml${remark ? ' · ' + remark : ''}`
 
   notifyNewRecord(req.family.baby_name, req.member.role, '喂奶', summary, req.family).catch(console.error)
 
@@ -111,7 +120,7 @@ router.put('/:id', (req, res) => {
     .get(req.params.id, req.family.id)
   if (!existing) return res.status(404).json({ error: '记录不存在' })
 
-  const { timestamp, type, amount, duration, remark } = req.body
+  const { timestamp, type, amount, duration, remark, formulaRegion } = req.body
   const nextType = type || existing.type
   if (!isValidFeedingType(nextType)) {
     return res.status(400).json({ error: '无效的喂奶类型' })
@@ -124,8 +133,13 @@ router.put('/:id', (req, res) => {
     nextTs = ts
   }
 
+  const nextRegion =
+    formulaRegion !== undefined
+      ? normalizeFormulaRegion(nextType, formulaRegion)
+      : normalizeFormulaRegion(nextType, existing.formula_region)
+
   db.prepare(
-    `UPDATE feeding_records SET timestamp = ?, type = ?, amount = ?, duration = ?, remark = ?
+    `UPDATE feeding_records SET timestamp = ?, type = ?, amount = ?, duration = ?, remark = ?, formula_region = ?
      WHERE id = ?`
   ).run(
     nextTs,
@@ -133,6 +147,7 @@ router.put('/:id', (req, res) => {
     amount !== undefined ? amount : existing.amount,
     duration !== undefined ? duration : existing.duration,
     remark !== undefined ? remark : existing.remark,
+    nextRegion,
     existing.id
   )
 

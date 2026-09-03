@@ -4,6 +4,7 @@ import { showConfirmDialog, showToast } from 'vant'
 import dayjs from 'dayjs'
 import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi, spitApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
+import { FORMULA_REGION_LABELS } from '../lib/feedingTypes'
 import { SLEEP_POSITIONS } from '../data/guidance'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { useAuthStore } from '../stores/auth'
@@ -122,6 +123,11 @@ function formatItem(item) {
   const remark = displayRemark(item)
   if (item.record_type === 'feeding') {
     const label = TYPE_LABELS[item.type] || '喂奶'
+    const region =
+      item.type === 'hydrolyzed_formula' && item.formulaRegion
+        ? FORMULA_REGION_LABELS[item.formulaRegion] || item.formulaRegion
+        : ''
+    const name = region ? `${label}·${region}` : label
     let detail
     if (item.type === 'breast_milk') {
       if (item.amount > 0) {
@@ -141,14 +147,14 @@ function formatItem(item) {
     } else {
       detail = `${item.amount || 0}ml`
     }
-    return { type: 'feeding', title: `${label} · ${detail}`, remark, time: item.timestamp }
+    return { type: 'feeding', title: `${name} · ${detail}`, remark, time: item.timestamp }
   }
   if (item.record_type === 'diaper') {
     const map = { pee: '小便', poop: '大便', both: '大小便' }
     const extra = [item.color, item.texture].filter(Boolean).join(' · ')
     return {
       type: 'diaper',
-      title: `换尿布 · ${map[item.type]}${extra ? ' · ' + extra : ''}`,
+      title: `${map[item.type]}${extra ? ' · ' + extra : ''}`,
       remark,
       time: item.timestamp,
     }

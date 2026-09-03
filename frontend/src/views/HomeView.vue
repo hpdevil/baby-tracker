@@ -192,16 +192,12 @@ onMounted(async () => {
           <span class="home-header__age-suf">天</span>
         </div>
         <div class="home-header__actions">
-          <div class="home-header__actions-row">
-            <button type="button" class="home-header__chip" @click="showSettings = true">设置</button>
-            <ThemeToggle chip />
-          </div>
-          <div class="home-header__actions-row">
-            <button type="button" class="home-header__chip home-header__chip--accent" @click="router.push({ name: 'tips' })">
-              参考
-            </button>
-            <button type="button" class="home-header__chip" @click="router.push({ name: 'night' })">简易</button>
-          </div>
+          <button type="button" class="home-header__chip" @click="showSettings = true">设置</button>
+          <ThemeToggle chip />
+          <button type="button" class="home-header__chip home-header__chip--accent" @click="router.push({ name: 'tips' })">
+            参考
+          </button>
+          <button type="button" class="home-header__chip" @click="router.push({ name: 'night' })">简易</button>
         </div>
       </div>
       <div class="home-header__name">{{ auth.babyName }}</div>

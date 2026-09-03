@@ -6,7 +6,7 @@ import html2canvas from 'html2canvas'
 import { showFailToast, showSuccessToast, showLoadingToast, closeToast } from 'vant'
 import { familyApi } from '../api'
 import PageHeader from '../components/PageHeader.vue'
-import { TYPE_LABELS_EXPORT as TYPE_LABEL } from '../lib/feedingTypes'
+import { TYPE_LABELS_EXPORT as TYPE_LABEL, FORMULA_REGION_LABELS } from '../lib/feedingTypes'
 
 const router = useRouter()
 
@@ -53,7 +53,13 @@ function buildCsvRows(data) {
   const rows = [['时间', '类别', '内容', '数值', '备注']]
 
   for (const f of data.feeding || []) {
-    const content = TYPE_LABEL[f.type] || f.type
+    let content = TYPE_LABEL[f.type] || f.type
+    if (f.type === 'hydrolyzed_formula') {
+      const region = f.formula_region || f.formulaRegion
+      if (region && FORMULA_REGION_LABELS[region]) {
+        content = `${content}·${FORMULA_REGION_LABELS[region]}`
+      }
+    }
     let value = ''
     if (f.type === 'breast_milk') {
       value = f.duration != null ? `${f.duration}分` : ''
@@ -414,7 +420,9 @@ async function exportLongImage() {
             <tbody>
               <tr v-for="(f, i) in report.feeding" :key="'feed-' + i" class="border-b border-border-soft/60">
                 <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(f.timestamp).format('M/D HH:mm') }}</td>
-                <td class="py-1.5 pr-2">{{ TYPE_LABEL[f.type] || f.type }}</td>
+                <td class="py-1.5 pr-2">
+                  {{ TYPE_LABEL[f.type] || f.type }}<template v-if="f.type === 'hydrolyzed_formula' && (f.formula_region || f.formulaRegion)">·{{ FORMULA_REGION_LABELS[f.formula_region || f.formulaRegion] }}</template>
+                </td>
                 <td class="py-1.5">
                   <template v-if="f.type === 'breast_milk'">{{ f.duration ? f.duration + ' 分' : (f.remark || '亲喂') }}</template>
                   <template v-else>{{ f.amount != null ? f.amount + ' ml' : '—' }}</template>

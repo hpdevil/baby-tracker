@@ -23,7 +23,7 @@ import {
   compareFeedingToday,
   TEMP_REF,
 } from '../data/guidance'
-import { TYPE_LABELS } from '../lib/feedingTypes'
+import { TYPE_LABELS, STATS_FEEDING_KEYS, STATS_FEEDING_LABELS } from '../lib/feedingTypes'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler)
 
@@ -72,7 +72,7 @@ function formatSleepShort(minutes) {
   return h ? `${h}h${m ? m + 'm' : ''}` : `${m}m`
 }
 
-const FEEDING_TYPE_KEYS = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
+const FEEDING_TYPE_KEYS = STATS_FEEDING_KEYS
 
 const avgFeeding = computed(() => {
   const d = feeding.value.data.filter((x) => x.totalMl > 0)
@@ -158,7 +158,8 @@ const feedingTypeColors = computed(() => ({
   breast_milk: theme.isDark ? '#8EC4B8' : '#1F6B5C',
   formula: theme.isDark ? '#E8B090' : '#8B4518',
   pumped_milk: theme.isDark ? '#CE93D8' : '#6A1B9A',
-  hydrolyzed_formula: theme.isDark ? '#90CAF9' : '#1565C0',
+  hydrolyzed_hk: theme.isDark ? '#90CAF9' : '#1565C0',
+  hydrolyzed_cn: theme.isDark ? '#EF9A9A' : '#C62828',
 }))
 
 const feedingTypeChart = computed(() => {
@@ -166,7 +167,7 @@ const feedingTypeChart = computed(() => {
   return {
     labels,
     datasets: FEEDING_TYPE_KEYS.map((key) => ({
-      label: TYPE_LABELS[key],
+      label: STATS_FEEDING_LABELS[key] || TYPE_LABELS[key],
       data: feedingTypes.value.data.map((d) => d.byType?.[key]?.totalMl || 0),
       backgroundColor: feedingTypeColors.value[key],
       stack: 'ml',
@@ -607,7 +608,7 @@ onMounted(loadStats)
           <p class="stat-card__ref">每日各类型计量合计（ml）· 堆叠柱状图</p>
           <div v-if="feedingTypes.totals" class="flex flex-wrap gap-2 mb-2 text-[10px] font-bold text-cocoa">
             <span v-for="key in FEEDING_TYPE_KEYS" :key="key" class="px-2 py-0.5 rounded-full bg-surface border border-border-soft tabular-nums">
-              {{ TYPE_LABELS[key] }} {{ feedingTypes.totals[key]?.totalMl || 0 }} ml
+              {{ STATS_FEEDING_LABELS[key] || TYPE_LABELS[key] }} {{ feedingTypes.totals[key]?.totalMl || 0 }} ml
             </span>
           </div>
           <div class="stat-card__chart">

@@ -33,6 +33,23 @@ export function isValidFeedingType(type) {
   return FEEDING_TYPES.includes(type)
 }
 
+/** @typedef {'hk'|'cn'} FormulaRegion */
+export const FORMULA_REGIONS = Object.freeze(['hk', 'cn'])
+export const FORMULA_REGION_LABELS = Object.freeze({
+  hk: '港',
+  cn: '国',
+})
+
+export function normalizeFormulaRegion(type, region) {
+  if (type !== 'hydrolyzed_formula') return null
+  if (region === 'cn' || region === 'hk') return region
+  return 'hk'
+}
+
+export function isValidFormulaRegion(region) {
+  return region == null || FORMULA_REGIONS.includes(region)
+}
+
 export function feedingThresholdHours(type) {
   return FEEDING_THRESHOLDS[type] ?? 4
 }

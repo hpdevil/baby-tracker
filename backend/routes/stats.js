@@ -74,42 +74,55 @@ router.get('/feeding-types', (req, res) => {
   const labels = dateRange(days)
   const startDate = labels[0]
   const age = ageDays(req.family.birth_date)
-  const types = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
 
   const feedRows = db
     .prepare(
-      `SELECT date(timestamp) as d, type, amount, duration
+      `SELECT date(timestamp) as d, type, amount, duration, formula_region
        FROM feeding_records
        WHERE family_id = ? AND date(timestamp) >= ?`
     )
     .all(req.family.id, startDate)
 
+  const chartKeys = [
+    'breast_milk',
+    'formula',
+    'pumped_milk',
+    'hydrolyzed_hk',
+    'hydrolyzed_cn',
+  ]
+
+  function chartKey(r) {
+    if (r.type !== 'hydrolyzed_formula') return r.type
+    return r.formula_region === 'cn' ? 'hydrolyzed_cn' : 'hydrolyzed_hk'
+  }
+
   const map = {}
-  const totals = Object.fromEntries(types.map((t) => [t, { count: 0, totalMl: 0 }]))
+  const totals = Object.fromEntries(chartKeys.map((t) => [t, { count: 0, totalMl: 0 }]))
 
   for (const r of feedRows) {
+    const key = chartKey(r)
     if (!map[r.d]) {
-      map[r.d] = Object.fromEntries(types.map((t) => [t, { count: 0, totalMl: 0 }]))
+      map[r.d] = Object.fromEntries(chartKeys.map((t) => [t, { count: 0, totalMl: 0 }]))
     }
     const vol = feedingVolumeMl(r, age)
-    const bucket = map[r.d][r.type]
+    const bucket = map[r.d][key]
     if (bucket) {
       bucket.count += 1
       bucket.totalMl += vol.ml
     }
-    if (totals[r.type]) {
-      totals[r.type].count += 1
-      totals[r.type].totalMl += vol.ml
+    if (totals[key]) {
+      totals[key].count += 1
+      totals[key].totalMl += vol.ml
     }
   }
 
   const data = labels.map((d) => ({
     date: d,
     label: dayjs(d).format('M/D'),
-    byType: map[d] || Object.fromEntries(types.map((t) => [t, { count: 0, totalMl: 0 }])),
+    byType: map[d] || Object.fromEntries(chartKeys.map((t) => [t, { count: 0, totalMl: 0 }])),
   }))
 
-  res.json({ days, data, totals })
+  res.json({ days, data, totals, keys: chartKeys })
 })
 
 router.get('/diaper', (req, res) => {

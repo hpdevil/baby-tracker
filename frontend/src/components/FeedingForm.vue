@@ -10,6 +10,7 @@ import { getFeedingGuidance } from '../data/guidance'
 import { useAuthStore } from '../stores/auth'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { FORMULA_REGION_LABELS } from '../lib/feedingTypes'
 
 const auth = useAuthStore()
 const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
@@ -24,6 +25,7 @@ const form = ref({
   type: 'formula',
   amount: '',
   remark: '',
+  formulaRegion: 'hk',
   timestamp: new Date(),
 })
 
@@ -37,6 +39,7 @@ const timerRunning = ref(false)
 let timerInterval = null
 
 const isBreast = computed(() => form.value.type === 'breast_milk')
+const isHydrolyzed = computed(() => form.value.type === 'hydrolyzed_formula')
 const showAmount = computed(() => !isBreast.value)
 const isEdit = computed(() => !!props.editRecord?.id)
 
@@ -74,6 +77,7 @@ function resetForm() {
       type: r.type || 'formula',
       amount: r.amount != null ? String(r.amount) : '',
       remark: r.remark || '',
+      formulaRegion: r.formulaRegion || r.formula_region || 'hk',
       timestamp: ts.toDate(),
     }
     activeSide.value = 'left'
@@ -95,7 +99,7 @@ function resetForm() {
     return
   }
   const now = new Date()
-  form.value = { type: 'formula', amount: '', remark: '', timestamp: now }
+  form.value = { type: 'formula', amount: '', remark: '', formulaRegion: 'hk', timestamp: now }
   activeSide.value = 'left'
   sideTimes.value = { left: 0, right: 0 }
   manualMinutes.value = { left: '', right: '' }
@@ -147,6 +151,17 @@ function setManualPreset(side, mins) {
   sideTimes.value[side] = mins * 60
 }
 
+function onPickType(t) {
+  form.value.type = t
+  if (t === 'breast_milk') {
+    form.value.amount = ''
+    stopTimer()
+  }
+  if (t === 'hydrolyzed_formula' && !form.value.formulaRegion) {
+    form.value.formulaRegion = 'hk'
+  }
+}
+
 function buildBreastRemark() {
   const parts = []
   if (leftMinutes.value > 0) parts.push(`左侧${leftMinutes.value}分钟`)
@@ -188,6 +203,7 @@ async function submit() {
       remark: isBreast.value
         ? buildBreastRemark() || form.value.remark || null
         : form.value.remark || null,
+      formulaRegion: isHydrolyzed.value ? form.value.formulaRegion || 'hk' : null,
     }
     const { data } = isEdit.value
       ? await feedingApi.update(props.editRecord.id, payload)
@@ -227,9 +243,25 @@ onUnmounted(stopTimer)
             type="button"
             class="py-4 rounded-xl text-sm font-bold btn-chip min-h-14"
             :class="{ 'btn-chip--active': form.type === t }"
-            @click="form.type = t; if (t === 'breast_milk') form.amount = ''; stopTimer()"
+            @click="onPickType(t)"
           >
             {{ TYPE_LABELS[t] }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="isHydrolyzed" class="mb-4">
+        <label class="label-text mb-2 block">奶粉地区</label>
+        <div class="flex gap-2">
+          <button
+            v-for="r in ['hk', 'cn']"
+            :key="r"
+            type="button"
+            class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip min-h-12"
+            :class="{ 'btn-chip--active': form.formulaRegion === r }"
+            @click="form.formulaRegion = r"
+          >
+            {{ FORMULA_REGION_LABELS[r] }}版
           </button>
         </div>
       </div>
