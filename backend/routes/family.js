@@ -175,8 +175,10 @@ router.get('/doctor-export', (req, res) => {
 
   const diaperRows = db
     .prepare(
-      `SELECT type FROM diaper_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
+      `SELECT timestamp, type, remark
+       FROM diaper_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
     )
     .all(familyId, from, to)
 
@@ -261,6 +263,7 @@ router.get('/doctor-export', (req, res) => {
       material_normal: !!r.material_normal,
     })),
     diet: dietRows,
+    diaper: diaperRows,
     diaperSummary,
   })
 })

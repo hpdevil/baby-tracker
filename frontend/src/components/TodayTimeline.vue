@@ -76,6 +76,23 @@ const removeApi = {
 
 const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine', 'spit'])
 
+function roleBadge(role) {
+  const raw = String(role || '').trim()
+  if (!raw) return ''
+  const map = {
+    妈妈: '妈',
+    爸爸: '爸',
+    姥姥: '姥',
+    姥爷: '爷',
+    奶奶: '奶',
+    爷爷: '爷',
+    月嫂: '嫂',
+    保姆: '嫂',
+  }
+  if (map[raw]) return map[raw]
+  return raw.length <= 2 ? raw : raw.slice(0, 1)
+}
+
 function shiftDay(delta) {
   const next = dayjs(props.viewDate).add(delta, 'day').format('YYYY-MM-DD')
   if (next < minViewDate.value || next > todayStr.value) return
@@ -258,7 +275,12 @@ async function onDelete(item) {
             @click="onEdit(item)"
           >
             <div class="type-dot self-stretch" :class="`type-dot--${view.type}`" />
-            <div class="shrink-0 max-w-[42%] min-w-0">
+            <span
+              v-if="roleBadge(item.memberRole)"
+              class="timeline-role-badge"
+              :title="item.memberRole"
+            >{{ roleBadge(item.memberRole) }}</span>
+            <div class="shrink-0 max-w-[38%] min-w-0">
               <div class="text-sm font-semibold text-cocoa truncate">{{ view.title }}</div>
             </div>
             <div class="flex-1 min-w-0 px-2">

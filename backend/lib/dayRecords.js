@@ -6,6 +6,15 @@ import {
 } from '../services/sleepEstimate.js'
 import { feedingVolumeMl, estimateBreastMl } from '../lib/breastMilkEstimate.js'
 
+function withMemberRole(row) {
+  if (!row) return row
+  const { member_role, ...rest } = row
+  return {
+    ...rest,
+    memberRole: member_role || null,
+  }
+}
+
 /** @param {{ id: number, birth_date: string }} family */
 export function buildDayPayload(family, day) {
   const familyId = family.id
@@ -15,76 +24,109 @@ export function buildDayPayload(family, day) {
 
   const feedings = db
     .prepare(
-      `SELECT id, timestamp, type, amount, duration, remark, 'feeding' as record_type
-       FROM feeding_records WHERE family_id = ? AND date(timestamp) = ?`
+      `SELECT f.id, f.timestamp, f.type, f.amount, f.duration, f.remark,
+              m.role as member_role, 'feeding' as record_type
+       FROM feeding_records f
+       LEFT JOIN members m ON f.member_id = m.id
+       WHERE f.family_id = ? AND date(f.timestamp) = ?`
     )
     .all(familyId, day)
     .map((r) => {
-      const vol = feedingVolumeMl(r, ageDays)
+      const row = withMemberRole(r)
+      const vol = feedingVolumeMl(row, ageDays)
       const estimatedMl =
-        r.type === 'breast_milk' && !(r.amount > 0) && r.duration
-          ? estimateBreastMl(r.duration, ageDays)
+        row.type === 'breast_milk' && !(row.amount > 0) && row.duration
+          ? estimateBreastMl(row.duration, ageDays)
           : null
-      return { ...r, estimatedMl, volumeMl: vol.ml, volumeEstimated: vol.estimated }
+      return { ...row, estimatedMl, volumeMl: vol.ml, volumeEstimated: vol.estimated }
     })
 
   const diapers = db
     .prepare(
-      `SELECT id, timestamp, type, color, texture, remark, 'diaper' as record_type
-       FROM diaper_records WHERE family_id = ? AND date(timestamp) = ?`
+      `SELECT d.id, d.timestamp, d.type, d.color, d.texture, d.remark,
+              m.role as member_role, 'diaper' as record_type
+       FROM diaper_records d
+       LEFT JOIN members m ON d.member_id = m.id
+       WHERE d.family_id = ? AND date(d.timestamp) = ?`
     )
     .all(familyId, day)
+    .map(withMemberRole)
 
   const sleeps = db
     .prepare(
-      `SELECT id, start_time as timestamp, duration, position, 'sleep' as record_type
-       FROM sleep_records WHERE family_id = ? AND date(start_time) = ?`
+      `SELECT s.id, s.start_time as timestamp, s.duration, s.position,
+              m.role as member_role, 'sleep' as record_type
+       FROM sleep_records s
+       LEFT JOIN members m ON s.member_id = m.id
+       WHERE s.family_id = ? AND date(s.start_time) = ?`
     )
     .all(familyId, day)
+    .map(withMemberRole)
 
   const temperatures = db
     .prepare(
-      `SELECT id, timestamp, value, method, remark, 'temperature' as record_type
-       FROM temperature_records WHERE family_id = ? AND date(timestamp) = ?`
+      `SELECT t.id, t.timestamp, t.value, t.method, t.remark,
+              m.role as member_role, 'temperature' as record_type
+       FROM temperature_records t
+       LEFT JOIN members m ON t.member_id = m.id
+       WHERE t.family_id = ? AND date(t.timestamp) = ?`
     )
     .all(familyId, day)
+    .map(withMemberRole)
 
   const pumpings = db
     .prepare(
-      `SELECT id, timestamp, amount_left, amount_right, amount_total, duration, remark, 'pumping' as record_type
-       FROM pumping_records WHERE family_id = ? AND date(timestamp) = ?`
+      `SELECT p.id, p.timestamp, p.amount_left, p.amount_right, p.amount_total, p.duration, p.remark,
+              m.role as member_role, 'pumping' as record_type
+       FROM pumping_records p
+       LEFT JOIN members m ON p.member_id = m.id
+       WHERE p.family_id = ? AND date(p.timestamp) = ?`
     )
     .all(familyId, day)
+    .map(withMemberRole)
 
   const medicines = db
     .prepare(
-      `SELECT id, timestamp, name, category, dose, remark, 'medicine' as record_type
-       FROM medicine_records WHERE family_id = ? AND date(timestamp) = ?`
+      `SELECT med.id, med.timestamp, med.name, med.category, med.dose, med.remark,
+              m.role as member_role, 'medicine' as record_type
+       FROM medicine_records med
+       LEFT JOIN members m ON med.member_id = m.id
+       WHERE med.family_id = ? AND date(med.timestamp) = ?`
     )
     .all(familyId, day)
+    .map(withMemberRole)
 
   const awakes = db
     .prepare(
-      `SELECT id, timestamp, remark, 'awake' as record_type
-       FROM awake_records WHERE family_id = ? AND date(timestamp) = ?`
+      `SELECT a.id, a.timestamp, a.remark,
+              m.role as member_role, 'awake' as record_type
+       FROM awake_records a
+       LEFT JOIN members m ON a.member_id = m.id
+       WHERE a.family_id = ? AND date(a.timestamp) = ?`
     )
     .all(familyId, day)
+    .map(withMemberRole)
 
   const spits = db
     .prepare(
-      `SELECT id, timestamp, amount, overflow, projectile, nose, calm_after, material_normal, remark,
-              'spit' as record_type
-       FROM spit_records WHERE family_id = ? AND date(timestamp) = ?`
+      `SELECT s.id, s.timestamp, s.amount, s.overflow, s.projectile, s.nose, s.calm_after, s.material_normal, s.remark,
+              m.role as member_role, 'spit' as record_type
+       FROM spit_records s
+       LEFT JOIN members m ON s.member_id = m.id
+       WHERE s.family_id = ? AND date(s.timestamp) = ?`
     )
     .all(familyId, day)
-    .map((r) => ({
-      ...r,
-      overflow: !!r.overflow,
-      projectile: !!r.projectile,
-      nose: !!r.nose,
-      calm_after: !!r.calm_after,
-      material_normal: !!r.material_normal,
-    }))
+    .map((r) => {
+      const row = withMemberRole(r)
+      return {
+        ...row,
+        overflow: !!row.overflow,
+        projectile: !!row.projectile,
+        nose: !!row.nose,
+        calm_after: !!row.calm_after,
+        material_normal: !!row.material_normal,
+      }
+    })
 
   const timeline = [
     ...feedings,

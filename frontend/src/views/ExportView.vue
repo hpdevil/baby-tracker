@@ -2,18 +2,29 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
-import { showFailToast } from 'vant'
+import html2canvas from 'html2canvas'
+import { showFailToast, showSuccessToast, showLoadingToast, closeToast } from 'vant'
 import { familyApi } from '../api'
 import PageHeader from '../components/PageHeader.vue'
+import { TYPE_LABELS_EXPORT as TYPE_LABEL } from '../lib/feedingTypes'
 
 const router = useRouter()
 
-const from = ref(dayjs().subtract(6, 'day').format('YYYY-MM-DD'))
+const from = ref(dayjs().subtract(2, 'day').format('YYYY-MM-DD'))
 const to = ref(dayjs().format('YYYY-MM-DD'))
+const rangePreset = ref(3)
 const loading = ref(false)
+const exportingImage = ref(false)
 const report = ref(null)
+const reportCard = ref(null)
 
-import { TYPE_LABELS_EXPORT as TYPE_LABEL } from '../lib/feedingTypes'
+const DIAPER_LABEL = { pee: '小便', poop: '大便', both: '都有' }
+
+function setRangeDays(days) {
+  rangePreset.value = days
+  to.value = dayjs().format('YYYY-MM-DD')
+  from.value = dayjs().subtract(days - 1, 'day').format('YYYY-MM-DD')
+}
 
 async function load() {
   loading.value = true
@@ -31,6 +42,172 @@ async function load() {
 function printReport() {
   window.print()
 }
+
+function csvEscape(value) {
+  const s = value == null ? '' : String(value)
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`
+  return s
+}
+
+function buildCsvRows(data) {
+  const rows = [['时间', '类别', '内容', '数值', '备注']]
+
+  for (const f of data.feeding || []) {
+    const content = TYPE_LABEL[f.type] || f.type
+    let value = ''
+    if (f.type === 'breast_milk') {
+      value = f.duration != null ? `${f.duration}分` : ''
+    } else if (f.amount != null) {
+      value = `${f.amount}ml`
+    }
+    rows.push([
+      dayjs(f.timestamp).format('YYYY-MM-DD HH:mm'),
+      '喂奶',
+      content,
+      value,
+      f.remark || '',
+    ])
+  }
+
+  for (const d of data.diaper || []) {
+    rows.push([
+      dayjs(d.timestamp).format('YYYY-MM-DD HH:mm'),
+      '尿布',
+      DIAPER_LABEL[d.type] || d.type,
+      '',
+      d.remark || '',
+    ])
+  }
+
+  for (const t of data.temperature || []) {
+    rows.push([
+      dayjs(t.timestamp).format('YYYY-MM-DD HH:mm'),
+      '体温',
+      t.method || '腋温',
+      t.value != null ? `${t.value}°C` : '',
+      t.remark || '',
+    ])
+  }
+
+  for (const m of data.medicine || []) {
+    rows.push([
+      dayjs(m.timestamp).format('YYYY-MM-DD HH:mm'),
+      '用药',
+      m.name,
+      m.dose || '',
+      m.remark || '',
+    ])
+  }
+
+  for (const s of data.spit || []) {
+    rows.push([
+      dayjs(s.timestamp).format('YYYY-MM-DD HH:mm'),
+      '吐奶',
+      '',
+      s.amount != null ? `${s.amount}ml` : '',
+      s.remark || '',
+    ])
+  }
+
+  for (const d of data.diet || []) {
+    const amount =
+      d.amount != null ? `${d.amount}${d.unit || ''}` : ''
+    rows.push([
+      dayjs(d.timestamp).format('YYYY-MM-DD HH:mm'),
+      '饮食',
+      d.food,
+      amount,
+      d.remark || '',
+    ])
+  }
+
+  for (const g of data.growth || []) {
+    const parts = []
+    if (g.weight != null) parts.push(`${g.weight}kg`)
+    if (g.height != null) parts.push(`${g.height}cm`)
+    rows.push([
+      g.record_date,
+      '成长',
+      '体重/身长',
+      parts.join(' / '),
+      g.remark || '',
+    ])
+  }
+
+  rows.sort((a, b) => {
+    if (a[0] === '时间') return -1
+    if (b[0] === '时间') return 1
+    return String(a[0]).localeCompare(String(b[0]))
+  })
+
+  return rows
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+async function shareOrDownload(blob, filename, title) {
+  const file = new File([blob], filename, { type: blob.type })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title })
+      return
+    } catch (err) {
+      if (err?.name === 'AbortError') return
+    }
+  }
+  downloadBlob(blob, filename)
+}
+
+async function exportCsv() {
+  if (!report.value) return
+  try {
+    const rows = buildCsvRows(report.value)
+    const body = rows.map((r) => r.map(csvEscape).join(',')).join('\n')
+    const bom = '\uFEFF'
+    const blob = new Blob([bom + body], { type: 'text/csv;charset=utf-8' })
+    const name = `${report.value.baby.name}-就诊记录-${report.value.range.from}_${report.value.range.to}.csv`
+    await shareOrDownload(blob, name, '就诊记录 CSV')
+    showSuccessToast('CSV 已准备好')
+  } catch (err) {
+    showFailToast(err.message || '导出 CSV 失败')
+  }
+}
+
+async function exportLongImage() {
+  if (!report.value || !reportCard.value) return
+  exportingImage.value = true
+  showLoadingToast({ message: '生成长图…', forbidClick: true, duration: 0 })
+  try {
+    const canvas = await html2canvas(reportCard.value, {
+      backgroundColor: '#FDFBF7',
+      scale: Math.min(2, window.devicePixelRatio || 2),
+      useCORS: true,
+      logging: false,
+    })
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('生成图片失败'))), 'image/png')
+    })
+    const name = `${report.value.baby.name}-就诊摘要-${report.value.range.from}_${report.value.range.to}.png`
+    await shareOrDownload(blob, name, '就诊摘要长图')
+    closeToast()
+    showSuccessToast('长图已准备好')
+  } catch (err) {
+    closeToast()
+    showFailToast(err.message || '生成长图失败')
+  } finally {
+    exportingImage.value = false
+  }
+}
 </script>
 
 <template>
@@ -39,28 +216,71 @@ function printReport() {
       <PageHeader title="导出给医生" />
       <div class="px-4 md:px-6 space-y-3 mb-4">
         <p class="text-xs font-medium text-muted leading-relaxed">
-          选择日期范围后生成简洁摘要，可打印或系统对话框存为 PDF。
+          默认近 3 天，适合门诊发给医生。可导出长图、CSV 总表，或打印存 PDF。
         </p>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
+            :class="{ 'btn-chip--active': rangePreset === 3 }"
+            @click="setRangeDays(3)"
+          >
+            近 3 天
+          </button>
+          <button
+            type="button"
+            class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
+            :class="{ 'btn-chip--active': rangePreset === 7 }"
+            @click="setRangeDays(7)"
+          >
+            近 7 天
+          </button>
+        </div>
         <div class="card p-4 grid grid-cols-2 gap-3">
           <label class="block">
             <span class="text-xs font-bold text-muted">开始</span>
-            <input v-model="from" type="date" class="mt-1 w-full py-2.5 px-3 rounded-xl border border-border-soft bg-surface font-semibold text-cocoa" />
+            <input
+              v-model="from"
+              type="date"
+              class="mt-1 w-full py-2.5 px-3 rounded-xl border border-border-soft bg-surface font-semibold text-cocoa"
+              @change="rangePreset = 0"
+            />
           </label>
           <label class="block">
             <span class="text-xs font-bold text-muted">结束</span>
-            <input v-model="to" type="date" class="mt-1 w-full py-2.5 px-3 rounded-xl border border-border-soft bg-surface font-semibold text-cocoa" />
+            <input
+              v-model="to"
+              type="date"
+              class="mt-1 w-full py-2.5 px-3 rounded-xl border border-border-soft bg-surface font-semibold text-cocoa"
+              @change="rangePreset = 0"
+            />
           </label>
         </div>
-        <div class="flex gap-2">
-          <van-button block round class="!h-11 !font-bold" type="primary" :loading="loading" @click="load">生成</van-button>
-          <van-button block round class="!h-11 !font-bold" :disabled="!report" @click="printReport">打印</van-button>
+        <van-button block round class="!h-11 !font-bold" type="primary" :loading="loading" @click="load">生成</van-button>
+        <div class="grid grid-cols-3 gap-2">
+          <van-button
+            block
+            round
+            class="!h-11 !font-bold !text-xs"
+            :disabled="!report"
+            :loading="exportingImage"
+            @click="exportLongImage"
+          >
+            长图
+          </van-button>
+          <van-button block round class="!h-11 !font-bold !text-xs" :disabled="!report" @click="exportCsv">
+            CSV
+          </van-button>
+          <van-button block round class="!h-11 !font-bold !text-xs" :disabled="!report" @click="printReport">
+            打印
+          </van-button>
         </div>
         <button type="button" class="w-full py-2 text-sm font-bold text-btn-milk-text" @click="router.back()">返回</button>
       </div>
     </div>
 
     <div v-if="report" class="print-area px-4 md:px-6">
-      <div class="card p-5 print:shadow-none print:border-0">
+      <div ref="reportCard" class="card p-5 print:shadow-none print:border-0 bg-surface">
         <h1 class="text-xl font-extrabold text-cocoa">{{ report.baby.name }} · 就诊摘要</h1>
         <p class="text-xs font-semibold text-muted mt-1">
           {{ report.range.from }} ~ {{ report.range.to }} · 截止日龄约 {{ report.baby.ageDaysAtEnd }} 天 ·
@@ -150,7 +370,7 @@ function printReport() {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(s, i) in report.spit" :key="i" class="border-b border-border-soft/60">
+              <tr v-for="(s, i) in report.spit" :key="'spit-' + i" class="border-b border-border-soft/60">
                 <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(s.timestamp).format('M/D HH:mm') }}</td>
                 <td class="py-1.5 pr-2 tabular-nums">{{ s.amount }}</td>
                 <td class="py-1.5">{{ s.remark || '—' }}</td>
@@ -170,7 +390,7 @@ function printReport() {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(d, i) in report.diet" :key="i" class="border-b border-border-soft/60">
+              <tr v-for="(d, i) in report.diet" :key="'diet-' + i" class="border-b border-border-soft/60">
                 <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(d.timestamp).format('M/D HH:mm') }}</td>
                 <td class="py-1.5 pr-2">{{ d.food }}</td>
                 <td class="py-1.5 tabular-nums">
@@ -182,7 +402,7 @@ function printReport() {
         </template>
 
         <template v-if="report.feeding.length">
-          <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">喂奶明细（节选）</h2>
+          <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">喂奶明细</h2>
           <table class="w-full text-xs font-medium text-cocoa">
             <thead>
               <tr class="text-left text-muted border-b border-border-soft">
@@ -192,7 +412,7 @@ function printReport() {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(f, i) in report.feeding" :key="i" class="border-b border-border-soft/60">
+              <tr v-for="(f, i) in report.feeding" :key="'feed-' + i" class="border-b border-border-soft/60">
                 <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(f.timestamp).format('M/D HH:mm') }}</td>
                 <td class="py-1.5 pr-2">{{ TYPE_LABEL[f.type] || f.type }}</td>
                 <td class="py-1.5">
