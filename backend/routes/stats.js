@@ -357,6 +357,8 @@ router.get('/pumping', (req, res) => {
     .prepare(
       `SELECT date(timestamp) as d,
               SUM(COALESCE(amount_total, 0)) as total_ml,
+              SUM(COALESCE(amount_left, 0)) as left_ml,
+              SUM(COALESCE(amount_right, 0)) as right_ml,
               COUNT(*) as count
        FROM pumping_records
        WHERE family_id = ? AND date(timestamp) >= ?
@@ -369,10 +371,23 @@ router.get('/pumping', (req, res) => {
     date: d,
     label: dayjs(d).format('M/D'),
     totalMl: map[d]?.total_ml || 0,
+    leftMl: map[d]?.left_ml || 0,
+    rightMl: map[d]?.right_ml || 0,
     count: map[d]?.count || 0,
   }))
 
-  res.json({ days, data })
+  const leftMl = data.reduce((s, d) => s + d.leftMl, 0)
+  const rightMl = data.reduce((s, d) => s + d.rightMl, 0)
+  const sideTotal = leftMl + rightMl
+  const totals = {
+    totalMl: data.reduce((s, d) => s + d.totalMl, 0),
+    leftMl,
+    rightMl,
+    leftPct: sideTotal > 0 ? Math.round((leftMl / sideTotal) * 1000) / 10 : null,
+    rightPct: sideTotal > 0 ? Math.round((rightMl / sideTotal) * 1000) / 10 : null,
+  }
+
+  res.json({ days, data, totals })
 })
 
 router.get('/spit', (req, res) => {

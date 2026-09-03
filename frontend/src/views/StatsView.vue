@@ -45,7 +45,7 @@ const diaper = ref({ data: [] })
 const sleep = ref({ data: [], reference: null })
 const spit = ref({ data: [] })
 const temperature = ref({ data: [], reference: TEMP_REF })
-const pumping = ref({ data: [] })
+const pumping = ref({ data: [], totals: null })
 const growth = ref({
   records: [],
   series: [],
@@ -281,6 +281,49 @@ const pumpingChart = computed(() => {
   }
 })
 
+const pumpingSideChart = computed(() => {
+  const labels = pumping.value.data.map((d) => d.label)
+  const leftColor = theme.isDark ? '#CE93D8' : '#6A1B9A'
+  const rightColor = theme.isDark ? '#80CBC4' : '#00796B'
+  return {
+    labels,
+    datasets: [
+      {
+        label: '左侧 ml',
+        data: pumping.value.data.map((d) => d.leftMl || 0),
+        backgroundColor: leftColor,
+        stack: 'side',
+        borderRadius: 4,
+      },
+      {
+        label: '右侧 ml',
+        data: pumping.value.data.map((d) => d.rightMl || 0),
+        backgroundColor: rightColor,
+        stack: 'side',
+        borderRadius: 4,
+      },
+    ],
+  }
+})
+
+const pumpingSideOptions = computed(() => ({
+  ...commonOptions.value,
+  plugins: {
+    ...commonOptions.value.plugins,
+    legend: {
+      display: true,
+      labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
+    },
+  },
+  scales: {
+    ...commonOptions.value.scales,
+    x: { ...commonOptions.value.scales.x, stacked: true },
+    y: { ...commonOptions.value.scales.y, stacked: true },
+  },
+}))
+
+const pumpingSideTotals = computed(() => pumping.value.totals || null)
+
 const spitChart = computed(() => {
   const labels = spit.value.data.map((d) => d.label)
   return {
@@ -461,7 +504,7 @@ async function loadCharts() {
     diaper.value = { data: d.data.data }
     sleep.value = { data: s.data.data, reference: s.data.reference }
     temperature.value = { data: t.data.data, reference: t.data.reference }
-    pumping.value = { data: p.data.data }
+    pumping.value = { data: p.data.data, totals: p.data.totals || null }
     growth.value = g.data
     spit.value = { data: sp.data.data }
     chartsReady.value = true
@@ -624,6 +667,36 @@ onMounted(loadStats)
           <p class="stat-card__ref">每日泵出总量（ml）</p>
           <div class="stat-card__chart">
             <Line :data="pumpingChart" :options="feedingLegend" />
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <h3 class="stat-card__title">泵奶左右比例</h3>
+          <p class="stat-card__ref">按日左右侧计量堆叠 · 仅统计有分侧记录的量</p>
+          <div v-if="pumpingSideTotals && (pumpingSideTotals.leftMl > 0 || pumpingSideTotals.rightMl > 0)" class="mb-3">
+            <div class="flex justify-between text-[11px] font-bold text-cocoa mb-1.5">
+              <span>左 {{ pumpingSideTotals.leftMl }} ml · {{ pumpingSideTotals.leftPct ?? 0 }}%</span>
+              <span>右 {{ pumpingSideTotals.rightMl }} ml · {{ pumpingSideTotals.rightPct ?? 0 }}%</span>
+            </div>
+            <div class="h-2.5 rounded-full overflow-hidden flex bg-surface border border-border-soft">
+              <div
+                class="h-full"
+                :style="{
+                  width: `${pumpingSideTotals.leftPct || 0}%`,
+                  background: theme.isDark ? '#CE93D8' : '#6A1B9A',
+                }"
+              />
+              <div
+                class="h-full"
+                :style="{
+                  width: `${pumpingSideTotals.rightPct || 0}%`,
+                  background: theme.isDark ? '#80CBC4' : '#00796B',
+                }"
+              />
+            </div>
+          </div>
+          <div class="stat-card__chart">
+            <Bar :data="pumpingSideChart" :options="pumpingSideOptions" />
           </div>
         </div>
 

@@ -122,7 +122,10 @@ function displayRemark(item) {
 function formatItem(item) {
   const remark = displayRemark(item)
   if (item.record_type === 'feeding') {
-    const label = TYPE_LABELS[item.type] || '喂奶'
+    const label =
+      item.type === 'hydrolyzed_formula'
+        ? '深度'
+        : TYPE_LABELS[item.type] || '喂奶'
     const region =
       item.type === 'hydrolyzed_formula' && item.formulaRegion
         ? FORMULA_REGION_LABELS[item.formulaRegion] || item.formulaRegion
@@ -174,14 +177,15 @@ function formatItem(item) {
     }
   }
   if (item.record_type === 'pumping') {
-    const parts = []
-    if (item.amount_left) parts.push(`左${item.amount_left}`)
-    if (item.amount_right) parts.push(`右${item.amount_right}`)
-    const detail = parts.length ? parts.join('/') : `${item.amount_total || 0}ml`
+    const total = item.amount_total || 0
+    const sides = []
+    if (item.amount_left) sides.push(`左${item.amount_left}`)
+    if (item.amount_right) sides.push(`右${item.amount_right}`)
+    const sideText = sides.join('/')
     return {
       type: 'pumping',
-      title: `泵奶 · ${detail}${parts.length ? ` · 共${item.amount_total}ml` : ''}`,
-      remark,
+      title: `泵 · ${total}ml`,
+      remark: [sideText, remark].filter(Boolean).join(' · '),
       time: item.timestamp,
     }
   }
