@@ -17,6 +17,7 @@ import {
   Swipe,
   SwipeItem,
   Loading,
+  Slider,
   setToastDefaultOptions,
 } from 'vant'
 import 'vant/lib/index.css'
@@ -65,5 +66,6 @@ app.use(PickerGroup)
 app.use(Swipe)
 app.use(SwipeItem)
 app.use(Loading)
+app.use(Slider)
 
 app.mount('#app')

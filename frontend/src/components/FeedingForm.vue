@@ -286,7 +286,7 @@ onUnmounted(stopTimer)
           </button>
         </div>
         <div v-if="isMixRegion" class="mt-4 px-1">
-          <div class="flex justify-between text-xs font-bold text-cocoa mb-2">
+          <div class="flex justify-between text-xs font-bold text-cocoa mb-3">
             <span>港 {{ form.formulaMixHkPct }}%</span>
             <span>国 {{ mixCnPct }}%</span>
           </div>
@@ -295,6 +295,8 @@ onUnmounted(stopTimer)
             :min="0"
             :max="100"
             :step="10"
+            bar-height="6px"
+            :button-size="24"
             active-color="var(--app-btn-milk-text)"
             inactive-color="var(--app-border)"
           />
