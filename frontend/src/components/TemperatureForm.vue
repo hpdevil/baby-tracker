@@ -3,8 +3,7 @@ import { ref, watch, computed } from 'vue'
 import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { temperatureApi } from '../api'
-import { getTempGuidance, tempStatus } from '../data/guidance'
-import GuidanceHint from './GuidanceHint.vue'
+import { tempStatus } from '../data/guidance'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
 
@@ -23,8 +22,6 @@ const methods = [
   { key: 'ear', label: '耳温' },
   { key: 'forehead', label: '额温' },
 ]
-
-const tempGuide = getTempGuidance()
 
 watch(() => props.show, (v) => {
   if (!v) return
@@ -75,8 +72,7 @@ async function submit() {
 <template>
   <van-popup :show="show" position="bottom" round :style="{ maxHeight: '85vh' }" @update:show="emit('update:show', $event)">
     <div class="p-5 pb-8 safe-bottom bg-warm">
-      <h2 class="text-lg font-bold text-center mb-2 text-cocoa">{{ isEdit ? '编辑体温' : '体温记录' }}</h2>
-      <GuidanceHint :text="tempGuide.hint" source="参考标准" class="mb-4" />
+      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">{{ isEdit ? '编辑体温' : '体温记录' }}</h2>
 
       <div class="mb-4">
         <label class="label-text mb-2 block">体温 °C</label>

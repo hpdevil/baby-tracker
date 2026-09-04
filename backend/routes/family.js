@@ -139,7 +139,7 @@ router.get('/doctor-export', (req, res) => {
 
   const feedings = db
     .prepare(
-      `SELECT timestamp, type, amount, duration, remark, formula_region
+      `SELECT timestamp, type, amount, duration, remark, formula_region, formula_mix_hk_pct
        FROM feeding_records
        WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
        ORDER BY timestamp ASC`

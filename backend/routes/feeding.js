@@ -9,6 +9,8 @@ import {
   FEEDING_TYPE_LABELS,
   isValidFeedingType,
   normalizeFormulaRegion,
+  normalizeFormulaMixHkPct,
+  formulaRegionNotifyTag,
 } from '../lib/feedingTypes.js'
 
 const router = Router()
@@ -41,6 +43,7 @@ router.get('/last', (req, res) => {
       duration: last.duration,
       remark: last.remark,
       formulaRegion: last.formula_region || null,
+      formulaMixHkPct: last.formula_mix_hk_pct ?? null,
     },
     deltaHours: Math.round(deltaHours * 10) / 10,
     reminder,
@@ -65,7 +68,7 @@ router.get('/today', (req, res) => {
 })
 
 router.post('/', async (req, res) => {
-  const { timestamp, type, amount, duration, remark, formulaRegion } = req.body
+  const { timestamp, type, amount, duration, remark, formulaRegion, formulaMixHkPct } = req.body
 
   if (!type) {
     return res.status(400).json({ error: '请填写喂奶时间和类型' })
@@ -79,11 +82,12 @@ router.post('/', async (req, res) => {
   if (!ts) return
 
   const region = normalizeFormulaRegion(type, formulaRegion)
+  const mixPct = normalizeFormulaMixHkPct(region, formulaMixHkPct)
 
   const result = db
     .prepare(
-      `INSERT INTO feeding_records (family_id, member_id, timestamp, type, amount, duration, remark, formula_region)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO feeding_records (family_id, member_id, timestamp, type, amount, duration, remark, formula_region, formula_mix_hk_pct)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       req.family.id,
@@ -93,17 +97,15 @@ router.post('/', async (req, res) => {
       amount ?? null,
       duration ?? null,
       remark ?? null,
-      region
+      region,
+      mixPct
     )
 
   const record = db
     .prepare('SELECT * FROM feeding_records WHERE id = ?')
     .get(result.lastInsertRowid)
 
-  const regionTag =
-    type === 'hydrolyzed_formula' && region
-      ? `·${region === 'cn' ? '国' : '港'}`
-      : ''
+  const regionTag = type === 'hydrolyzed_formula' ? formulaRegionNotifyTag(region, mixPct) : ''
   const summary =
     type === 'breast_milk'
       ? `母乳亲喂 ${duration ? duration + '分钟' : ''}${remark ? ' · ' + remark : ''}`
@@ -120,7 +122,7 @@ router.put('/:id', (req, res) => {
     .get(req.params.id, req.family.id)
   if (!existing) return res.status(404).json({ error: '记录不存在' })
 
-  const { timestamp, type, amount, duration, remark, formulaRegion } = req.body
+  const { timestamp, type, amount, duration, remark, formulaRegion, formulaMixHkPct } = req.body
   const nextType = type || existing.type
   if (!isValidFeedingType(nextType)) {
     return res.status(400).json({ error: '无效的喂奶类型' })
@@ -138,8 +140,16 @@ router.put('/:id', (req, res) => {
       ? normalizeFormulaRegion(nextType, formulaRegion)
       : normalizeFormulaRegion(nextType, existing.formula_region)
 
+  const nextMixPct =
+    formulaMixHkPct !== undefined || formulaRegion !== undefined || type !== undefined
+      ? normalizeFormulaMixHkPct(
+          nextRegion,
+          formulaMixHkPct !== undefined ? formulaMixHkPct : existing.formula_mix_hk_pct
+        )
+      : normalizeFormulaMixHkPct(nextRegion, existing.formula_mix_hk_pct)
+
   db.prepare(
-    `UPDATE feeding_records SET timestamp = ?, type = ?, amount = ?, duration = ?, remark = ?, formula_region = ?
+    `UPDATE feeding_records SET timestamp = ?, type = ?, amount = ?, duration = ?, remark = ?, formula_region = ?, formula_mix_hk_pct = ?
      WHERE id = ?`
   ).run(
     nextTs,
@@ -148,6 +158,7 @@ router.put('/:id', (req, res) => {
     duration !== undefined ? duration : existing.duration,
     remark !== undefined ? remark : existing.remark,
     nextRegion,
+    nextMixPct,
     existing.id
   )
 

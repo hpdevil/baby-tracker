@@ -3,7 +3,6 @@ import { ref, watch, computed } from 'vue'
 import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { medicineApi } from '../api'
-import GuidanceHint from './GuidanceHint.vue'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
 
@@ -68,8 +67,7 @@ async function submit() {
 <template>
   <van-popup :show="show" position="bottom" round :style="{ maxHeight: '85vh' }" @update:show="emit('update:show', $event)">
     <div class="p-5 pb-8 safe-bottom bg-warm">
-      <h2 class="text-lg font-bold text-center mb-2 text-cocoa">{{ isEdit ? '编辑临时用药' : '临时用药' }}</h2>
-      <GuidanceHint text="单次临时记录，与「用药计划」打卡分开。维生素 D 等可快速点选；剂量请遵医嘱。" source="仅供参考" class="mb-4" />
+      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">{{ isEdit ? '编辑临时用药' : '临时用药' }}</h2>
 
       <div class="mb-3">
         <label class="label-text mb-2 block">类型</label>

@@ -3,7 +3,6 @@ import { ref, watch, computed } from 'vue'
 import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { pumpingApi } from '../api'
-import GuidanceHint from './GuidanceHint.vue'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
 
@@ -72,8 +71,7 @@ async function submit() {
 <template>
   <van-popup :show="show" position="bottom" round :style="{ maxHeight: '85vh' }" @update:show="emit('update:show', $event)">
     <div class="p-5 pb-8 safe-bottom bg-warm">
-      <h2 class="text-lg font-bold text-center mb-2 text-cocoa">{{ isEdit ? '编辑泵奶' : '泵奶记录' }}</h2>
-      <GuidanceHint text="左右分别记录，或只填总量。泵出的奶可冷藏后瓶喂。" source="新生儿期实用" class="mb-4" />
+      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">{{ isEdit ? '编辑泵奶' : '泵奶记录' }}</h2>
 
       <div class="grid grid-cols-2 gap-3 mb-3">
         <div>

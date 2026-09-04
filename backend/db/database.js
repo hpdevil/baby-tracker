@@ -55,6 +55,7 @@ const SCHEMA = `
     duration INTEGER,
     remark TEXT,
     formula_region TEXT,
+    formula_mix_hk_pct INTEGER,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
@@ -248,6 +249,7 @@ function runMigrations(db) {
     "ALTER TABLE medicine_plans ADD COLUMN frequency_params TEXT NOT NULL DEFAULT '{}'",
     'ALTER TABLE medicine_plans ADD COLUMN notes TEXT',
     'ALTER TABLE feeding_records ADD COLUMN formula_region TEXT',
+    'ALTER TABLE feeding_records ADD COLUMN formula_mix_hk_pct INTEGER',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }

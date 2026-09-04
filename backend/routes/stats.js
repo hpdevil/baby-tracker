@@ -77,7 +77,7 @@ router.get('/feeding-types', (req, res) => {
 
   const feedRows = db
     .prepare(
-      `SELECT date(timestamp) as d, type, amount, duration, formula_region
+      `SELECT date(timestamp) as d, type, amount, duration, formula_region, formula_mix_hk_pct
        FROM feeding_records
        WHERE family_id = ? AND date(timestamp) >= ?`
     )
@@ -91,28 +91,50 @@ router.get('/feeding-types', (req, res) => {
     'hydrolyzed_cn',
   ]
 
-  function chartKey(r) {
-    if (r.type !== 'hydrolyzed_formula') return r.type
-    return r.formula_region === 'cn' ? 'hydrolyzed_cn' : 'hydrolyzed_hk'
+  function addMl(dayMap, key, ml, count = 0) {
+    if (!dayMap[key]) dayMap[key] = { count: 0, totalMl: 0 }
+    dayMap[key].count += count
+    dayMap[key].totalMl += ml
+  }
+
+  function addTotal(key, ml, count = 0) {
+    if (!totals[key]) return
+    totals[key].count += count
+    totals[key].totalMl += ml
   }
 
   const map = {}
   const totals = Object.fromEntries(chartKeys.map((t) => [t, { count: 0, totalMl: 0 }]))
 
   for (const r of feedRows) {
-    const key = chartKey(r)
     if (!map[r.d]) {
       map[r.d] = Object.fromEntries(chartKeys.map((t) => [t, { count: 0, totalMl: 0 }]))
     }
     const vol = feedingVolumeMl(r, age)
-    const bucket = map[r.d][key]
-    if (bucket) {
-      bucket.count += 1
-      bucket.totalMl += vol.ml
+    const ml = vol.ml
+
+    if (r.type !== 'hydrolyzed_formula') {
+      addMl(map[r.d], r.type, ml, 1)
+      addTotal(r.type, ml, 1)
+      continue
     }
-    if (totals[key]) {
-      totals[key].count += 1
-      totals[key].totalMl += vol.ml
+
+    if (r.formula_region === 'cn') {
+      addMl(map[r.d], 'hydrolyzed_cn', ml, 1)
+      addTotal('hydrolyzed_cn', ml, 1)
+    } else if (r.formula_region === 'mix') {
+      const hkPct = Number.isFinite(Number(r.formula_mix_hk_pct))
+        ? Math.round(Math.min(100, Math.max(0, Number(r.formula_mix_hk_pct))) / 10) * 10
+        : 50
+      const hkMl = Math.round(((ml * hkPct) / 100) * 10) / 10
+      const cnMl = Math.round((ml - hkMl) * 10) / 10
+      addMl(map[r.d], 'hydrolyzed_hk', hkMl, hkPct >= 50 ? 1 : 0)
+      addMl(map[r.d], 'hydrolyzed_cn', cnMl, hkPct < 50 ? 1 : 0)
+      addTotal('hydrolyzed_hk', hkMl, hkPct >= 50 ? 1 : 0)
+      addTotal('hydrolyzed_cn', cnMl, hkPct < 50 ? 1 : 0)
+    } else {
+      addMl(map[r.d], 'hydrolyzed_hk', ml, 1)
+      addTotal('hydrolyzed_hk', ml, 1)
     }
   }
 

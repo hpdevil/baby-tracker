@@ -50,10 +50,7 @@ function onConfirm() {
 
 <template>
   <div>
-    <label class="label-text mb-2 block">
-      {{ label }}
-      <span class="text-muted font-semibold ml-1">· 可补录历史</span>
-    </label>
+    <label class="label-text mb-2 block">{{ label }}</label>
     <button
       type="button"
       class="w-full py-3 px-4 btn-chip rounded-xl text-lg font-bold text-cocoa"

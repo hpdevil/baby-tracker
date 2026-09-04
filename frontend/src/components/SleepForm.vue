@@ -3,13 +3,10 @@ import { ref, watch, computed, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { sleepApi } from '../api'
-import GuidanceHint from './GuidanceHint.vue'
-import { getSleepGuidance } from '../data/guidance'
 import { useAuthStore } from '../stores/auth'
 import { recordTimestampBounds, saveSuccessMessage } from '../lib/recordTimestamp'
 
 const auth = useAuthStore()
-const sleepGuide = computed(() => getSleepGuidance(auth.daysSinceBirth))
 const datetimeBounds = computed(() => {
   const { minDayjs, maxDayjs } = recordTimestampBounds(auth.birthDate)
   return {
@@ -147,8 +144,7 @@ onUnmounted(stopElapsedTick)
 <template>
   <van-popup :show="show" position="bottom" round :style="{ maxHeight: '80vh' }" @update:show="emit('update:show', $event)">
     <div class="p-5 pb-8 safe-bottom bg-warm">
-      <h2 class="text-lg font-bold text-center mb-2 text-cocoa">记录睡眠</h2>
-      <GuidanceHint :text="sleepGuide.hint" source="AAP 安全睡眠" class="mb-4" />
+      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">记录睡眠</h2>
 
       <div class="flex gap-2 mb-5">
         <button
@@ -221,7 +217,6 @@ onUnmounted(stopElapsedTick)
       </div>
 
       <div v-else class="space-y-4">
-        <p class="text-xs font-semibold text-muted -mt-1">可补录历史睡眠（生日或近90天内，不可未来）</p>
         <div>
           <label class="label-text mb-1 block">开始时间</label>
           <input

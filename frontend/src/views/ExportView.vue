@@ -6,7 +6,7 @@ import html2canvas from 'html2canvas'
 import { showFailToast, showSuccessToast, showLoadingToast, closeToast } from 'vant'
 import { familyApi } from '../api'
 import PageHeader from '../components/PageHeader.vue'
-import { TYPE_LABELS_EXPORT as TYPE_LABEL, FORMULA_REGION_LABELS } from '../lib/feedingTypes'
+import { TYPE_LABELS_EXPORT as TYPE_LABEL, formatHydrolyzedRegionShort } from '../lib/feedingTypes'
 
 const router = useRouter()
 
@@ -49,16 +49,22 @@ function csvEscape(value) {
   return s
 }
 
-function buildCsvRows(data) {
-  const rows = [['时间', '类别', '内容', '数值', '备注']]
+function byTimeAsc(a, b) {
+  return String(a.timestamp || a.record_date || '').localeCompare(String(b.timestamp || b.record_date || ''))
+}
 
-  for (const f of data.feeding || []) {
+/** 按项目分块导出（喂奶→尿布→…），块内按时间；不混成时间线 */
+function buildCsvRows(data) {
+  const rows = [['类别', '时间', '内容', '数值', '备注']]
+
+  const feeding = [...(data.feeding || [])].sort(byTimeAsc)
+  for (const f of feeding) {
     let content = TYPE_LABEL[f.type] || f.type
     if (f.type === 'hydrolyzed_formula') {
       const region = f.formula_region || f.formulaRegion
-      if (region && FORMULA_REGION_LABELS[region]) {
-        content = `${content}·${FORMULA_REGION_LABELS[region]}`
-      }
+      const mix = f.formula_mix_hk_pct ?? f.formulaMixHkPct
+      const tag = formatHydrolyzedRegionShort(region, mix)
+      if (tag) content = `${content}·${tag}`
     }
     let value = ''
     if (f.type === 'breast_milk') {
@@ -66,85 +72,60 @@ function buildCsvRows(data) {
     } else if (f.amount != null) {
       value = `${f.amount}ml`
     }
-    rows.push([
-      dayjs(f.timestamp).format('YYYY-MM-DD HH:mm'),
-      '喂奶',
-      content,
-      value,
-      f.remark || '',
-    ])
+    rows.push(['喂奶', dayjs(f.timestamp).format('YYYY-MM-DD HH:mm'), content, value, f.remark || ''])
   }
 
-  for (const d of data.diaper || []) {
+  const diaper = [...(data.diaper || [])].sort(byTimeAsc)
+  for (const d of diaper) {
     rows.push([
-      dayjs(d.timestamp).format('YYYY-MM-DD HH:mm'),
       '尿布',
+      dayjs(d.timestamp).format('YYYY-MM-DD HH:mm'),
       DIAPER_LABEL[d.type] || d.type,
       '',
       d.remark || '',
     ])
   }
 
-  for (const t of data.temperature || []) {
+  const temperature = [...(data.temperature || [])].sort(byTimeAsc)
+  for (const t of temperature) {
     rows.push([
-      dayjs(t.timestamp).format('YYYY-MM-DD HH:mm'),
       '体温',
+      dayjs(t.timestamp).format('YYYY-MM-DD HH:mm'),
       t.method || '腋温',
       t.value != null ? `${t.value}°C` : '',
       t.remark || '',
     ])
   }
 
-  for (const m of data.medicine || []) {
-    rows.push([
-      dayjs(m.timestamp).format('YYYY-MM-DD HH:mm'),
-      '用药',
-      m.name,
-      m.dose || '',
-      m.remark || '',
-    ])
+  const medicine = [...(data.medicine || [])].sort(byTimeAsc)
+  for (const m of medicine) {
+    rows.push(['用药', dayjs(m.timestamp).format('YYYY-MM-DD HH:mm'), m.name, m.dose || '', m.remark || ''])
   }
 
-  for (const s of data.spit || []) {
+  const spit = [...(data.spit || [])].sort(byTimeAsc)
+  for (const s of spit) {
     rows.push([
-      dayjs(s.timestamp).format('YYYY-MM-DD HH:mm'),
       '吐奶',
+      dayjs(s.timestamp).format('YYYY-MM-DD HH:mm'),
       '',
       s.amount != null ? `${s.amount}ml` : '',
       s.remark || '',
     ])
   }
 
-  for (const d of data.diet || []) {
-    const amount =
-      d.amount != null ? `${d.amount}${d.unit || ''}` : ''
-    rows.push([
-      dayjs(d.timestamp).format('YYYY-MM-DD HH:mm'),
-      '饮食',
-      d.food,
-      amount,
-      d.remark || '',
-    ])
+  const diet = [...(data.diet || [])].sort(byTimeAsc)
+  for (const d of diet) {
+    const amount = d.amount != null ? `${d.amount}${d.unit || ''}` : ''
+    rows.push(['饮食', dayjs(d.timestamp).format('YYYY-MM-DD HH:mm'), d.food, amount, d.remark || ''])
   }
 
-  for (const g of data.growth || []) {
+  const growth = [...(data.growth || [])].sort(byTimeAsc)
+  for (const g of growth) {
     const parts = []
     if (g.weight != null) parts.push(`${g.weight}kg`)
     if (g.height != null) parts.push(`${g.height}cm`)
-    rows.push([
-      g.record_date,
-      '成长',
-      '体重/身长',
-      parts.join(' / '),
-      g.remark || '',
-    ])
+    rows.push(['成长', g.record_date, '体重/身长', parts.join(' / '), g.remark || ''])
   }
-
-  rows.sort((a, b) => {
-    if (a[0] === '时间') return -1
-    if (b[0] === '时间') return 1
-    return String(a[0]).localeCompare(String(b[0]))
-  })
 
   return rows
 }
@@ -222,7 +203,7 @@ async function exportLongImage() {
       <PageHeader title="导出给医生" />
       <div class="px-4 md:px-6 space-y-3 mb-4">
         <p class="text-xs font-medium text-muted leading-relaxed">
-          默认近 3 天，适合门诊发给医生。可导出长图、CSV 总表，或打印存 PDF。
+          默认近 3 天，适合门诊发给医生。可导出长图、按项目分块的 CSV，或打印存 PDF。
         </p>
         <div class="flex gap-2">
           <button
@@ -421,7 +402,7 @@ async function exportLongImage() {
               <tr v-for="(f, i) in report.feeding" :key="'feed-' + i" class="border-b border-border-soft/60">
                 <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(f.timestamp).format('M/D HH:mm') }}</td>
                 <td class="py-1.5 pr-2">
-                  {{ TYPE_LABEL[f.type] || f.type }}<template v-if="f.type === 'hydrolyzed_formula' && (f.formula_region || f.formulaRegion)">·{{ FORMULA_REGION_LABELS[f.formula_region || f.formulaRegion] }}</template>
+                  {{ TYPE_LABEL[f.type] || f.type }}<template v-if="f.type === 'hydrolyzed_formula' && formatHydrolyzedRegionShort(f.formula_region || f.formulaRegion, f.formula_mix_hk_pct ?? f.formulaMixHkPct)">·{{ formatHydrolyzedRegionShort(f.formula_region || f.formulaRegion, f.formula_mix_hk_pct ?? f.formulaMixHkPct) }}</template>
                 </td>
                 <td class="py-1.5">
                   <template v-if="f.type === 'breast_milk'">{{ f.duration ? f.duration + ' 分' : (f.remark || '亲喂') }}</template>

@@ -4,16 +4,13 @@ import dayjs from 'dayjs'
 import { showFailToast, showSuccessToast } from 'vant'
 import { feedingApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
-import GuidanceHint from './GuidanceHint.vue'
 import RecordDateTimeField from './RecordDateTimeField.vue'
-import { getFeedingGuidance } from '../data/guidance'
 import { useAuthStore } from '../stores/auth'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
-import { FORMULA_REGION_LABELS } from '../lib/feedingTypes'
+import { FORMULA_REGIONS, FORMULA_REGION_LABELS } from '../lib/feedingTypes'
 
 const auth = useAuthStore()
-const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
 
 const props = defineProps({
   show: Boolean,
@@ -26,6 +23,7 @@ const form = ref({
   amount: '',
   remark: '',
   formulaRegion: 'hk',
+  formulaMixHkPct: 50,
   timestamp: new Date(),
 })
 
@@ -40,8 +38,10 @@ let timerInterval = null
 
 const isBreast = computed(() => form.value.type === 'breast_milk')
 const isHydrolyzed = computed(() => form.value.type === 'hydrolyzed_formula')
+const isMixRegion = computed(() => isHydrolyzed.value && form.value.formulaRegion === 'mix')
 const showAmount = computed(() => !isBreast.value)
 const isEdit = computed(() => !!props.editRecord?.id)
+const mixCnPct = computed(() => 100 - (Number(form.value.formulaMixHkPct) || 0))
 
 const leftMinutes = computed(() => {
   const manual = Number(manualMinutes.value.left)
@@ -78,6 +78,9 @@ function resetForm() {
       amount: r.amount != null ? String(r.amount) : '',
       remark: r.remark || '',
       formulaRegion: r.formulaRegion || r.formula_region || 'hk',
+      formulaMixHkPct: Number.isFinite(Number(r.formulaMixHkPct ?? r.formula_mix_hk_pct))
+        ? Number(r.formulaMixHkPct ?? r.formula_mix_hk_pct)
+        : 50,
       timestamp: ts.toDate(),
     }
     activeSide.value = 'left'
@@ -99,7 +102,14 @@ function resetForm() {
     return
   }
   const now = new Date()
-  form.value = { type: 'formula', amount: '', remark: '', formulaRegion: 'hk', timestamp: now }
+  form.value = {
+    type: 'formula',
+    amount: '',
+    remark: '',
+    formulaRegion: 'hk',
+    formulaMixHkPct: 50,
+    timestamp: now,
+  }
   activeSide.value = 'left'
   sideTimes.value = { left: 0, right: 0 }
   manualMinutes.value = { left: '', right: '' }
@@ -157,8 +167,16 @@ function onPickType(t) {
     form.value.amount = ''
     stopTimer()
   }
-  if (t === 'hydrolyzed_formula' && !form.value.formulaRegion) {
-    form.value.formulaRegion = 'hk'
+  if (t === 'hydrolyzed_formula') {
+    if (!form.value.formulaRegion) form.value.formulaRegion = 'hk'
+    if (!Number.isFinite(Number(form.value.formulaMixHkPct))) form.value.formulaMixHkPct = 50
+  }
+}
+
+function onPickRegion(r) {
+  form.value.formulaRegion = r
+  if (r === 'mix' && !Number.isFinite(Number(form.value.formulaMixHkPct))) {
+    form.value.formulaMixHkPct = 50
   }
 }
 
@@ -204,6 +222,10 @@ async function submit() {
         ? buildBreastRemark() || form.value.remark || null
         : form.value.remark || null,
       formulaRegion: isHydrolyzed.value ? form.value.formulaRegion || 'hk' : null,
+      formulaMixHkPct:
+        isHydrolyzed.value && form.value.formulaRegion === 'mix'
+          ? Number(form.value.formulaMixHkPct) || 50
+          : null,
     }
     const { data } = isEdit.value
       ? await feedingApi.update(props.editRecord.id, payload)
@@ -230,8 +252,7 @@ onUnmounted(stopTimer)
     @update:show="emit('update:show', $event)"
   >
     <div class="p-5 pb-8 safe-bottom bg-warm overflow-y-auto">
-      <h2 class="text-lg font-bold text-center mb-2 text-cocoa">{{ isEdit ? '编辑喂奶' : '记录喂奶' }}</h2>
-      <GuidanceHint :text="feedingGuide.hint" source="按需喂养" class="mb-4" />
+      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">{{ isEdit ? '编辑喂奶' : '记录喂奶' }}</h2>
 
       <!-- 类型选择 -->
       <div class="mb-4">
@@ -254,15 +275,29 @@ onUnmounted(stopTimer)
         <label class="label-text mb-2 block">奶粉地区</label>
         <div class="flex gap-2">
           <button
-            v-for="r in ['hk', 'cn']"
+            v-for="r in FORMULA_REGIONS"
             :key="r"
             type="button"
             class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip min-h-12"
             :class="{ 'btn-chip--active': form.formulaRegion === r }"
-            @click="form.formulaRegion = r"
+            @click="onPickRegion(r)"
           >
-            {{ FORMULA_REGION_LABELS[r] }}版
+            {{ FORMULA_REGION_LABELS[r] }}
           </button>
+        </div>
+        <div v-if="isMixRegion" class="mt-4 px-1">
+          <div class="flex justify-between text-xs font-bold text-cocoa mb-2">
+            <span>港 {{ form.formulaMixHkPct }}%</span>
+            <span>国 {{ mixCnPct }}%</span>
+          </div>
+          <van-slider
+            v-model="form.formulaMixHkPct"
+            :min="0"
+            :max="100"
+            :step="10"
+            active-color="var(--app-btn-milk-text)"
+            inactive-color="var(--app-border)"
+          />
         </div>
       </div>
 
@@ -332,9 +367,6 @@ onUnmounted(stopTimer)
         />
 
         <label class="label-text mb-2 mt-4 block">手动指定奶量 (ml)</label>
-        <p class="text-[11px] font-medium text-muted mb-2 leading-relaxed">
-          填写后按你指定的 ml 记录；不填则按时长估算
-        </p>
         <van-field
           v-model="form.amount"
           type="number"

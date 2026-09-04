@@ -1,25 +1,18 @@
 <script setup>
-import { computed } from 'vue'
-import { useAuthStore } from '../stores/auth'
-import { getFeedingGuidance, getDiaperGuidance, getTempGuidance } from '../data/guidance'
-
 const emit = defineEmits(['feeding', 'diaper', 'spit', 'awake', 'temperature', 'pumping', 'medicine'])
 
-const auth = useAuthStore()
-const ageDays = computed(() => auth.daysSinceBirth)
+const primary = [
+  { key: 'feeding', label: '喂奶', emit: 'feeding', class: 'btn-action--milk' },
+  { key: 'diaper', label: '尿布', emit: 'diaper', class: 'btn-action--diaper' },
+  { key: 'awake', label: '醒了', emit: 'awake', class: 'btn-action--sleep' },
+  { key: 'pumping', label: '泵奶', emit: 'pumping', class: 'btn-action--pump' },
+]
 
-const primary = computed(() => [
-  { key: 'feeding', label: '喂奶', emit: 'feeding', class: 'btn-action--milk', hint: getFeedingGuidance(ageDays.value).hint },
-  { key: 'diaper', label: '尿布', emit: 'diaper', class: 'btn-action--diaper', hint: getDiaperGuidance(ageDays.value).hint },
-  { key: 'awake', label: '醒了', emit: 'awake', class: 'btn-action--sleep', hint: '标记清醒 · 倒算睡眠' },
-  { key: 'pumping', label: '泵奶', emit: 'pumping', class: 'btn-action--pump', hint: '左右分别记或填总量' },
-])
-
-const secondary = computed(() => [
-  { key: 'spit', label: '吐奶', emit: 'spit', class: 'btn-action--spit', hint: '记量 · 涌出/喷射' },
-  { key: 'temperature', label: '体温', emit: 'temperature', class: 'btn-action--temp', hint: getTempGuidance().hint },
-  { key: 'medicine', label: '临时用药', emit: 'medicine', class: 'btn-action--med', hint: '单次记录，非计划' },
-])
+const secondary = [
+  { key: 'spit', label: '吐奶', emit: 'spit', class: 'btn-action--spit' },
+  { key: 'temperature', label: '体温', emit: 'temperature', class: 'btn-action--temp' },
+  { key: 'medicine', label: '临时用药', emit: 'medicine', class: 'btn-action--med' },
+]
 
 function onAction(a) {
   emit(a.emit)
@@ -38,7 +31,6 @@ function onAction(a) {
         @click="onAction(a)"
       >
         <span class="quick-actions__label">{{ a.label }}</span>
-        <span class="quick-actions__hint">{{ a.hint }}</span>
       </button>
     </div>
 
@@ -52,7 +44,6 @@ function onAction(a) {
         @click="onAction(a)"
       >
         <span class="quick-actions__label">{{ a.label }}</span>
-        <span class="quick-actions__hint">{{ a.hint }}</span>
       </button>
     </div>
   </div>

@@ -24,7 +24,6 @@ import MedicineForm from '../components/MedicineForm.vue'
 import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import MedicineTodayCard from '../components/MedicineTodayCard.vue'
-import GuidanceHint from '../components/GuidanceHint.vue'
 import { getFeedingGuidance } from '../data/guidance'
 
 const auth = useAuthStore()
@@ -234,8 +233,6 @@ onMounted(async () => {
       />
 
       <template v-if="!loading">
-        <GuidanceHint :text="feedingGuide.detail" source="AAP/WHO 按需喂养" />
-
         <QuickActionButtons
           @feeding="openCreate('feeding')"
           @diaper="openCreate('diaper')"

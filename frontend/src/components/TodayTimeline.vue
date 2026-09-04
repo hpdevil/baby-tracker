@@ -4,7 +4,7 @@ import { showConfirmDialog, showToast } from 'vant'
 import dayjs from 'dayjs'
 import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi, spitApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
-import { FORMULA_REGION_LABELS } from '../lib/feedingTypes'
+import { formatHydrolyzedRegionShort } from '../lib/feedingTypes'
 import { SLEEP_POSITIONS } from '../data/guidance'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { useAuthStore } from '../stores/auth'
@@ -127,8 +127,8 @@ function formatItem(item) {
         ? '深度'
         : TYPE_LABELS[item.type] || '喂奶'
     const region =
-      item.type === 'hydrolyzed_formula' && item.formulaRegion
-        ? FORMULA_REGION_LABELS[item.formulaRegion] || item.formulaRegion
+      item.type === 'hydrolyzed_formula'
+        ? formatHydrolyzedRegionShort(item.formulaRegion, item.formulaMixHkPct)
         : ''
     const name = region ? `${label}·${region}` : label
     let detail

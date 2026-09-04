@@ -8,11 +8,12 @@ import { feedingVolumeMl, estimateBreastMl } from '../lib/breastMilkEstimate.js'
 
 function withMemberRole(row) {
   if (!row) return row
-  const { member_role, formula_region, ...rest } = row
+  const { member_role, formula_region, formula_mix_hk_pct, ...rest } = row
   return {
     ...rest,
     memberRole: member_role || null,
     formulaRegion: formula_region || null,
+    formulaMixHkPct: formula_mix_hk_pct ?? null,
   }
 }
 
@@ -25,7 +26,7 @@ export function buildDayPayload(family, day) {
 
   const feedings = db
     .prepare(
-      `SELECT f.id, f.timestamp, f.type, f.amount, f.duration, f.remark, f.formula_region,
+      `SELECT f.id, f.timestamp, f.type, f.amount, f.duration, f.remark, f.formula_region, f.formula_mix_hk_pct,
               m.role as member_role, 'feeding' as record_type
        FROM feeding_records f
        LEFT JOIN members m ON f.member_id = m.id
