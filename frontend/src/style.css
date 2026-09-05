@@ -463,11 +463,21 @@ html, body {
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
+.moment-card__metric-value--ago {
+  font-size: 1.625rem;
+  color: var(--app-btn-milk-text);
+}
 .moment-card__metric-sub {
   margin-top: 0.15rem;
   font-size: 0.6875rem;
   font-weight: 700;
   color: var(--app-btn-milk-text);
+}
+.moment-card__metric-sub--clock {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--app-muted);
+  letter-spacing: 0.02em;
 }
 .moment-card__signal {
   margin-bottom: 0.65rem;

@@ -300,9 +300,13 @@ const isSimple = computed(() => props.variant === 'simple')
     <div class="moment-card__grid">
       <div class="moment-card__metric">
         <div class="moment-card__metric-label">上次喂奶</div>
-        <div class="moment-card__metric-value">{{ lastFeed.clock || '—' }}</div>
-        <div v-if="lastFeed.ago" class="moment-card__metric-sub">距上次 {{ lastFeed.ago }}</div>
-        <div v-else-if="!lastFeed.clock" class="moment-card__metric-sub">还没有记录</div>
+        <div class="moment-card__metric-value moment-card__metric-value--ago">
+          {{ lastFeed.ago || '—' }}
+        </div>
+        <div v-if="lastFeed.clock" class="moment-card__metric-sub moment-card__metric-sub--clock">
+          {{ lastFeed.clock }}
+        </div>
+        <div v-else-if="!lastFeed.ago" class="moment-card__metric-sub">还没有记录</div>
       </div>
       <div class="moment-card__metric">
         <div class="moment-card__metric-label">上次尿布</div>
