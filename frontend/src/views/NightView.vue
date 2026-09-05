@@ -1,10 +1,11 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { showSuccessToast } from 'vant'
 import { useAuthStore } from '../stores/auth'
 import { recordsApi } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
+import { useFamilySync } from '../composables/useFamilySync'
 import { getFeedingGuidance } from '../data/guidance'
 import MomentCard from '../components/MomentCard.vue'
 import FeedingForm from '../components/FeedingForm.vue'
@@ -25,8 +26,8 @@ const alerts = ref([])
 
 const feedingGuide = ref(getFeedingGuidance(0))
 
-async function loadSnapshot() {
-  loading.value = true
+async function loadSnapshot({ silent = false } = {}) {
+  if (!silent) loading.value = true
   try {
     auth.refreshAgeDays()
     feedingGuide.value = getFeedingGuidance(auth.daysSinceBirth)
@@ -42,6 +43,10 @@ async function loadSnapshot() {
   }
 }
 
+const formOpen = computed(() => showFeeding.value || showDiaper.value || showSpit.value)
+
+useFamilySync(() => loadSnapshot({ silent: true }), { intervalMs: 15000, paused: formOpen })
+
 function goHome() {
   sessionStorage.setItem('baby_tracker_skip_simple', '1')
   router.push({ name: 'home' })
@@ -51,7 +56,7 @@ function goTimeline() {
   router.push({ name: 'timeline' })
 }
 
-onMounted(loadSnapshot)
+onMounted(() => loadSnapshot())
 </script>
 
 <template>

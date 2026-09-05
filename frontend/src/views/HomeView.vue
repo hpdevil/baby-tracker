@@ -11,6 +11,7 @@ import {
   checkApiHealth,
 } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
+import { useFamilySync } from '../composables/useFamilySync'
 import MomentCard from '../components/MomentCard.vue'
 import QuickActionButtons from '../components/QuickActionButtons.vue'
 import TodayTimeline from '../components/TodayTimeline.vue'
@@ -145,6 +146,20 @@ function closeAllForms() {
 
 const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
 
+const formOpen = computed(
+  () =>
+    showFeedingForm.value ||
+    showDiaperForm.value ||
+    showSleepForm.value ||
+    showSpitForm.value ||
+    showTempForm.value ||
+    showPumpForm.value ||
+    showMedicineForm.value ||
+    showSettings.value
+)
+
+useFamilySync(loadData, { intervalMs: 15000, paused: formOpen })
+
 async function maybeRedirectSimple() {
   if (sessionStorage.getItem('baby_tracker_skip_simple') === '1') return false
   if (sessionStorage.getItem('baby_tracker_skip_night') === '1') return false
@@ -160,7 +175,10 @@ async function maybeRedirectSimple() {
   return false
 }
 
-watch(homeResetSignal, () => closeAllForms())
+watch(homeResetSignal, () => {
+  closeAllForms()
+  loadData()
+})
 
 watch(viewDate, () => {
   loadData()
