@@ -59,6 +59,43 @@ export function getFeedingGuidance(ageDays) {
   }
 }
 
+/** 配方奶 ml/kg/天参考带（与性别无关；性别用于 WHO 生长曲线） */
+export function getMlPerKgBand(ageDays) {
+  const d = Math.max(0, Number(ageDays) || 0)
+  if (d <= 7) return { min: 100, max: 150 }
+  if (d <= 90) return { min: 120, max: 150 }
+  return { min: 100, max: 130 }
+}
+
+/**
+ * 日喂养目标中位数。
+ * 有近期体重：体重 × ml/kg 中位；否则用日龄绝对区间中位。
+ */
+export function resolveDailyFeedTarget(ageDays, weightKg) {
+  const g = getFeedingGuidance(ageDays)
+  const ageMedian = Math.round((g.dailyMlMin + g.dailyMlMax) / 2)
+  const w = Number(weightKg)
+  if (!Number.isFinite(w) || w <= 0) {
+    return {
+      median: ageMedian,
+      source: 'age',
+      min: g.dailyMlMin,
+      max: g.dailyMlMax,
+      weightKg: null,
+    }
+  }
+  const band = getMlPerKgBand(ageDays)
+  const min = Math.round(w * band.min)
+  const max = Math.round(w * band.max)
+  return {
+    median: Math.round((min + max) / 2),
+    source: 'weight',
+    min,
+    max,
+    weightKg: w,
+  }
+}
+
 /** 与 backend getSleepRef / recommendedSleepMinutesByAgeDays 对齐（AAP/NSF 24h 含小睡） */
 export function getSleepGuidance(ageDays) {
   const d = Math.max(0, Number(ageDays) || 0)

@@ -55,6 +55,7 @@ const loading = ref(true)
 const apiOffline = ref(false)
 const medRefreshKey = ref(0)
 const markingAwake = ref(false)
+const pulling = ref(false)
 
 async function loadData() {
   try {
@@ -70,6 +71,16 @@ async function loadData() {
     console.error(err)
   } finally {
     loading.value = false
+  }
+}
+
+async function onPullRefresh() {
+  pulling.value = true
+  try {
+    apiOffline.value = !(await checkApiHealth())
+    await loadData()
+  } finally {
+    pulling.value = false
   }
 }
 
@@ -201,6 +212,7 @@ onMounted(async () => {
 
 <template>
   <div class="pb-4">
+    <van-pull-refresh v-model="pulling" success-text="已更新" @refresh="onPullRefresh">
     <header class="home-header">
       <div class="home-header__row">
         <div class="home-header__age" aria-label="出生天数">
@@ -269,6 +281,7 @@ onMounted(async () => {
         />
       </template>
     </div>
+    </van-pull-refresh>
 
     <FeedingForm v-model:show="showFeedingForm" :edit-record="editRecord?.record_type === 'feeding' ? editRecord : null" @saved="onFeedingSaved" />
     <DiaperForm v-model:show="showDiaperForm" :edit-record="editRecord?.record_type === 'diaper' ? editRecord : null" @saved="onRecordSaved" />

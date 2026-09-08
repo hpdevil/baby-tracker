@@ -592,6 +592,13 @@ html, body {
   background: color-mix(in srgb, var(--app-status-warn) 55%, var(--app-tea));
 }
 .moment-card__feed-pace-cap {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--app-cocoa-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.moment-card__feed-pace-hint {
   font-size: 0.625rem;
   font-weight: 600;
   color: var(--app-muted);

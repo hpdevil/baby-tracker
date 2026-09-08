@@ -286,6 +286,16 @@ async function exportLongImage() {
           <li>妈妈饮食 {{ report.summary.diet?.count || 0 }} 条</li>
         </ul>
 
+        <template v-if="report.highlights?.length">
+          <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">一眼结论</h2>
+          <ul class="text-sm font-medium text-cocoa space-y-2 leading-relaxed">
+            <li v-for="h in report.highlights" :key="h.id">
+              <span class="font-extrabold">{{ h.title }}</span>
+              <span class="text-cocoa-secondary"> · {{ h.text }}</span>
+            </li>
+          </ul>
+        </template>
+
         <template v-if="report.temperature.length">
           <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">体温明细</h2>
           <table class="w-full text-xs font-medium text-cocoa">

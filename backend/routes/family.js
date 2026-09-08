@@ -2,8 +2,7 @@ import { Router } from 'express'
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
-import { normalizeGender } from '../lib/reference.js'
-import { TEMP_REF } from '../lib/reference.js'
+import { normalizeGender, TEMP_REF, resolveDailyFeedTarget } from '../lib/reference.js'
 import {
   countByType,
   listMembersWithStats,
@@ -232,6 +231,58 @@ router.get('/doctor-export', (req, res) => {
     count: dietRows.length,
   }
 
+  const dayCount = Math.max(1, dayjs(to).diff(dayjs(from), 'day') + 1)
+  const avgMlPerDay = Math.round(feedingSummary.totalMl / dayCount)
+  const latestWeightRow = db
+    .prepare(
+      `SELECT weight FROM growth_records
+       WHERE family_id = ? AND record_date <= ?
+       ORDER BY record_date DESC LIMIT 1`
+    )
+    .get(familyId, to)
+  const feedTarget = resolveDailyFeedTarget(ageDays, latestWeightRow?.weight)
+  const feedSlack = Math.max(60, Math.round(feedTarget.median * 0.15))
+  let feedPace = '节奏正常'
+  if (avgMlPerDay + feedSlack < feedTarget.median) feedPace = '偏少'
+  else if (avgMlPerDay > feedTarget.median + feedSlack) feedPace = '偏多'
+  const targetLabel =
+    feedTarget.source === 'weight' && feedTarget.weightKg != null
+      ? `日中位约 ${feedTarget.median} ml（按 ${feedTarget.weightKg}kg）`
+      : `日中位约 ${feedTarget.median} ml（按日龄）`
+
+  const medicineNames = [...new Set(medicines.map((m) => m.name).filter(Boolean))]
+  const highlights = [
+    {
+      id: 'feeding',
+      title: '喂养节奏',
+      text: `${from}～${to} 共 ${feedingSummary.count} 次、计量 ${feedingSummary.totalMl} ml，日均约 ${avgMlPerDay} ml；${targetLabel}；总体${feedPace}。`,
+    },
+    {
+      id: 'temperature',
+      title: '发热',
+      text:
+        tempSummary.count === 0
+          ? '期间无体温记录。'
+          : `测温 ${tempSummary.count} 次，最高 ${tempSummary.max}°C，≥${TEMP_REF.fever}°C ${tempSummary.feverCount} 次。`,
+    },
+    {
+      id: 'spit',
+      title: '吐奶',
+      text:
+        spitSummary.count === 0
+          ? '期间无吐奶记录。'
+          : `${spitSummary.count} 次，合计约 ${spitSummary.totalMl} ml。`,
+    },
+    {
+      id: 'medicine',
+      title: '用药',
+      text:
+        medicines.length === 0
+          ? '期间无用药/补剂记录。'
+          : `${medicines.length} 次：${medicineNames.slice(0, 8).join('、')}${medicineNames.length > 8 ? '…' : ''}。`,
+    },
+  ]
+
   res.json({
     exportedAt: new Date().toISOString(),
     range: { from, to },
@@ -250,6 +301,7 @@ router.get('/doctor-export', (req, res) => {
       spit: spitSummary,
       diet: dietSummary,
     },
+    highlights,
     feeding: feedings,
     temperature: temperatures,
     medicine: medicines,

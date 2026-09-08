@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
 import { useAuthStore } from '../stores/auth'
-import { getSleepGuidance, getFeedingGuidance } from '../data/guidance'
+import { getSleepGuidance, resolveDailyFeedTarget } from '../data/guidance'
 import { resolveMomentSleepState } from '../lib/momentSleepState'
 
 const props = defineProps({
@@ -188,11 +188,11 @@ const todayFeed = computed(() => ({
   hasEstimate: (props.overview.feedingEstimatedMl || 0) > 0,
 }))
 
-/** 今日喂养进度：日中位目标 + 按当天已过比例的「此刻应到」，便于对照时间评估 */
+/** 今日喂养进度：日目标中位 + 按当天已过比例的「此刻应到」 */
 const feedDayProgress = computed(() => {
   void nowTick.value
-  const g = getFeedingGuidance(auth.daysSinceBirth)
-  const median = Math.round((g.dailyMlMin + g.dailyMlMax) / 2)
+  const target = resolveDailyFeedTarget(auth.daysSinceBirth, props.overview.latestWeight)
+  const median = target.median
   const actual = Math.max(0, Number(todayFeed.value.total) || 0)
   const now = dayjs()
   const dayPct = Math.min(1, Math.max(0, (now.hour() * 60 + now.minute()) / (24 * 60)))
@@ -209,6 +209,10 @@ const feedDayProgress = computed(() => {
     pace = 'ahead'
     paceLabel = '偏快'
   }
+  const sourceHint =
+    target.source === 'weight' && target.weightKg != null
+      ? `中位 ${median}（${target.weightKg}kg）`
+      : `中位 ${median}`
   return {
     median,
     actual,
@@ -217,7 +221,8 @@ const feedDayProgress = computed(() => {
     timePct,
     pace,
     paceLabel,
-    caption: `已喂 ${actual} · 此刻应约 ${expectedNow} · 日中位 ${median} ml`,
+    caption: `${actual} / 应约 ${expectedNow}`,
+    sourceHint,
   }
 })
 
@@ -302,6 +307,7 @@ const isSimple = computed(() => props.variant === 'simple')
           <div class="moment-card__feed-pace-meta">
             <span class="moment-card__feed-pace-label">{{ feedDayProgress.paceLabel }}</span>
             <span class="moment-card__feed-pace-cap">{{ feedDayProgress.caption }}</span>
+            <span class="moment-card__feed-pace-hint">{{ feedDayProgress.sourceHint }}</span>
           </div>
         </div>
       </div>
@@ -396,6 +402,7 @@ const isSimple = computed(() => props.variant === 'simple')
         <div class="moment-card__feed-pace-meta">
           <span class="moment-card__feed-pace-label">{{ feedDayProgress.paceLabel }}</span>
           <span class="moment-card__feed-pace-cap">{{ feedDayProgress.caption }}</span>
+          <span class="moment-card__feed-pace-hint">{{ feedDayProgress.sourceHint }}</span>
         </div>
       </div>
       <div v-if="todayExtras" class="moment-card__today-extra">{{ todayExtras }}</div>

@@ -7,7 +7,7 @@ const route = useRoute()
 const token = computed(() => String(route.params.token || ''))
 const action = computed(() => String(route.params.action || ''))
 
-const AMOUNT_PRESETS = [60, 90, 120, 150, 180]
+const AMOUNT_PRESETS = [90, 100, 110, 120]
 const DIAPER_OPTIONS = [
   { key: 'pee', label: '小便' },
   { key: 'poop', label: '大便' },

@@ -10,6 +10,30 @@ import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
 import { FORMULA_REGIONS, FORMULA_REGION_LABELS } from '../lib/feedingTypes'
 
+const FEED_DEFAULTS_KEY = 'baby_tracker_feeding_defaults'
+const ML_PRESETS = [90, 100, 110, 120]
+
+function readFeedDefaults() {
+  try {
+    const raw = localStorage.getItem(FEED_DEFAULTS_KEY)
+    if (!raw) return null
+    const d = JSON.parse(raw)
+    if (!d || typeof d !== 'object') return null
+    return d
+  } catch {
+    return null
+  }
+}
+
+function writeFeedDefaults(partial) {
+  try {
+    const prev = readFeedDefaults() || {}
+    localStorage.setItem(FEED_DEFAULTS_KEY, JSON.stringify({ ...prev, ...partial, savedAt: Date.now() }))
+  } catch {
+    /* ignore */
+  }
+}
+
 const auth = useAuthStore()
 
 const props = defineProps({
@@ -102,12 +126,22 @@ function resetForm() {
     return
   }
   const now = new Date()
+  const d = readFeedDefaults() || {}
+  const type = d.type || 'formula'
+  const amount =
+    type === 'breast_milk'
+      ? d.amount != null && d.amount !== ''
+        ? String(d.amount)
+        : ''
+      : d.amount != null && d.amount !== ''
+        ? String(d.amount)
+        : '110'
   form.value = {
-    type: 'formula',
-    amount: '',
+    type,
+    amount,
     remark: '',
-    formulaRegion: 'hk',
-    formulaMixHkPct: 50,
+    formulaRegion: d.formulaRegion || 'hk',
+    formulaMixHkPct: Number.isFinite(Number(d.formulaMixHkPct)) ? Number(d.formulaMixHkPct) : 50,
     timestamp: now,
   }
   activeSide.value = 'left'
@@ -164,8 +198,16 @@ function setManualPreset(side, mins) {
 function onPickType(t) {
   form.value.type = t
   if (t === 'breast_milk') {
-    form.value.amount = ''
     stopTimer()
+    // 亲喂默认空量（可用计时）；若上次亲喂有指定 ml 则带上
+    const d = readFeedDefaults()
+    if (d?.type === 'breast_milk' && d.amount) form.value.amount = String(d.amount)
+    else form.value.amount = ''
+  } else {
+    const d = readFeedDefaults()
+    if (!form.value.amount) {
+      form.value.amount = d?.amount ? String(d.amount) : '110'
+    }
   }
   if (t === 'hydrolyzed_formula') {
     if (!form.value.formulaRegion) form.value.formulaRegion = 'hk'
@@ -230,6 +272,14 @@ async function submit() {
     const { data } = isEdit.value
       ? await feedingApi.update(props.editRecord.id, payload)
       : await feedingApi.create(payload)
+    if (!isEdit.value) {
+      writeFeedDefaults({
+        type: payload.type,
+        amount: payload.amount != null ? payload.amount : '',
+        formulaRegion: form.value.formulaRegion || 'hk',
+        formulaMixHkPct: Number(form.value.formulaMixHkPct) || 50,
+      })
+    }
     showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
     emit('update:show', false)
     emit('saved', data)
@@ -377,16 +427,16 @@ onUnmounted(stopTimer)
           input-align="center"
           :style="{ fontSize: '22px' }"
         />
-        <div class="flex gap-2 mt-2 flex-wrap">
+        <div class="grid grid-cols-4 gap-2 mt-2">
           <button
-            v-for="ml in [60, 90, 120, 150, 180]"
+            v-for="ml in ML_PRESETS"
             :key="'breast-ml-' + ml"
             type="button"
-            class="flex-1 min-w-[18%] px-3 py-3.5 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-12"
+            class="py-3 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-11"
             :class="{ 'btn-chip--active btn-chip': measuredBreastMl === ml }"
             @click="form.amount = String(ml)"
           >
-            {{ ml }}ml
+            {{ ml }}
           </button>
         </div>
         <button
@@ -415,15 +465,16 @@ onUnmounted(stopTimer)
           input-align="center"
           :style="{ fontSize: '22px' }"
         />
-        <div class="flex gap-2 mt-2 flex-wrap">
+        <div class="grid grid-cols-4 gap-2 mt-2">
           <button
-            v-for="ml in [60, 90, 120, 150, 180]"
+            v-for="ml in ML_PRESETS"
             :key="ml"
             type="button"
-            class="flex-1 min-w-[28%] px-3 py-3.5 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-12"
+            class="py-3 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-11"
+            :class="{ 'btn-chip--active btn-chip': Number(form.amount) === ml }"
             @click="form.amount = String(ml)"
           >
-            {{ ml }}ml
+            {{ ml }}
           </button>
         </div>
       </div>

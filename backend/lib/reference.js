@@ -62,6 +62,40 @@ export function getFeedingRef(ageDays) {
   return { minMlPerDay: 700, maxMlPerDay: 1000, feedsPerDay: '5-7次', perFeed: '150-180ml/次', interval: '3-4小时' }
 }
 
+/** ml/kg/天参考带（奶量与性别无关） */
+export function getMlPerKgBand(ageDays) {
+  const d = Math.max(0, Number(ageDays) || 0)
+  if (d <= 7) return { min: 100, max: 150 }
+  if (d <= 90) return { min: 120, max: 150 }
+  return { min: 100, max: 130 }
+}
+
+/** 日喂养目标中位数：有体重优先体重×ml/kg，否则日龄区间 */
+export function resolveDailyFeedTarget(ageDays, weightKg) {
+  const ref = getFeedingRef(ageDays)
+  const ageMedian = Math.round((ref.minMlPerDay + ref.maxMlPerDay) / 2)
+  const w = Number(weightKg)
+  if (!Number.isFinite(w) || w <= 0) {
+    return {
+      median: ageMedian,
+      source: 'age',
+      min: ref.minMlPerDay,
+      max: ref.maxMlPerDay,
+      weightKg: null,
+    }
+  }
+  const band = getMlPerKgBand(ageDays)
+  const min = Math.round(w * band.min)
+  const max = Math.round(w * band.max)
+  return {
+    median: Math.round((min + max) / 2),
+    source: 'weight',
+    min,
+    max,
+    weightKg: w,
+  }
+}
+
 /**
  * 每日总睡眠分钟参考（含小睡）— AAP Safe Sleep / NSF duration bands（简化家用）。
  * 0–3月 14–17h；4–12月 12–16h；1–2岁 11–14h；≥3岁 10–13h。
