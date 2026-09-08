@@ -198,15 +198,22 @@ export const photosApi = {
 }
 
 export const statsApi = {
-  feeding: (days) => api.get('/stats/feeding', { params: { days } }),
-  feedingTypes: (days) => api.get('/stats/feeding-types', { params: { days } }),
-  diaper: (days) => api.get('/stats/diaper', { params: { days } }),
-  sleep: (days) => api.get('/stats/sleep', { params: { days } }),
-  temperature: (days) => api.get('/stats/temperature', { params: { days } }),
-  pumping: (days) => api.get('/stats/pumping', { params: { days } }),
-  growth: (days) => api.get('/stats/growth', { params: days ? { days } : {} }),
+  feeding: (params) => api.get('/stats/feeding', { params: normalizeStatsParams(params) }),
+  feedingTypes: (params) => api.get('/stats/feeding-types', { params: normalizeStatsParams(params) }),
+  diaper: (params) => api.get('/stats/diaper', { params: normalizeStatsParams(params) }),
+  sleep: (params) => api.get('/stats/sleep', { params: normalizeStatsParams(params) }),
+  temperature: (params) => api.get('/stats/temperature', { params: normalizeStatsParams(params) }),
+  pumping: (params) => api.get('/stats/pumping', { params: normalizeStatsParams(params) }),
+  growth: (params) => api.get('/stats/growth', { params: normalizeStatsParams(params, 180) }),
   addGrowth: (data) => api.post('/stats/growth', data),
   removeGrowth: (id) => api.delete(`/stats/growth/${id}`),
-  weekly: () => api.get('/stats/weekly'),
-  spit: (days) => api.get('/stats/spit', { params: { days } }),
+  spit: (params) => api.get('/stats/spit', { params: normalizeStatsParams(params) }),
+}
+
+function normalizeStatsParams(params, defaultDays = 7) {
+  if (params == null) return { days: defaultDays }
+  if (typeof params === 'number') return { days: params }
+  if (params.from && params.to) return { from: params.from, to: params.to }
+  if (params.days) return { days: params.days }
+  return { days: defaultDays }
 }

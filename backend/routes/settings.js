@@ -18,7 +18,6 @@ function familySettings(family) {
     notifyNewRecord: !!family.notify_new_record,
     notifyFeedingOverdue: true,
     simpleModeDefault: !!family.night_auto,
-    weeklySummaryPush: !!family.weekly_summary_push,
     gender: normalizeGender(family.gender),
     babyName: family.baby_name,
     birthDate: family.birth_date,
@@ -51,13 +50,6 @@ router.patch('/', (req, res) => {
   if (typeof req.body.simpleModeDefault === 'boolean') {
     db.prepare('UPDATE family SET night_auto = ? WHERE id = ?').run(
       req.body.simpleModeDefault ? 1 : 0,
-      req.family.id
-    )
-  }
-
-  if (typeof req.body.weeklySummaryPush === 'boolean') {
-    db.prepare('UPDATE family SET weekly_summary_push = ? WHERE id = ?').run(
-      req.body.weeklySummaryPush ? 1 : 0,
       req.family.id
     )
   }

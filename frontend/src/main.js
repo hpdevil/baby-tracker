@@ -19,6 +19,7 @@ import {
   Loading,
   Slider,
   PullRefresh,
+  Calendar,
   setToastDefaultOptions,
 } from 'vant'
 import 'vant/lib/index.css'
@@ -69,5 +70,6 @@ app.use(SwipeItem)
 app.use(Loading)
 app.use(Slider)
 app.use(PullRefresh)
+app.use(Calendar)
 
 app.mount('#app')

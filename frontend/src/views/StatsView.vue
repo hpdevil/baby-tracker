@@ -38,7 +38,11 @@ const DAY_OPTIONS = [
 ]
 
 const days = ref(7)
-const weekly = ref(null)
+const rangeMode = ref('preset') // preset | custom
+const customFrom = ref('')
+const customTo = ref('')
+const showCalendar = ref(false)
+const calendarDefaultDate = ref([new Date(), new Date()])
 const feeding = ref({ data: [], reference: null })
 const feedingTypes = ref({ data: [], totals: {} })
 const diaper = ref({ data: [] })
@@ -65,11 +69,78 @@ const ageDays = computed(() => auth.daysSinceBirth)
 const feedingGuide = computed(() => getFeedingGuidance(ageDays.value))
 const sleepGuide = computed(() => getSleepGuidance(ageDays.value))
 
-function formatSleepShort(minutes) {
-  if (minutes == null) return '—'
-  const h = Math.floor(minutes / 60)
-  const m = minutes % 60
-  return h ? `${h}h${m ? m + 'm' : ''}` : `${m}m`
+const statsParams = computed(() => {
+  if (rangeMode.value === 'custom' && customFrom.value && customTo.value) {
+    return { from: customFrom.value, to: customTo.value }
+  }
+  return { days: days.value }
+})
+
+const rangeLabel = computed(() => {
+  if (rangeMode.value === 'custom' && customFrom.value && customTo.value) {
+    return `${customFrom.value} ~ ${customTo.value}`
+  }
+  const opt = DAY_OPTIONS.find((d) => d.value === days.value)
+  return opt?.label || `${days.value}天`
+})
+
+const calendarMinDate = computed(() => {
+  if (auth.birthDate) {
+    const d = new Date(auth.birthDate)
+    if (!Number.isNaN(d.getTime())) return d
+  }
+  const d = new Date()
+  d.setFullYear(d.getFullYear() - 1)
+  return d
+})
+
+const calendarMaxDate = computed(() => new Date())
+
+function trimLeading(rows, isEmpty) {
+  if (!Array.isArray(rows) || !rows.length) return rows || []
+  const i = rows.findIndex((row) => !isEmpty(row))
+  if (i <= 0) return rows
+  return rows.slice(i)
+}
+
+function selectPreset(value) {
+  days.value = value
+  rangeMode.value = 'preset'
+  customFrom.value = ''
+  customTo.value = ''
+}
+
+function openCustomRange() {
+  const end = customTo.value ? new Date(customTo.value) : new Date()
+  const start = customFrom.value
+    ? new Date(customFrom.value)
+    : new Date(end.getTime() - 6 * 24 * 60 * 60 * 1000)
+  calendarDefaultDate.value = [start, end]
+  showCalendar.value = true
+}
+
+function onCalendarConfirm(values) {
+  const list = Array.isArray(values) ? values : []
+  if (list.length < 2) {
+    showCalendar.value = false
+    return
+  }
+  const a = list[0]
+  const b = list[list.length - 1]
+  const from = formatYmd(a)
+  const to = formatYmd(b)
+  customFrom.value = from <= to ? from : to
+  customTo.value = from <= to ? to : from
+  rangeMode.value = 'custom'
+  showCalendar.value = false
+}
+
+function formatYmd(d) {
+  const x = d instanceof Date ? d : new Date(d)
+  const y = x.getFullYear()
+  const m = String(x.getMonth() + 1).padStart(2, '0')
+  const day = String(x.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
 }
 
 const FEEDING_TYPE_KEYS = STATS_FEEDING_KEYS
@@ -474,14 +545,22 @@ async function loadCore() {
   chartsReady.value = false
   auth.refreshAgeDays()
   try {
-    const [f, ft, w] = await Promise.all([
-      statsApi.feeding(days.value),
-      statsApi.feedingTypes(days.value),
-      statsApi.weekly().catch(() => ({ data: null })),
+    const params = statsParams.value
+    const [f, ft] = await Promise.all([
+      statsApi.feeding(params),
+      statsApi.feedingTypes(params),
     ])
-    feeding.value = { data: f.data.data, reference: f.data.reference }
-    feedingTypes.value = { data: ft.data.data, totals: ft.data.totals }
-    weekly.value = w.data
+    feeding.value = {
+      data: trimLeading(f.data.data, (d) => !(d.totalMl > 0)),
+      reference: f.data.reference,
+    }
+    feedingTypes.value = {
+      data: trimLeading(ft.data.data, (d) => {
+        const by = d.byType || {}
+        return !Object.values(by).some((x) => (x?.totalMl || 0) > 0)
+      }),
+      totals: ft.data.totals,
+    }
   } catch (err) {
     console.error(err)
   } finally {
@@ -493,20 +572,44 @@ async function loadCore() {
 async function loadCharts() {
   chartsLoading.value = true
   try {
+    const params = statsParams.value
     const [d, s, t, p, g, sp] = await Promise.all([
-      statsApi.diaper(days.value),
-      statsApi.sleep(days.value),
-      statsApi.temperature(days.value),
-      statsApi.pumping(days.value),
-      statsApi.growth(days.value),
-      statsApi.spit(days.value),
+      statsApi.diaper(params),
+      statsApi.sleep(params),
+      statsApi.temperature(params),
+      statsApi.pumping(params),
+      statsApi.growth(params),
+      statsApi.spit(params),
     ])
-    diaper.value = { data: d.data.data }
-    sleep.value = { data: s.data.data, reference: s.data.reference }
-    temperature.value = { data: t.data.data, reference: t.data.reference }
-    pumping.value = { data: p.data.data, totals: p.data.totals || null }
-    growth.value = g.data
-    spit.value = { data: sp.data.data }
+    diaper.value = {
+      data: trimLeading(d.data.data, (row) => !(row.total > 0 || row.pee > 0 || row.poop > 0)),
+    }
+    sleep.value = {
+      data: trimLeading(
+        s.data.data,
+        (row) => !(row.estimatedMinutes > 0 || row.minutes > 0)
+      ),
+      reference: s.data.reference,
+    }
+    temperature.value = {
+      data: trimLeading(t.data.data, (row) => row.avg == null && row.max == null && !(row.count > 0)),
+      reference: t.data.reference,
+    }
+    pumping.value = {
+      data: trimLeading(p.data.data, (row) => !(row.totalMl > 0)),
+      totals: p.data.totals || null,
+    }
+    const growthData = g.data
+    growth.value = {
+      ...growthData,
+      series: trimLeading(
+        growthData.series || [],
+        (row) => row.weight == null && row.height == null
+      ),
+    }
+    spit.value = {
+      data: trimLeading(sp.data.data, (row) => !(row.count > 0 || row.totalMl > 0)),
+    }
     chartsReady.value = true
   } catch (err) {
     console.error(err)
@@ -539,15 +642,18 @@ async function saveGrowth() {
     })
     showGrowthForm.value = false
     growthForm.value = { recordDate: new Date().toISOString().slice(0, 10), weight: '', height: '' }
-    const { data } = await statsApi.growth(days.value)
-    growth.value = data
+    const { data } = await statsApi.growth(statsParams.value)
+    growth.value = {
+      ...data,
+      series: trimLeading(data.series || [], (row) => row.weight == null && row.height == null),
+    }
   } catch (err) {
     const { showFailToast } = await import('vant')
     showFailToast(err.message || '保存失败')
   }
 }
 
-watch(days, loadStats)
+watch(statsParams, loadStats, { deep: true })
 onMounted(loadStats)
 </script>
 
@@ -567,59 +673,41 @@ onMounted(loadStats)
       </div>
     </div>
 
-    <div v-if="weekly" class="px-4 md:px-6 mb-3">
-      <div class="stat-card !mb-0">
-        <h3 class="stat-card__title">本周小结</h3>
-        <p class="stat-card__ref">{{ weekly.from }} ~ {{ weekly.to }} · 周一至今</p>
-        <div class="grid grid-cols-2 gap-2 mt-3 text-xs font-semibold text-cocoa">
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">喂奶</div>
-            <div class="mt-0.5 tabular-nums">{{ weekly.feeding.count }} 次 · {{ weekly.feeding.totalMl }} ml</div>
-          </div>
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">泵奶</div>
-            <div class="mt-0.5 tabular-nums">{{ weekly.pumping.totalMl }} ml</div>
-          </div>
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">大小便</div>
-            <div class="mt-0.5 tabular-nums">小便 {{ weekly.diaper.pee }} · 大便 {{ weekly.diaper.poop }}</div>
-          </div>
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">估算睡眠日均</div>
-            <div class="mt-0.5 tabular-nums">{{ formatSleepShort(weekly.sleep.avgEstimatedMinutes) }}</div>
-          </div>
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">体温</div>
-            <div class="mt-0.5 tabular-nums">最高 {{ weekly.temperature.max ?? '—' }}° · 发热 {{ weekly.temperature.feverCount }}</div>
-          </div>
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">用药</div>
-            <div class="mt-0.5 tabular-nums">{{ weekly.medicine.count }} 次</div>
-          </div>
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">吐奶</div>
-            <div class="mt-0.5 tabular-nums">{{ weekly.spit?.count || 0 }} 次 · {{ weekly.spit?.totalMl || 0 }} ml</div>
-          </div>
-          <div class="rounded-xl bg-surface px-3 py-2 border border-border-soft">
-            <div class="text-muted font-medium">妈妈饮食</div>
-            <div class="mt-0.5 tabular-nums">{{ weekly.diet?.count || 0 }} 条</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="px-4 md:px-6 flex flex-wrap items-center gap-2 mb-4">
+    <div class="px-4 md:px-6 flex flex-wrap items-center gap-2 mb-2">
       <button
         v-for="d in DAY_OPTIONS"
         :key="d.value"
         type="button"
         class="px-4 py-2.5 rounded-full text-xs font-bold btn-chip min-h-10"
-        :class="{ 'btn-chip--active': days === d.value }"
-        @click="days = d.value"
+        :class="{ 'btn-chip--active': rangeMode === 'preset' && days === d.value }"
+        @click="selectPreset(d.value)"
       >
         {{ d.label }}
       </button>
+      <button
+        type="button"
+        class="px-4 py-2.5 rounded-full text-xs font-bold btn-chip min-h-10"
+        :class="{ 'btn-chip--active': rangeMode === 'custom' }"
+        @click="openCustomRange"
+      >
+        自定义
+      </button>
     </div>
+    <p class="px-4 md:px-6 mb-4 text-[11px] font-semibold text-muted">
+      当前范围 · {{ rangeLabel }}
+      <span v-if="rangeMode === 'preset'"> · 图表从有数据日起展示</span>
+    </p>
+
+    <van-calendar
+      v-model:show="showCalendar"
+      type="range"
+      title="选择统计区间"
+      allow-same-day
+      :min-date="calendarMinDate"
+      :max-date="calendarMaxDate"
+      :default-date="calendarDefaultDate"
+      @confirm="onCalendarConfirm"
+    />
 
     <van-loading v-if="loading" class="flex justify-center py-10" />
 

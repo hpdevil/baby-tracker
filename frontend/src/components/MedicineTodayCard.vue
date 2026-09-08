@@ -99,9 +99,14 @@ async function load() {
   }
 }
 
+const showCard = computed(() => {
+  if (loading.value) return false
+  // 无启用计划且今日无打卡项 → 整卡隐藏
+  return activePlanCount.value > 0 || items.value.length > 0
+})
+
 const hint = computed(() => {
   if (loadError.value) return '加载异常'
-  if (!activePlanCount.value && !items.value.length) return '可添加计划'
   if (!items.value.length && activePlanCount.value > 0) return '今日无需服药'
   if (allDone.value && items.value.length) return '今日已完成'
   return '最近一次 · 点按打卡'
@@ -138,16 +143,13 @@ onMounted(load)
 </script>
 
 <template>
-  <!-- 首页始终展示；「还没有用药计划」仅当 /plans 确实无启用计划 -->
-  <div class="med-today">
+  <div v-if="showCard" class="med-today">
     <div class="med-today__head">
       <h3 class="med-today__title">今日用药</h3>
       <span class="med-today__hint">{{ hint }}</span>
     </div>
 
-    <van-loading v-if="loading" class="flex justify-center py-3" size="18" />
-
-    <div v-else-if="loadError" class="med-today__msg med-today__msg--err">
+    <div v-if="loadError" class="med-today__msg med-today__msg--err">
       <p>{{ loadError }}</p>
       <button type="button" class="med-today__link" @click="goPlans">去用药计划</button>
     </div>
@@ -158,11 +160,6 @@ onMounted(load)
     >
       <p>今日无需服药（已启用 {{ activePlanCount }} 个计划）</p>
       <button type="button" class="med-today__link" @click="goPlans">管理计划</button>
-    </div>
-
-    <div v-else-if="!items.length" class="med-today__msg">
-      <p>还没有用药计划</p>
-      <button type="button" class="med-today__link" @click="goPlans">去添加用药计划</button>
     </div>
 
     <div v-else class="med-today__chips">

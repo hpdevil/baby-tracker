@@ -103,7 +103,6 @@ export function serializeFamilyPublic(family) {
     createdAt: family.created_at,
     notifyNewRecord: !!family.notify_new_record,
     simpleModeDefault: !!family.night_auto,
-    weeklySummaryPush: !!family.weekly_summary_push,
     quickMemberRole: family.quick_member_role || '妈妈',
   }
 }

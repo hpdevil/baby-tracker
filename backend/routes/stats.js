@@ -18,25 +18,48 @@ function ageDays(birthDate) {
   return Math.max(0, dayjs().diff(dayjs(birthDate), 'day'))
 }
 
-function dateRange(days) {
-  const end = dayjs()
-  const start = end.subtract(days - 1, 'day')
-  const labels = []
-  for (let i = 0; i < days; i++) {
-    labels.push(start.add(i, 'day').format('YYYY-MM-DD'))
-  }
-  return labels
-}
-
-function parseDays(query) {
+function parseDays(query, fallback = 7) {
   const n = parseInt(query, 10)
-  if (!Number.isFinite(n) || n < 1) return 7
+  if (!Number.isFinite(n) || n < 1) return fallback
   return Math.min(n, 180)
 }
 
+/** 支持 ?days=N 或 ?from=&to=；起点不早于生日，跨度最多 180 天 */
+function resolveLabels(req, { defaultDays = 7 } = {}) {
+  const fromQ = String(req.query.from || '').trim()
+  const toQ = String(req.query.to || '').trim()
+  let end = dayjs().startOf('day')
+  let start
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fromQ) && /^\d{4}-\d{2}-\d{2}$/.test(toQ)) {
+    start = dayjs(fromQ).startOf('day')
+    end = dayjs(toQ).startOf('day')
+    if (end.isAfter(dayjs(), 'day')) end = dayjs().startOf('day')
+    if (start.isAfter(end, 'day')) start = end
+  } else {
+    const days = parseDays(req.query.days, defaultDays)
+    end = dayjs().startOf('day')
+    start = end.subtract(days - 1, 'day')
+  }
+
+  const birth = req.family?.birth_date ? dayjs(req.family.birth_date).startOf('day') : null
+  if (birth && start.isBefore(birth, 'day')) start = birth
+
+  if (end.diff(start, 'day') > 179) {
+    start = end.subtract(179, 'day')
+    if (birth && start.isBefore(birth, 'day')) start = birth
+  }
+
+  const labels = []
+  for (let d = start; !d.isAfter(end, 'day'); d = d.add(1, 'day')) {
+    labels.push(d.format('YYYY-MM-DD'))
+  }
+  return labels.length ? labels : [end.format('YYYY-MM-DD')]
+}
+
 router.get('/feeding', (req, res) => {
-  const days = parseDays(req.query.days)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req)
+  const days = labels.length
   const startDate = labels[0]
   const age = ageDays(req.family.birth_date)
   const ref = getFeedingRef(age)
@@ -70,8 +93,8 @@ router.get('/feeding', (req, res) => {
 })
 
 router.get('/feeding-types', (req, res) => {
-  const days = parseDays(req.query.days)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req)
+  const days = labels.length
   const startDate = labels[0]
   const age = ageDays(req.family.birth_date)
 
@@ -148,8 +171,8 @@ router.get('/feeding-types', (req, res) => {
 })
 
 router.get('/diaper', (req, res) => {
-  const days = parseDays(req.query.days)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req)
+  const days = labels.length
   const startDate = labels[0]
 
   // both：小便+1、大便+1
@@ -178,8 +201,8 @@ router.get('/diaper', (req, res) => {
 })
 
 router.get('/sleep', (req, res) => {
-  const days = parseDays(req.query.days)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req)
+  const days = labels.length
   const startDate = labels[0]
   const ref = getSleepRef(ageDays(req.family.birth_date))
 
@@ -207,143 +230,9 @@ router.get('/sleep', (req, res) => {
   res.json({ days, data, reference: ref })
 })
 
-/** 本周一至今天汇总 */
-export function buildWeeklySummary(familyId, birthDate) {
-  const today = dayjs()
-  // dayjs: 0=周日 … 用周一为一周开始
-  const dow = today.day()
-  const mondayOffset = dow === 0 ? 6 : dow - 1
-  const monday = today.subtract(mondayOffset, 'day').startOf('day')
-  const from = monday.format('YYYY-MM-DD')
-  const to = today.format('YYYY-MM-DD')
-  const labels = []
-  for (let d = monday; !d.isAfter(today, 'day'); d = d.add(1, 'day')) {
-    labels.push(d.format('YYYY-MM-DD'))
-  }
-
-  const feeding = db
-    .prepare(
-      `SELECT COUNT(*) AS count, SUM(COALESCE(amount, 0)) AS total_ml
-       FROM feeding_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
-    )
-    .get(familyId, from, to)
-
-  const pumping = db
-    .prepare(
-      `SELECT COUNT(*) AS count, SUM(COALESCE(amount_total, 0)) AS total_ml
-       FROM pumping_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
-    )
-    .get(familyId, from, to)
-
-  const diaper = db
-    .prepare(
-      `SELECT
-         SUM(CASE WHEN type IN ('pee', 'both') THEN 1 ELSE 0 END) AS pee,
-         SUM(CASE WHEN type IN ('poop', 'both') THEN 1 ELSE 0 END) AS poop
-       FROM diaper_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
-    )
-    .get(familyId, from, to)
-
-  let estimatedSleepMinutes = 0
-  let estimatedDays = 0
-  const todayStr = today.format('YYYY-MM-DD')
-  for (const d of labels) {
-    const est = estimateSleepMinutes(familyId, d)
-    // Weekly: past days full-day; today so-far (aligned with home「此刻」)
-    const mins =
-      d === todayStr ? est.estimatedSleepMinutesSoFar : est.estimatedMinutesFullDay
-    if (mins != null) {
-      estimatedSleepMinutes += mins
-      estimatedDays += 1
-    }
-  }
-
-  const temp = db
-    .prepare(
-      `SELECT MAX(value) AS max_value,
-              SUM(CASE WHEN value >= ? THEN 1 ELSE 0 END) AS fever_count,
-              COUNT(*) AS count
-       FROM temperature_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
-    )
-    .get(TEMP_REF.fever, familyId, from, to)
-
-  const medicine = db
-    .prepare(
-      `SELECT COUNT(*) AS count
-       FROM medicine_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
-    )
-    .get(familyId, from, to)
-
-  const spit = db
-    .prepare(
-      `SELECT COUNT(*) AS count, SUM(COALESCE(amount, 0)) AS total_ml
-       FROM spit_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
-    )
-    .get(familyId, from, to)
-
-  const diet = db
-    .prepare(
-      `SELECT COUNT(*) AS count
-       FROM diet_records
-       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?`
-    )
-    .get(familyId, from, to)
-
-  return {
-    from,
-    to,
-    days: labels.length,
-    ageDays: birthDate ? Math.max(0, today.diff(dayjs(birthDate), 'day')) : null,
-    feeding: {
-      count: feeding?.count || 0,
-      totalMl: feeding?.total_ml || 0,
-    },
-    pumping: {
-      count: pumping?.count || 0,
-      totalMl: pumping?.total_ml || 0,
-    },
-    diaper: {
-      pee: diaper?.pee || 0,
-      poop: diaper?.poop || 0,
-    },
-    sleep: {
-      estimatedMinutes: estimatedDays ? estimatedSleepMinutes : null,
-      estimatedDays,
-      avgEstimatedMinutes: estimatedDays
-        ? Math.round(estimatedSleepMinutes / estimatedDays)
-        : null,
-    },
-    temperature: {
-      max: temp?.max_value ?? null,
-      feverCount: temp?.fever_count || 0,
-      count: temp?.count || 0,
-    },
-    medicine: {
-      count: medicine?.count || 0,
-    },
-    spit: {
-      count: spit?.count || 0,
-      totalMl: spit?.total_ml || 0,
-    },
-    diet: {
-      count: diet?.count || 0,
-    },
-  }
-}
-
-router.get('/weekly', (req, res) => {
-  res.json(buildWeeklySummary(req.family.id, req.family.birth_date))
-})
-
 router.get('/temperature', (req, res) => {
-  const days = parseDays(req.query.days)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req)
+  const days = labels.length
   const startDate = labels[0]
 
   const rows = db
@@ -371,8 +260,8 @@ router.get('/temperature', (req, res) => {
 })
 
 router.get('/pumping', (req, res) => {
-  const days = parseDays(req.query.days)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req)
+  const days = labels.length
   const startDate = labels[0]
 
   const rows = db
@@ -413,8 +302,8 @@ router.get('/pumping', (req, res) => {
 })
 
 router.get('/spit', (req, res) => {
-  const days = parseDays(req.query.days)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req)
+  const days = labels.length
   const startDate = labels[0]
 
   const rows = db
@@ -446,8 +335,8 @@ router.get('/spit', (req, res) => {
 })
 
 router.get('/growth', (req, res) => {
-  const days = parseDays(req.query.days || 180)
-  const labels = dateRange(days)
+  const labels = resolveLabels(req, { defaultDays: 180 })
+  const days = labels.length
   const startDate = labels[0]
   const birthDate = req.family.birth_date
   const age = ageDays(birthDate)
