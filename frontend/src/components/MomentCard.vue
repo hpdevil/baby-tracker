@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
 import { useAuthStore } from '../stores/auth'
-import { getSleepGuidance } from '../data/guidance'
+import { getSleepGuidance, getFeedingGuidance } from '../data/guidance'
 import { resolveMomentSleepState } from '../lib/momentSleepState'
 
 const props = defineProps({
@@ -188,6 +188,39 @@ const todayFeed = computed(() => ({
   hasEstimate: (props.overview.feedingEstimatedMl || 0) > 0,
 }))
 
+/** 今日喂养进度：日中位目标 + 按当天已过比例的「此刻应到」，便于对照时间评估 */
+const feedDayProgress = computed(() => {
+  void nowTick.value
+  const g = getFeedingGuidance(auth.daysSinceBirth)
+  const median = Math.round((g.dailyMlMin + g.dailyMlMax) / 2)
+  const actual = Math.max(0, Number(todayFeed.value.total) || 0)
+  const now = dayjs()
+  const dayPct = Math.min(1, Math.max(0, (now.hour() * 60 + now.minute()) / (24 * 60)))
+  const expectedNow = Math.round(median * dayPct)
+  const fillPct = median > 0 ? Math.min(100, Math.round((actual / median) * 100)) : 0
+  const timePct = Math.round(dayPct * 100)
+  const slack = Math.max(40, Math.round(expectedNow * 0.2))
+  let pace = 'ok'
+  let paceLabel = '节奏正常'
+  if (actual + slack < expectedNow) {
+    pace = 'behind'
+    paceLabel = '偏慢'
+  } else if (actual > expectedNow + slack) {
+    pace = 'ahead'
+    paceLabel = '偏快'
+  }
+  return {
+    median,
+    actual,
+    expectedNow,
+    fillPct,
+    timePct,
+    pace,
+    paceLabel,
+    caption: `已喂 ${actual} · 此刻应约 ${expectedNow} · 日中位 ${median} ml`,
+  }
+})
+
 const todayExtras = computed(() => {
   const bits = [`臭臭 ${props.overview.poopCount || 0}次`]
   if (props.overview.spitCount > 0 || props.overview.spitTotalMl > 0) {
@@ -260,6 +293,16 @@ const isSimple = computed(() => props.variant === 'simple')
           <span class="moment-card__today-num">{{ todayFeed.total }}</span>
           <span class="moment-card__today-unit">ml</span>
           <span class="moment-card__today-caption">今日喂奶</span>
+        </div>
+        <div class="moment-card__feed-pace" :class="`moment-card__feed-pace--${feedDayProgress.pace}`">
+          <div class="moment-card__feed-track" aria-hidden="true">
+            <div class="moment-card__feed-fill" :style="{ width: feedDayProgress.fillPct + '%' }" />
+            <div class="moment-card__feed-now" :style="{ left: feedDayProgress.timePct + '%' }" />
+          </div>
+          <div class="moment-card__feed-pace-meta">
+            <span class="moment-card__feed-pace-label">{{ feedDayProgress.paceLabel }}</span>
+            <span class="moment-card__feed-pace-cap">{{ feedDayProgress.caption }}</span>
+          </div>
         </div>
       </div>
 
@@ -340,6 +383,20 @@ const isSimple = computed(() => props.variant === 'simple')
         <span class="moment-card__today-caption">
           今日喂奶<span v-if="todayFeed.hasEstimate">（含估算）</span>
         </span>
+      </div>
+      <div class="moment-card__feed-pace" :class="`moment-card__feed-pace--${feedDayProgress.pace}`">
+        <div
+          class="moment-card__feed-track"
+          role="img"
+          :aria-label="`今日喂养进度 ${feedDayProgress.fillPct}%，当前时刻占全天 ${feedDayProgress.timePct}%，${feedDayProgress.paceLabel}`"
+        >
+          <div class="moment-card__feed-fill" :style="{ width: feedDayProgress.fillPct + '%' }" />
+          <div class="moment-card__feed-now" :style="{ left: feedDayProgress.timePct + '%' }" title="当前时刻" />
+        </div>
+        <div class="moment-card__feed-pace-meta">
+          <span class="moment-card__feed-pace-label">{{ feedDayProgress.paceLabel }}</span>
+          <span class="moment-card__feed-pace-cap">{{ feedDayProgress.caption }}</span>
+        </div>
       </div>
       <div v-if="todayExtras" class="moment-card__today-extra">{{ todayExtras }}</div>
     </div>

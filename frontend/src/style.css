@@ -541,6 +541,62 @@ html, body {
   color: var(--app-cocoa-secondary);
   line-height: 1.45;
 }
+.moment-card__feed-pace {
+  margin-top: 0.55rem;
+}
+.moment-card__feed-track {
+  position: relative;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-border) 55%, var(--app-surface));
+  overflow: visible;
+}
+.moment-card__feed-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-btn-milk-text) 72%, var(--app-tea));
+  transition: width 0.25s ease;
+}
+.moment-card__feed-now {
+  position: absolute;
+  top: 50%;
+  width: 0.2rem;
+  height: 0.95rem;
+  margin-left: -0.1rem;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--app-cocoa);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-surface) 80%, transparent);
+  pointer-events: none;
+}
+.moment-card__feed-pace-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.35rem;
+}
+.moment-card__feed-pace-label {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--app-cocoa-secondary);
+}
+.moment-card__feed-pace--behind .moment-card__feed-pace-label {
+  color: var(--app-status-warn);
+}
+.moment-card__feed-pace--ahead .moment-card__feed-pace-label {
+  color: var(--app-btn-milk-text);
+}
+.moment-card__feed-pace--behind .moment-card__feed-fill {
+  background: color-mix(in srgb, var(--app-status-warn) 55%, var(--app-tea));
+}
+.moment-card__feed-pace-cap {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--app-muted);
+  line-height: 1.35;
+}
 .moment-card__action {
   margin-top: 0.45rem;
   font-size: 0.6875rem;
