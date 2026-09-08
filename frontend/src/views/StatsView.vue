@@ -448,9 +448,48 @@ const avgSpitMl = computed(() => {
   return Math.round((d.reduce((s, x) => s + x.totalMl, 0) / d.length) * 10) / 10
 })
 
+function saneTemp(v) {
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 34 && n <= 42 ? n : null
+}
+
+function saneWeight(v) {
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 1.5 && n <= 30 ? n : null
+}
+
+function saneHeight(v) {
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 35 && n <= 120 ? n : null
+}
+
+function scaleOptions(values, padRatio = 0.12, hardMin = null, hardMax = null) {
+  const nums = values.filter((v) => v != null && Number.isFinite(Number(v))).map(Number)
+  if (!nums.length) {
+    return {
+      beginAtZero: false,
+      ...(hardMin != null ? { suggestedMin: hardMin } : {}),
+      ...(hardMax != null ? { suggestedMax: hardMax } : {}),
+    }
+  }
+  let min = Math.min(...nums)
+  let max = Math.max(...nums)
+  if (hardMin != null) min = Math.min(min, hardMin)
+  if (hardMax != null) max = Math.max(max, hardMax)
+  const pad = Math.max((max - min) * padRatio, 0.2)
+  return {
+    beginAtZero: false,
+    suggestedMin: Math.max(0, min - pad),
+    suggestedMax: max + pad,
+  }
+}
+
 const tempChart = computed(() => {
   const ref = temperature.value.reference || TEMP_REF
-  const labels = temperature.value.data.map((d) => d.label)
+  const rows = temperature.value.data
+    .map((d) => ({ label: d.label, avg: saneTemp(d.avg) }))
+    .filter((d) => d.avg != null)
+  const labels = rows.map((d) => d.label)
   return {
     labels,
     datasets: [
@@ -458,7 +497,7 @@ const tempChart = computed(() => {
       bandDataset('正常上限', labels.map(() => ref.normalMax), chartColors.value.normal, [2, 2]),
       {
         label: '日均体温',
-        data: temperature.value.data.map((d) => d.avg),
+        data: rows.map((d) => d.avg),
         borderColor: chartColors.value.temp,
         backgroundColor: 'transparent',
         spanGaps: true,
@@ -470,12 +509,29 @@ const tempChart = computed(() => {
   }
 })
 
+const tempChartOptions = computed(() => {
+  const vals = tempChart.value.datasets.flatMap((ds) => ds.data)
+  const y = scaleOptions(vals, 0.15, TEMP_REF.normalMin, TEMP_REF.fever)
+  return {
+    ...commonOptions.value,
+    scales: {
+      ...commonOptions.value.scales,
+      y: {
+        ...commonOptions.value.scales.y,
+        ...y,
+      },
+    },
+  }
+})
+
 const growthWeightChart = computed(() => {
-  const series = growth.value.series || []
+  const series = (growth.value.series || [])
+    .map((d) => ({ label: d.label, weight: saneWeight(d.weight) }))
+    .filter((d) => d.weight != null)
   const band = growth.value.reference?.currentWeight
   const labels = series.map((d) => d.label)
   const datasets = []
-  if (band) {
+  if (band && labels.length) {
     datasets.push(bandDataset(`WHO P97 (${band.month}月)`, labels.map(() => band.p97), chartColors.value.ref))
     datasets.push({
       label: `WHO P50 (${band.month}月)`,
@@ -501,11 +557,13 @@ const growthWeightChart = computed(() => {
 })
 
 const growthHeightChart = computed(() => {
-  const series = growth.value.series || []
+  const series = (growth.value.series || [])
+    .map((d) => ({ label: d.label, height: saneHeight(d.height) }))
+    .filter((d) => d.height != null)
   const band = growth.value.reference?.currentHeight
   const labels = series.map((d) => d.label)
   const datasets = []
-  if (band) {
+  if (band && labels.length) {
     datasets.push(bandDataset(`WHO P97 (${band.month}月)`, labels.map(() => band.p97), chartColors.value.ref))
     datasets.push({
       label: `WHO P50 (${band.month}月)`,
@@ -539,6 +597,36 @@ const growthLegendOptions = computed(() => ({
     },
   },
 }))
+
+const growthWeightOptions = computed(() => {
+  const vals = growthWeightChart.value.datasets.flatMap((ds) => ds.data)
+  const y = scaleOptions(vals, 0.1)
+  return {
+    ...growthLegendOptions.value,
+    scales: {
+      ...commonOptions.value.scales,
+      y: {
+        ...commonOptions.value.scales.y,
+        ...y,
+      },
+    },
+  }
+})
+
+const growthHeightOptions = computed(() => {
+  const vals = growthHeightChart.value.datasets.flatMap((ds) => ds.data)
+  const y = scaleOptions(vals, 0.08)
+  return {
+    ...growthLegendOptions.value,
+    scales: {
+      ...commonOptions.value.scales,
+      y: {
+        ...commonOptions.value.scales.y,
+        ...y,
+      },
+    },
+  }
+})
 
 async function loadCore() {
   loading.value = true
@@ -820,7 +908,7 @@ onMounted(loadStats)
             腋温正常 {{ TEMP_REF.normalMin }}-{{ TEMP_REF.normalMax }}°C · ≥{{ TEMP_REF.fever }}°C 为发热
           </p>
           <div class="stat-card__chart">
-            <Line :data="tempChart" :options="commonOptions" />
+            <Line :data="tempChart" :options="tempChartOptions" />
           </div>
         </div>
 
@@ -850,7 +938,7 @@ onMounted(loadStats)
             按所选 {{ days }} 天展示实测点 · 虚线为当前月龄 WHO P3/P50/P97
           </p>
           <div class="stat-card__chart">
-            <Line :data="growthWeightChart" :options="growthLegendOptions" />
+            <Line :data="growthWeightChart" :options="growthWeightOptions" />
           </div>
         </div>
 
@@ -861,7 +949,7 @@ onMounted(loadStats)
           </div>
           <p class="stat-card__ref">与体重共用查询天数；可只记身长</p>
           <div class="stat-card__chart stat-card__chart--tall">
-            <Line :data="growthHeightChart" :options="growthLegendOptions" />
+            <Line :data="growthHeightChart" :options="growthHeightOptions" />
           </div>
           <p v-if="growth.records.length" class="text-xs font-semibold text-muted mt-2">
             本区间已记录 {{ growth.records.length }} 次 · WHO 生长标准
