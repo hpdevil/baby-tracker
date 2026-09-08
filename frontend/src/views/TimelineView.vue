@@ -20,8 +20,6 @@ const fileInput = ref(null)
 const QUICK_PHRASES = ['真可爱', '想抱抱']
 const QUICK_EMOJIS = ['🥰', '👍', '👏', '😘', '💪']
 const previewPhoto = ref(null)
-/** 每天轮播当前页，key = date */
-const swipeIndex = ref({})
 /** 是否已展开全部有照片的天 */
 const daysExpanded = ref(false)
 const INITIAL_VISIBLE_DAYS = 10
@@ -59,17 +57,6 @@ function formatMonth(ym) {
   return `${y}年${Number(mo)}月`
 }
 
-function setSwipeIndex(date, index) {
-  swipeIndex.value = { ...swipeIndex.value, [date]: index }
-}
-
-function swipeLabel(day) {
-  const total = day.photos?.length || 0
-  if (total < 2) return ''
-  const cur = (swipeIndex.value[day.date] || 0) + 1
-  return `${cur} / ${total}`
-}
-
 function expandOlderDays() {
   daysExpanded.value = true
 }
@@ -84,7 +71,6 @@ async function load() {
     const { data } = await photosApi.list()
     days.value = data.days || []
     daysExpanded.value = false
-    swipeIndex.value = {}
   } catch (err) {
     showFailToast(err.message || '加载失败')
   } finally {
@@ -273,11 +259,7 @@ load()
 
         <div class="timeline-card">
           <div class="timeline-swipe-wrap">
-            <van-swipe
-              :show-indicators="day.photos.length > 1"
-              lazy-render
-              @change="(i) => setSwipeIndex(day.date, i)"
-            >
+            <van-swipe :show-indicators="day.photos.length > 1" lazy-render>
               <van-swipe-item v-for="photo in day.photos" :key="photo.id">
                 <div class="timeline-photo" @click="openPreview(photo)">
                   <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
@@ -285,10 +267,7 @@ load()
                 </div>
               </van-swipe-item>
             </van-swipe>
-            <div v-if="day.photos.length > 1" class="timeline-swipe-meta">
-              <span class="timeline-swipe-badge">{{ swipeLabel(day) }}</span>
-              <span class="timeline-swipe-hint">左右滑</span>
-            </div>
+            <span v-if="day.photos.length > 1" class="timeline-swipe-hint">左右滑</span>
           </div>
           <div class="timeline-card__bar">
             <button type="button" class="timeline-heart" :class="{ 'is-on': day.liked }" @click="toggleLike(day)">
@@ -436,6 +415,9 @@ load()
   border: 1px solid var(--app-border);
   box-shadow: 0 4px 16px var(--app-shadow);
 }
+.timeline-swipe-wrap {
+  position: relative;
+}
 .timeline-swipe-wrap :deep(.van-swipe__indicators) {
   bottom: 0.75rem;
   right: 0.75rem;
@@ -453,32 +435,17 @@ load()
   width: 0.85rem;
   border-radius: 999px;
 }
-.timeline-swipe-meta {
+.timeline-swipe-hint {
   position: absolute;
   left: 0.7rem;
-  bottom: 0.7rem;
+  top: 0.7rem;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
   pointer-events: none;
-}
-.timeline-swipe-badge {
   font-size: 0.6875rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #fff;
-  background: rgba(26, 24, 22, 0.62);
-  padding: 0.22rem 0.55rem;
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
-}
-.timeline-swipe-hint {
-  font-size: 0.625rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(26, 24, 22, 0.45);
-  padding: 0.2rem 0.45rem;
+  color: rgba(255, 255, 255, 0.95);
+  background: rgba(26, 24, 22, 0.5);
+  padding: 0.22rem 0.5rem;
   border-radius: 999px;
 }
 .timeline-photo {
