@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import dayjs from 'dayjs'
 import { showFailToast, showSuccessToast, showConfirmDialog } from 'vant'
 import { useAuthStore } from '../stores/auth'
@@ -14,8 +14,17 @@ const uploading = ref(false)
 const showComments = ref(false)
 const commentDay = ref(null)
 const commentText = ref('')
+const sendingComment = ref(false)
 const fileInput = ref(null)
+/** 老人友好：一点即发 */
+const QUICK_PHRASES = ['真可爱', '想抱抱']
+const QUICK_EMOJIS = ['🥰', '👍', '👏', '😘', '💪']
 const previewPhoto = ref(null)
+/** 每天轮播当前页，key = date */
+const swipeIndex = ref({})
+/** 是否已展开全部有照片的天 */
+const daysExpanded = ref(false)
+const INITIAL_VISIBLE_DAYS = 10
 
 const empty = computed(() => !loading.value && days.value.length === 0)
 
@@ -26,21 +35,56 @@ const monthOptions = computed(() => {
   return [...set].sort().reverse()
 })
 
-const visibleDays = computed(() => {
+const filteredDays = computed(() => {
   if (!filterMonth.value) return days.value
   return days.value.filter((d) => d.date.startsWith(filterMonth.value))
 })
+
+const visibleDays = computed(() => {
+  const list = filteredDays.value
+  if (daysExpanded.value || list.length <= INITIAL_VISIBLE_DAYS) return list
+  return list.slice(0, INITIAL_VISIBLE_DAYS)
+})
+
+const hiddenDayCount = computed(() =>
+  Math.max(0, filteredDays.value.length - INITIAL_VISIBLE_DAYS)
+)
+
+const showExpandMore = computed(
+  () => !daysExpanded.value && filteredDays.value.length > INITIAL_VISIBLE_DAYS
+)
 
 function formatMonth(ym) {
   const [y, mo] = ym.split('-')
   return `${y}年${Number(mo)}月`
 }
 
+function setSwipeIndex(date, index) {
+  swipeIndex.value = { ...swipeIndex.value, [date]: index }
+}
+
+function swipeLabel(day) {
+  const total = day.photos?.length || 0
+  if (total < 2) return ''
+  const cur = (swipeIndex.value[day.date] || 0) + 1
+  return `${cur} / ${total}`
+}
+
+function expandOlderDays() {
+  daysExpanded.value = true
+}
+
+watch(filterMonth, () => {
+  daysExpanded.value = false
+})
+
 async function load() {
   loading.value = true
   try {
     const { data } = await photosApi.list()
     days.value = data.days || []
+    daysExpanded.value = false
+    swipeIndex.value = {}
   } catch (err) {
     showFailToast(err.message || '加载失败')
   } finally {
@@ -137,18 +181,29 @@ function openComments(day) {
   showComments.value = true
 }
 
-async function sendComment() {
-  const text = commentText.value.trim()
-  if (!text || !commentDay.value) return
+async function postComment(text) {
+  const content = String(text || '').trim()
+  if (!content || !commentDay.value || sendingComment.value) return
+  sendingComment.value = true
   try {
-    const { data } = await photosApi.commentDay(commentDay.value.date, text)
+    const { data } = await photosApi.commentDay(commentDay.value.date, content)
     commentDay.value.comments = data.comments
     commentDay.value.likeCount = data.likeCount
     commentDay.value.liked = data.liked
     commentText.value = ''
   } catch (err) {
     showFailToast(err.message || '发送失败')
+  } finally {
+    sendingComment.value = false
   }
+}
+
+function sendComment() {
+  return postComment(commentText.value)
+}
+
+function sendQuick(text) {
+  return postComment(text)
 }
 
 async function removeComment(c) {
@@ -185,7 +240,7 @@ load()
     <header class="home-header">
       <div class="home-header__badge">时光轴</div>
       <div class="home-header__name">{{ auth.babyName }}</div>
-      <div class="home-header__meta">同一家庭可看 · 一天最多 2 张</div>
+      <div class="home-header__meta">同一家庭可看 · 一天最多 2 张 · 可左右滑</div>
     </header>
 
     <div class="home-body mt-3">
@@ -204,7 +259,7 @@ load()
       <p v-else-if="empty" class="text-center text-sm text-muted py-10 leading-relaxed px-6">
         还没有照片。点右下角 +，从相册选图，会按拍摄日期自动排进时光轴。
       </p>
-      <p v-else-if="filterMonth && !visibleDays.length" class="text-center text-sm text-muted py-10">
+      <p v-else-if="filterMonth && !filteredDays.length" class="text-center text-sm text-muted py-10">
         {{ formatMonth(filterMonth) }} 还没有照片
       </p>
 
@@ -217,14 +272,24 @@ load()
         </div>
 
         <div class="timeline-card">
-          <van-swipe :show-indicators="day.photos.length > 1" lazy-render>
-            <van-swipe-item v-for="photo in day.photos" :key="photo.id">
-              <div class="timeline-photo" @click="openPreview(photo)">
-                <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
-                <button type="button" class="timeline-del" @click.stop="removePhoto(day, photo)">删除</button>
-              </div>
-            </van-swipe-item>
-          </van-swipe>
+          <div class="timeline-swipe-wrap">
+            <van-swipe
+              :show-indicators="day.photos.length > 1"
+              lazy-render
+              @change="(i) => setSwipeIndex(day.date, i)"
+            >
+              <van-swipe-item v-for="photo in day.photos" :key="photo.id">
+                <div class="timeline-photo" @click="openPreview(photo)">
+                  <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
+                  <button type="button" class="timeline-del" @click.stop="removePhoto(day, photo)">删除</button>
+                </div>
+              </van-swipe-item>
+            </van-swipe>
+            <div v-if="day.photos.length > 1" class="timeline-swipe-meta">
+              <span class="timeline-swipe-badge">{{ swipeLabel(day) }}</span>
+              <span class="timeline-swipe-hint">左右滑</span>
+            </div>
+          </div>
           <div class="timeline-card__bar">
             <button type="button" class="timeline-heart" :class="{ 'is-on': day.liked }" @click="toggleLike(day)">
               {{ day.liked ? '♥' : '♡' }}
@@ -237,6 +302,12 @@ load()
             </div>
           </div>
         </div>
+      </div>
+
+      <div v-if="showExpandMore" class="px-4 pb-2">
+        <button type="button" class="timeline-expand" @click="expandOlderDays">
+          展开更早 · 还有 {{ hiddenDayCount }} 天
+        </button>
       </div>
     </div>
 
@@ -282,13 +353,46 @@ load()
           </div>
           <p class="text-sm text-cocoa-secondary mt-1 leading-relaxed">{{ c.content }}</p>
         </div>
-        <div class="flex gap-2 mt-4">
+        <div class="timeline-quick mt-4">
+          <div class="timeline-quick__phrases">
+            <button
+              v-for="phrase in QUICK_PHRASES"
+              :key="phrase"
+              type="button"
+              class="timeline-quick__phrase"
+              :disabled="sendingComment"
+              @click="sendQuick(phrase)"
+            >
+              {{ phrase }}
+            </button>
+          </div>
+          <div class="timeline-quick__emojis">
+            <button
+              v-for="emoji in QUICK_EMOJIS"
+              :key="emoji"
+              type="button"
+              class="timeline-quick__emoji"
+              :disabled="sendingComment"
+              @click="sendQuick(emoji)"
+            >
+              {{ emoji }}
+            </button>
+          </div>
+        </div>
+        <div class="flex gap-2 mt-3">
           <van-field
             v-model="commentText"
             placeholder="写一句给宝宝…"
             class="!rounded-xl !bg-surface !border !border-border-soft flex-1"
           />
-          <button type="button" class="px-4 rounded-xl btn-action btn-action--milk font-bold text-sm" @click="sendComment">发送</button>
+          <button
+            type="button"
+            class="px-4 rounded-xl btn-action btn-action--milk font-bold text-sm"
+            :disabled="sendingComment"
+            @click="sendComment"
+          >
+            发送
+          </button>
         </div>
       </div>
     </van-popup>
@@ -332,10 +436,66 @@ load()
   border: 1px solid var(--app-border);
   box-shadow: 0 4px 16px var(--app-shadow);
 }
+.timeline-swipe-wrap :deep(.van-swipe__indicators) {
+  bottom: 0.75rem;
+  right: 0.75rem;
+  left: auto;
+  transform: none;
+}
+.timeline-swipe-wrap :deep(.van-swipe__indicator) {
+  width: 0.4rem;
+  height: 0.4rem;
+  background: rgba(255, 255, 255, 0.55);
+  opacity: 1;
+}
+.timeline-swipe-wrap :deep(.van-swipe__indicator--active) {
+  background: #fff;
+  width: 0.85rem;
+  border-radius: 999px;
+}
+.timeline-swipe-meta {
+  position: absolute;
+  left: 0.7rem;
+  bottom: 0.7rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+.timeline-swipe-badge {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: rgba(26, 24, 22, 0.62);
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-swipe-hint {
+  font-size: 0.625rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(26, 24, 22, 0.45);
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+}
 .timeline-photo {
   height: 16.5rem;
   background: var(--app-tea);
   position: relative;
+}
+.timeline-expand {
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--app-btn-milk-text);
+  background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
 }
 .timeline-del {
   position: absolute;
@@ -372,6 +532,43 @@ load()
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--app-cocoa-secondary);
+}
+.timeline-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.timeline-quick__phrases,
+.timeline-quick__emojis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.timeline-quick__phrase {
+  min-height: 2.4rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--app-cocoa);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.timeline-quick__emoji {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  font-size: 1.35rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.timeline-quick__phrase:disabled,
+.timeline-quick__emoji:disabled {
+  opacity: 0.55;
 }
 .timeline-fab {
   position: fixed;
