@@ -25,9 +25,14 @@ function loadRecords(familyId) {
     .all(familyId)
   const map = {}
   for (const row of rows) {
+    let givenDate = row.given_date || null
+    // 旧数据可能只有 updated_at：补成日期便于首页观察窗
+    if (row.given && !givenDate && row.updated_at) {
+      givenDate = String(row.updated_at).slice(0, 10)
+    }
     map[row.vaccine_key] = {
       given: !!row.given,
-      givenDate: row.given_date || null,
+      givenDate,
       updatedAt: row.updated_at || null,
       memberId: row.member_id || null,
     }

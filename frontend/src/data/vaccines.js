@@ -345,7 +345,7 @@ export function findVaccineDef(key) {
  * @param {Date|string|number} [now]
  */
 export function findActiveVaccineWatch(records = {}, now = new Date()) {
-  const nowMs = new Date(now).getTime()
+  const today = startOfLocalDay(now)
   let best = null
   for (const [key, row] of Object.entries(records || {})) {
     if (!row?.given) continue
@@ -353,10 +353,10 @@ export function findActiveVaccineWatch(records = {}, now = new Date()) {
     if (!def) continue
     const reaction = getVaccineReaction(key)
     const raw = row.givenDate || (row.updatedAt ? String(row.updatedAt).slice(0, 10) : null)
-    if (!raw) continue
-    const start = new Date(`${raw}T12:00:00`)
+    if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) continue
+    const start = startOfLocalDay(`${raw}T00:00:00`)
     if (Number.isNaN(start.getTime())) continue
-    const dayIndex = Math.floor((nowMs - start.getTime()) / 86400000)
+    const dayIndex = Math.round((today.getTime() - start.getTime()) / 86400000)
     if (dayIndex < 0 || dayIndex > reaction.watchDays) continue
     const candidate = {
       key,
@@ -366,9 +366,19 @@ export function findActiveVaccineWatch(records = {}, now = new Date()) {
       daysLeft: reaction.watchDays - dayIndex,
       reaction,
     }
-    if (!best || candidate.givenDate > best.givenDate || (candidate.givenDate === best.givenDate && candidate.dayIndex < best.dayIndex)) {
+    if (
+      !best ||
+      candidate.givenDate > best.givenDate ||
+      (candidate.givenDate === best.givenDate && candidate.dayIndex < best.dayIndex)
+    ) {
       best = candidate
     }
   }
   return best
+}
+
+function startOfLocalDay(input) {
+  const d = new Date(input)
+  d.setHours(0, 0, 0, 0)
+  return d
 }

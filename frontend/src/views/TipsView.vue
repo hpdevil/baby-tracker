@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { showFailToast, showSuccessToast } from 'vant'
+import dayjs from 'dayjs'
+import { showFailToast, showSuccessToast, showConfirmDialog } from 'vant'
 import { useAuthStore } from '../stores/auth'
 import { vaccinesApi } from '../api'
 import PageHeader from '../components/PageHeader.vue'
@@ -33,6 +34,9 @@ const hepaPath = ref('live')
 const showOptional = ref(false)
 const openRefKey = ref('feeding')
 const savingKey = ref('')
+const showCalendar = ref(false)
+const calendarDate = ref(dayjs().format('YYYY-MM-DD'))
+const pendingItem = ref(null)
 
 const ageDays = computed(() => auth.daysSinceBirth)
 
@@ -47,6 +51,17 @@ const nextShot = computed(() => pickNextVaccine(nipList.value, records.value))
 const doneCount = computed(
   () => nipList.value.filter((v) => records.value[v.key]?.given).length
 )
+
+const calendarMin = computed(() => {
+  if (auth.birthDate) return new Date(dayjs(auth.birthDate).format('YYYY-MM-DD'))
+  return new Date(dayjs().subtract(6, 'year').format('YYYY-MM-DD'))
+})
+const calendarMax = computed(() => new Date(dayjs().format('YYYY-MM-DD')))
+
+function givenDateText(key) {
+  const d = records.value[key]?.givenDate
+  return d ? dayjs(d).format('YYYY年M月D日') : ''
+}
 
 const refCards = computed(() => {
   const feeding = getFeedingGuidance(ageDays.value)
@@ -159,14 +174,49 @@ async function setPath(kind, value) {
   }
 }
 
-async function toggleGiven(item) {
+async function onMarkClick(item) {
   if (savingKey.value) return
-  const next = !isGiven(item.key)
+  openCalendar(item)
+}
+
+async function clearGiven(item) {
+  if (savingKey.value || !isGiven(item.key)) return
+  try {
+    await showConfirmDialog({
+      title: '清除已打标记？',
+      message: '清除后首页「此刻」观察提示也会去掉。',
+      confirmButtonText: '清除',
+      confirmButtonColor: '#c45c5c',
+    })
+  } catch {
+    return
+  }
+  await saveGiven(item, false, null)
+}
+
+function openCalendar(item) {
+  pendingItem.value = item
+  calendarDate.value = records.value[item.key]?.givenDate || dayjs().format('YYYY-MM-DD')
+  showCalendar.value = true
+}
+
+async function onCalendarConfirm(value) {
+  const item = pendingItem.value
+  showCalendar.value = false
+  if (!item) return
+  const date = dayjs(Array.isArray(value) ? value[0] : value).format('YYYY-MM-DD')
+  await saveGiven(item, true, date)
+  pendingItem.value = null
+}
+
+async function saveGiven(item, given, givenDate) {
   savingKey.value = item.key
   try {
-    const { data } = await vaccinesApi.setGiven(item.key, { given: next })
+    const payload = { given }
+    if (given) payload.givenDate = givenDate || dayjs().format('YYYY-MM-DD')
+    const { data } = await vaccinesApi.setGiven(item.key, payload)
     applyPayload(data)
-    showSuccessToast(next ? '已记为接种' : '已取消标记')
+    showSuccessToast(given ? `已记 ${payload.givenDate}` : '已取消标记')
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -208,6 +258,14 @@ onMounted(async () => {
           <p><span class="tips-next__react-k">持续</span>{{ nextShot.reaction.duration }}</p>
           <p><span class="tips-next__react-k">观察</span>{{ nextShot.reaction.watch }}</p>
         </div>
+        <button
+          type="button"
+          class="tips-next__mark"
+          :disabled="savingKey === nextShot.key"
+          @click="onMarkClick(nextShot)"
+        >
+          选日期记已打
+        </button>
       </section>
       <section v-else-if="!loading" class="tips-next tips-next--done">
         <div class="tips-next__eyebrow">疫苗里程碑</div>
@@ -285,24 +343,38 @@ onMounted(async () => {
                   <div class="vax-node__name">{{ item.name }}</div>
                   <div class="vax-node__age">{{ item.ageLabel }}<template v-if="item.note"> · {{ item.note }}</template></div>
                 </div>
-                <button
-                  type="button"
-                  class="vax-node__mark"
-                  :disabled="savingKey === item.key"
-                  @click="toggleGiven(item)"
-                >
-                  {{ isGiven(item.key) ? '已打 ✓' : '记已打' }}
-                </button>
+                <div class="vax-node__actions">
+                  <button
+                    type="button"
+                    class="vax-node__mark"
+                    :disabled="savingKey === item.key"
+                    @click="onMarkClick(item)"
+                  >
+                    {{ isGiven(item.key) ? '改日期' : '记已打' }}
+                  </button>
+                  <button
+                    v-if="isGiven(item.key)"
+                    type="button"
+                    class="vax-node__clear"
+                    :disabled="savingKey === item.key"
+                    @click="clearGiven(item)"
+                  >
+                    清除
+                  </button>
+                </div>
               </div>
               <div class="vax-node__status" :class="`tone-${labelFor(item).tone}`">
-                {{ labelFor(item).text }}
+                {{ isGiven(item.key) ? '已接种' : labelFor(item).text }}
+                <template v-if="isGiven(item.key) && givenDateText(item.key)">
+                  · {{ givenDateText(item.key) }}
+                </template>
               </div>
               <p v-if="hintFor(item)" class="vax-node__delay">{{ hintFor(item) }}</p>
             </div>
           </li>
         </ol>
 
-        <p class="tips-source">程序参考：{{ VACCINE_SOURCE }}。家庭打勾备忘，不能替代接种本。</p>
+        <p class="tips-source">程序参考：{{ VACCINE_SOURCE }}。家庭打勾备忘，不能替代接种本。点「记已打」选日历日期，方便追溯；首页「此刻」按该日期进入观察窗。</p>
 
         <button type="button" class="tips-optional-toggle" @click="showOptional = !showOptional">
           {{ showOptional ? '收起常见自费苗' : '展开常见自费苗（旁支）' }}
@@ -323,17 +395,31 @@ onMounted(async () => {
                   <div class="vax-node__name">{{ item.name }}</div>
                   <div class="vax-node__age">{{ item.ageLabel }}<template v-if="item.note"> · {{ item.note }}</template></div>
                 </div>
-                <button
-                  type="button"
-                  class="vax-node__mark"
-                  :disabled="savingKey === item.key"
-                  @click="toggleGiven(item)"
-                >
-                  {{ isGiven(item.key) ? '已打 ✓' : '记已打' }}
-                </button>
+                <div class="vax-node__actions">
+                  <button
+                    type="button"
+                    class="vax-node__mark"
+                    :disabled="savingKey === item.key"
+                    @click="onMarkClick(item)"
+                  >
+                    {{ isGiven(item.key) ? '改日期' : '记已打' }}
+                  </button>
+                  <button
+                    v-if="isGiven(item.key)"
+                    type="button"
+                    class="vax-node__clear"
+                    :disabled="savingKey === item.key"
+                    @click="clearGiven(item)"
+                  >
+                    清除
+                  </button>
+                </div>
               </div>
               <div class="vax-node__status" :class="`tone-${labelFor(item).tone}`">
-                {{ labelFor(item).text }}
+                {{ isGiven(item.key) ? '已接种' : labelFor(item).text }}
+                <template v-if="isGiven(item.key) && givenDateText(item.key)">
+                  · {{ givenDateText(item.key) }}
+                </template>
               </div>
             </div>
           </li>
@@ -378,6 +464,17 @@ onMounted(async () => {
         短暂延后疫苗很常见；是否已有实际影响无法在此判断。
       </p>
     </div>
+
+    <van-calendar
+      v-model:show="showCalendar"
+      :default-date="new Date(calendarDate)"
+      :min-date="calendarMin"
+      :max-date="calendarMax"
+      :title="pendingItem ? `接种日期 · ${pendingItem.name}` : '选择接种日期'"
+      confirm-text="确认已打"
+      color="#5c4a3a"
+      @confirm="onCalendarConfirm"
+    />
   </div>
 </template>
 
@@ -448,6 +545,16 @@ onMounted(async () => {
   margin-right: 0.35rem;
   font-weight: 800;
   color: var(--app-muted);
+}
+.tips-next__mark {
+  margin-top: 0.85rem;
+  width: 100%;
+  min-height: 2.5rem;
+  border-radius: 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: var(--app-on-primary);
+  background: var(--app-cocoa);
 }
 
 .tips-block {
@@ -570,6 +677,13 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 0.65rem;
 }
+.vax-node__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
 .vax-node__name {
   font-size: 0.9rem;
   font-weight: 800;
@@ -592,6 +706,14 @@ onMounted(async () => {
   border: 1px solid var(--app-border);
   background: var(--app-surface);
   color: var(--app-cocoa);
+}
+.vax-node__clear {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  color: var(--app-status-alert);
+  background: transparent;
 }
 .vax-node.is-done .vax-node__mark {
   background: var(--app-status-safe-bg);
