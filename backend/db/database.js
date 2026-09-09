@@ -219,6 +219,17 @@ const SCHEMA = `
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
+  CREATE TABLE IF NOT EXISTS vaccine_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    vaccine_key TEXT NOT NULL,
+    given INTEGER NOT NULL DEFAULT 0,
+    given_date TEXT,
+    member_id INTEGER REFERENCES members(id),
+    updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(family_id, vaccine_key)
+  );
+
   CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diaper_family_ts ON diaper_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_sleep_family_ts ON sleep_records(family_id, start_time DESC);
@@ -234,6 +245,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_spit_family_ts ON spit_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diet_family_ts ON diet_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diet_family_food ON diet_records(family_id, food);
+  CREATE INDEX IF NOT EXISTS idx_vaccine_family_key ON vaccine_records(family_id, vaccine_key);
 `
 
 function runMigrations(db) {
@@ -250,6 +262,8 @@ function runMigrations(db) {
     'ALTER TABLE medicine_plans ADD COLUMN notes TEXT',
     'ALTER TABLE feeding_records ADD COLUMN formula_region TEXT',
     'ALTER TABLE feeding_records ADD COLUMN formula_mix_hk_pct INTEGER',
+    "ALTER TABLE family ADD COLUMN vaccine_je_path TEXT NOT NULL DEFAULT 'live'",
+    "ALTER TABLE family ADD COLUMN vaccine_hepa_path TEXT NOT NULL DEFAULT 'live'",
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }

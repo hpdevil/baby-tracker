@@ -34,6 +34,7 @@ import insightsRoutes from './routes/insights.js'
 import photosRoutes from './routes/photos.js'
 import spitRoutes from './routes/spit.js'
 import dietRoutes from './routes/diet.js'
+import vaccineRoutes from './routes/vaccines.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
 import { requestLogger, logRequestStart } from './middleware/logger.js'
 import db from './db/database.js'
@@ -72,6 +73,7 @@ app.use('/api/insights', insightsRoutes)
 app.use('/api/photos', photosRoutes)
 app.use('/api/spit', spitRoutes)
 app.use('/api/diet', dietRoutes)
+app.use('/api/vaccines', vaccineRoutes)
 app.use('/api/settings', settingsRoutes)
 app.use('/api/quick', quickRoutes)
 app.use('/api/family', familyRoutes)

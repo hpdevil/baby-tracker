@@ -197,6 +197,12 @@ export const photosApi = {
     api.get(`/photos/${id}/file`, { params: { size }, responseType: 'blob', timeout: 30000 }),
 }
 
+export const vaccinesApi = {
+  get: () => api.get('/vaccines'),
+  setPrefs: (data) => api.patch('/vaccines/prefs', data),
+  setGiven: (key, data) => api.put(`/vaccines/${encodeURIComponent(key)}`, data),
+}
+
 export const statsApi = {
   feeding: (params) => api.get('/stats/feeding', { params: normalizeStatsParams(params) }),
   feedingTypes: (params) => api.get('/stats/feeding-types', { params: normalizeStatsParams(params) }),

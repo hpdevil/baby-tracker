@@ -19,6 +19,7 @@ const TYPE_OPTIONS = [
   { key: 'spit', label: '吐奶' },
   { key: 'diet', label: '饮食' },
   { key: 'growth', label: '成长' },
+  { key: 'vaccine', label: '疫苗标记' },
 ]
 
 const loading = ref(true)

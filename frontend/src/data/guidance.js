@@ -159,6 +159,48 @@ export function getDiaperGuidance(ageDays) {
   return { hint: '大便 1-3次/天', detail: '随月龄增加次数减少。母乳喂养儿大便通常偏稀、金黄。' }
 }
 
+/** 生长曲线怎么读（参考页卡片） */
+export function getGrowthGuidance(ageDays) {
+  const months = Math.max(0, Math.floor((Number(ageDays) || 0) / 30.4375))
+  return {
+    hint: `当前约 ${months} 月龄 · 看趋势比看单次`,
+    detail:
+      'WHO 儿童生长标准用 P3 / P50 / P97 描述同月龄分布。自家曲线大致沿某一百分位走行即可；短期波动常见。统计页可对照体重、身长。',
+    bullets: [
+      'P50：同月龄中间水平',
+      'P3–P97：多数健康孩子大致落在此带',
+      '关注走势，单次称重别过度解读',
+    ],
+    source: 'WHO 儿童生长标准',
+  }
+}
+
+export function getCatchupGuidance() {
+  return {
+    hint: '漏打一般补未完成剂次即可',
+    detail: '未按推荐年龄完成时，应尽早补种、尽快完成全程；通常只需补未完成剂次，无需从头再打一遍。',
+    bullets: [
+      '优先完成国家免疫规划疫苗',
+      '只补缺少的剂次，不重开全程',
+      '具体间隔与禁忌以接种门诊为准',
+    ],
+    source: '国家免疫规划 2026 · 补种通用原则',
+  }
+}
+
+export function getShotDayGuidance() {
+  return {
+    hint: '身体不适可暂缓，打完留观',
+    detail: '发热或急性生病时通常暂缓接种；接种后按门诊要求留观。当晚可能有低热或局部红肿，持续异常请就医。',
+    bullets: [
+      '带好接种本与既往过敏史说明',
+      '打完按要求留观（常见约 30 分钟）',
+      '回家多喝水，观察精神与体温',
+    ],
+    source: '预防接种常见告知（家庭摘要）',
+  }
+}
+
 export function tempStatus(value) {
   if (value == null) return null
   if (value >= TEMP_REF.fever) return { level: 'alert', label: '发热', color: 'alert' }
