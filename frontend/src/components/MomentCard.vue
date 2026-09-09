@@ -39,6 +39,8 @@ const props = defineProps({
   },
   feedingHint: { type: String, default: '' },
   alerts: { type: Array, default: () => [] },
+  /** 接种后观察窗（参考页记已打后联动） */
+  vaccineWatch: { type: Object, default: null },
   /** default | simple — 简易模式只展示喂奶核心信息 */
   variant: { type: String, default: 'default' },
 })
@@ -328,6 +330,14 @@ const isSimple = computed(() => props.variant === 'simple')
         <span class="font-extrabold">{{ topInsight.title }}</span>
         <span class="opacity-90"> · {{ topInsight.message }}</span>
       </div>
+
+      <div v-if="vaccineWatch" class="moment-card__vax">
+        <div class="moment-card__vax-title">接种观察 · {{ vaccineWatch.name }}</div>
+        <p class="moment-card__vax-line">第 {{ vaccineWatch.dayIndex }} 天 · 还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
+        <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
+        <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
+        <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
+      </div>
     </template>
 
     <template v-else>
@@ -380,6 +390,14 @@ const isSimple = computed(() => props.variant === 'simple')
     >
       <span class="font-extrabold">{{ a.title }}</span>
       <span class="opacity-90"> · {{ a.message }}</span>
+    </div>
+
+    <div v-if="vaccineWatch" class="moment-card__vax">
+      <div class="moment-card__vax-title">接种观察 · {{ vaccineWatch.name }}</div>
+      <p class="moment-card__vax-line">第 {{ vaccineWatch.dayIndex }} 天 · 还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
+      <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
+      <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
+      <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
     </div>
 
     <div class="moment-card__today">

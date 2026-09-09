@@ -9,6 +9,7 @@ import {
   awakeApi,
   settingsApi,
   checkApiHealth,
+  vaccinesApi,
 } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import { useFamilySync } from '../composables/useFamilySync'
@@ -26,6 +27,7 @@ import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import MedicineTodayCard from '../components/MedicineTodayCard.vue'
 import { getFeedingGuidance } from '../data/guidance'
+import { findActiveVaccineWatch } from '../data/vaccines'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -58,17 +60,27 @@ const apiOffline = ref(false)
 const medRefreshKey = ref(0)
 const markingAwake = ref(false)
 const pulling = ref(false)
+const vaccineWatch = ref(null)
 
 async function loadData() {
   try {
     const day = viewDate.value
-    const { data } = await recordsApi.getHome(day)
+    const [{ data }, vaxOutcome] = await Promise.all([
+      recordsApi.getHome(day),
+      vaccinesApi
+        .get()
+        .then((res) => ({ ok: true, data: res.data }))
+        .catch(() => ({ ok: false })),
+    ])
     setLastFeeding(data.lastFeeding)
     overview.value = data.overview
     timeline.value = data.timeline
     activeSleep.value = data.activeSleep
     alerts.value = data.alerts || []
     medRefreshKey.value++
+    vaccineWatch.value = vaxOutcome.ok
+      ? findActiveVaccineWatch(vaxOutcome.data.records || {})
+      : null
   } catch (err) {
     console.error(err)
   } finally {
@@ -282,6 +294,7 @@ onBeforeUnmount(() => {
           :overview="overview"
           :feeding-hint="feedingGuide.hint"
           :alerts="alerts"
+          :vaccine-watch="vaccineWatch"
           @end-sleep="openCreate('sleep')"
         />
       </template>

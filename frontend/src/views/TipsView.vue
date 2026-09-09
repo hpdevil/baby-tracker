@@ -203,6 +203,11 @@ onMounted(async () => {
           <span :class="`tone-${labelFor(nextShot).tone}`">{{ labelFor(nextShot).text }}</span>
         </p>
         <p v-if="hintFor(nextShot)" class="tips-next__hint">{{ hintFor(nextShot) }}</p>
+        <div v-if="nextShot.reaction" class="tips-next__react">
+          <p><span class="tips-next__react-k">可能异常</span>{{ nextShot.reaction.reactions }}</p>
+          <p><span class="tips-next__react-k">持续</span>{{ nextShot.reaction.duration }}</p>
+          <p><span class="tips-next__react-k">观察</span>{{ nextShot.reaction.watch }}</p>
+        </div>
       </section>
       <section v-else-if="!loading" class="tips-next tips-next--done">
         <div class="tips-next__eyebrow">疫苗里程碑</div>
@@ -421,6 +426,28 @@ onMounted(async () => {
   font-weight: 600;
   line-height: 1.55;
   color: var(--app-cocoa-secondary);
+}
+.tips-next__react {
+  margin-top: 0.75rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed color-mix(in srgb, var(--app-border) 85%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.tips-next__react p {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--app-cocoa-secondary);
+}
+.tips-next__react-k {
+  display: inline-block;
+  min-width: 3.2rem;
+  margin-right: 0.35rem;
+  font-weight: 800;
+  color: var(--app-muted);
 }
 
 .tips-block {

@@ -67,7 +67,16 @@ router.put('/:key', (req, res) => {
   if (givenDate && !/^\d{4}-\d{2}-\d{2}$/.test(givenDate)) {
     return res.status(400).json({ error: '接种日期格式应为 YYYY-MM-DD' })
   }
-  if (!given) givenDate = null
+  if (!given) {
+    givenDate = null
+  } else if (!givenDate) {
+    // 记已打默认今天，便于首页「此刻」进入观察窗
+    const d = new Date()
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    givenDate = `${y}-${m}-${day}`
+  }
 
   db.prepare(
     `INSERT INTO vaccine_records (family_id, vaccine_key, given, given_date, member_id, updated_at)

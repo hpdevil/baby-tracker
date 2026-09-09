@@ -3,10 +3,11 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { showSuccessToast } from 'vant'
 import { useAuthStore } from '../stores/auth'
-import { recordsApi } from '../api'
+import { recordsApi, vaccinesApi } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import { useFamilySync } from '../composables/useFamilySync'
 import { getFeedingGuidance } from '../data/guidance'
+import { findActiveVaccineWatch } from '../data/vaccines'
 import MomentCard from '../components/MomentCard.vue'
 import FeedingForm from '../components/FeedingForm.vue'
 import DiaperForm from '../components/DiaperForm.vue'
@@ -23,6 +24,7 @@ const loading = ref(true)
 const overview = ref({})
 const activeSleep = ref(null)
 const alerts = ref([])
+const vaccineWatch = ref(null)
 
 const feedingGuide = ref(getFeedingGuidance(0))
 
@@ -31,11 +33,20 @@ async function loadSnapshot({ silent = false } = {}) {
   try {
     auth.refreshAgeDays()
     feedingGuide.value = getFeedingGuidance(auth.daysSinceBirth)
-    const { data } = await recordsApi.getHome()
+    const [{ data }, vaxOutcome] = await Promise.all([
+      recordsApi.getHome(),
+      vaccinesApi
+        .get()
+        .then((res) => ({ ok: true, data: res.data }))
+        .catch(() => ({ ok: false })),
+    ])
     setLastFeeding(data.lastFeeding)
     overview.value = data.overview || {}
     activeSleep.value = data.activeSleep
     alerts.value = data.alerts || []
+    vaccineWatch.value = vaxOutcome.ok
+      ? findActiveVaccineWatch(vaxOutcome.data.records || {})
+      : null
   } catch {
     /* ignore */
   } finally {
@@ -77,6 +88,7 @@ onMounted(() => loadSnapshot())
         :overview="overview"
         :feeding-hint="feedingGuide.hint"
         :alerts="alerts"
+        :vaccine-watch="vaccineWatch"
       />
     </div>
     <van-loading v-else class="flex justify-center py-6" />
