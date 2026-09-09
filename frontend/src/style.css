@@ -512,16 +512,41 @@ html, body {
 }
 .moment-card__vax {
   margin-top: 0.55rem;
-  padding: 0.65rem 0.75rem;
+  padding: 0.45rem 0.7rem;
   border-radius: 0.9rem;
   background: color-mix(in srgb, var(--app-tea) 50%, var(--app-surface));
   border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+}
+.moment-card__vax-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
 }
 .moment-card__vax-title {
   font-size: 0.75rem;
   font-weight: 800;
   color: var(--app-cocoa);
-  margin-bottom: 0.3rem;
+  line-height: 1.35;
+}
+.moment-card__vax-meta {
+  margin-left: 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--app-muted);
+}
+.moment-card__vax-chev {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  color: var(--app-muted);
+}
+.moment-card__vax-body {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed color-mix(in srgb, var(--app-border) 85%, transparent);
 }
 .moment-card__vax-line {
   margin: 0.15rem 0 0;

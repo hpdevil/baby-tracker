@@ -49,7 +49,20 @@ const emit = defineEmits(['end-sleep'])
 
 const auth = useAuthStore()
 const nowTick = ref(Date.now())
+const vaxOpen = ref(false)
 let timer = null
+
+watch(
+  () => props.vaccineWatch?.key,
+  () => {
+    vaxOpen.value = false
+  }
+)
+
+function toggleVax(e) {
+  e?.stopPropagation?.()
+  vaxOpen.value = !vaxOpen.value
+}
 
 function startTick() {
   timer = setInterval(() => {
@@ -331,12 +344,20 @@ const isSimple = computed(() => props.variant === 'simple')
         <span class="opacity-90"> · {{ topInsight.message }}</span>
       </div>
 
-      <div v-if="vaccineWatch" class="moment-card__vax">
-        <div class="moment-card__vax-title">接种观察 · {{ vaccineWatch.name }}</div>
-        <p class="moment-card__vax-line">第 {{ vaccineWatch.dayIndex }} 天 · 还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
-        <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
-        <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
-        <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
+      <div v-if="vaccineWatch" class="moment-card__vax" @click.stop>
+        <button type="button" class="moment-card__vax-head" @click="toggleVax">
+          <span class="moment-card__vax-title">
+            接种观察 · {{ vaccineWatch.name }}
+            <span class="moment-card__vax-meta">第{{ vaccineWatch.dayIndex }}天</span>
+          </span>
+          <span class="moment-card__vax-chev">{{ vaxOpen ? '收起' : '展开' }}</span>
+        </button>
+        <div v-if="vaxOpen" class="moment-card__vax-body">
+          <p class="moment-card__vax-line">还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
+          <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
+          <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
+          <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
+        </div>
       </div>
     </template>
 
@@ -392,14 +413,6 @@ const isSimple = computed(() => props.variant === 'simple')
       <span class="opacity-90"> · {{ a.message }}</span>
     </div>
 
-    <div v-if="vaccineWatch" class="moment-card__vax">
-      <div class="moment-card__vax-title">接种观察 · {{ vaccineWatch.name }}</div>
-      <p class="moment-card__vax-line">第 {{ vaccineWatch.dayIndex }} 天 · 还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
-      <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
-      <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
-      <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
-    </div>
-
     <div class="moment-card__today">
       <div class="moment-card__today-feed">
         <span class="moment-card__today-num">{{ todayFeed.total }}</span>
@@ -424,6 +437,22 @@ const isSimple = computed(() => props.variant === 'simple')
         </div>
       </div>
       <div v-if="todayExtras" class="moment-card__today-extra">{{ todayExtras }}</div>
+    </div>
+
+    <div v-if="vaccineWatch" class="moment-card__vax" @click.stop>
+      <button type="button" class="moment-card__vax-head" @click="toggleVax">
+        <span class="moment-card__vax-title">
+          接种观察 · {{ vaccineWatch.name }}
+          <span class="moment-card__vax-meta">第{{ vaccineWatch.dayIndex }}天</span>
+        </span>
+        <span class="moment-card__vax-chev">{{ vaxOpen ? '收起' : '展开' }}</span>
+      </button>
+      <div v-if="vaxOpen" class="moment-card__vax-body">
+        <p class="moment-card__vax-line">还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
+        <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
+        <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
+        <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
+      </div>
     </div>
 
     <div v-if="activeSleep" class="moment-card__action">点击结束睡眠</div>
