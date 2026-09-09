@@ -235,20 +235,25 @@ router.get('/doctor-export', (req, res) => {
   const avgMlPerDay = Math.round(feedingSummary.totalMl / dayCount)
   const latestWeightRow = db
     .prepare(
-      `SELECT weight FROM growth_records
+      `SELECT weight, record_date FROM growth_records
        WHERE family_id = ? AND record_date <= ?
        ORDER BY record_date DESC LIMIT 1`
     )
     .get(familyId, to)
-  const feedTarget = resolveDailyFeedTarget(ageDays, latestWeightRow?.weight)
+  const feedTarget = resolveDailyFeedTarget(ageDays, latestWeightRow?.weight, {
+    weightDate: latestWeightRow?.record_date,
+    asOfDate: to,
+  })
   const feedSlack = Math.max(60, Math.round(feedTarget.median * 0.15))
   let feedPace = '节奏正常'
   if (avgMlPerDay + feedSlack < feedTarget.median) feedPace = '偏少'
   else if (avgMlPerDay > feedTarget.median + feedSlack) feedPace = '偏多'
-  const targetLabel =
-    feedTarget.source === 'weight' && feedTarget.weightKg != null
-      ? `日中位约 ${feedTarget.median} ml（按 ${feedTarget.weightKg}kg）`
-      : `日中位约 ${feedTarget.median} ml（按日龄）`
+  let targetLabel = `日中位约 ${feedTarget.median} ml（按日龄）`
+  if (feedTarget.source === 'weight' && feedTarget.weightKg != null) {
+    targetLabel = `日中位约 ${feedTarget.median} ml（按 ${feedTarget.weightKg}kg）`
+  } else if (feedTarget.source === 'age_stale' && feedTarget.weightAgeDays != null) {
+    targetLabel = `日中位约 ${feedTarget.median} ml（按日龄；体重已 ${feedTarget.weightAgeDays} 天未更新）`
+  }
 
   const medicineNames = [...new Set(medicines.map((m) => m.name).filter(Boolean))]
   const highlights = [

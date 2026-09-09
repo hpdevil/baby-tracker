@@ -35,11 +35,14 @@ const props = defineProps({
       lastAwakeAt: null,
       latestWeight: null,
       latestHeight: null,
+      latestGrowthDate: null,
     }),
   },
   feedingHint: { type: String, default: '' },
   alerts: { type: Array, default: () => [] },
-  /** 接种后观察窗（参考页记已打后联动） */
+  /** 接种后观察窗列表（可多支重叠） */
+  vaccineWatches: { type: Array, default: () => [] },
+  /** @deprecated 单条兼容；优先 vaccineWatches */
   vaccineWatch: { type: Object, default: null },
   /** default | simple — 简易模式只展示喂奶核心信息 */
   variant: { type: String, default: 'default' },
@@ -52,12 +55,28 @@ const nowTick = ref(Date.now())
 const vaxOpen = ref(false)
 let timer = null
 
-watch(
-  () => props.vaccineWatch?.key,
-  () => {
-    vaxOpen.value = false
-  }
+const activeVaxWatches = computed(() => {
+  if (props.vaccineWatches?.length) return props.vaccineWatches
+  return props.vaccineWatch ? [props.vaccineWatch] : []
+})
+
+const vaxSummary = computed(() => {
+  const list = activeVaxWatches.value
+  if (!list.length) return ''
+  if (list.length === 1) return list[0].name
+  const names = list.map((v) => v.name.replace(/\s*第\d+剂$/, '') || v.name)
+  const uniq = [...new Set(names)]
+  if (uniq.length <= 2) return uniq.join('、')
+  return `${uniq.slice(0, 2).join('、')}等${list.length}针`
+})
+
+const vaxSignature = computed(() =>
+  activeVaxWatches.value.map((v) => `${v.key}:${v.givenDate}`).join('|')
 )
+
+watch(vaxSignature, () => {
+  vaxOpen.value = false
+})
 
 function toggleVax(e) {
   e?.stopPropagation?.()
@@ -206,7 +225,10 @@ const todayFeed = computed(() => ({
 /** 今日喂养进度：日目标中位 + 按当天已过比例的「此刻应到」 */
 const feedDayProgress = computed(() => {
   void nowTick.value
-  const target = resolveDailyFeedTarget(auth.daysSinceBirth, props.overview.latestWeight)
+  const target = resolveDailyFeedTarget(auth.daysSinceBirth, props.overview.latestWeight, {
+    weightDate: props.overview.latestGrowthDate,
+    asOfDate: dayjs().format('YYYY-MM-DD'),
+  })
   const median = target.median
   const actual = Math.max(0, Number(todayFeed.value.total) || 0)
   const now = dayjs()
@@ -224,10 +246,15 @@ const feedDayProgress = computed(() => {
     pace = 'ahead'
     paceLabel = '偏快'
   }
-  const sourceHint =
-    target.source === 'weight' && target.weightKg != null
-      ? `中位 ${median}（${target.weightKg}kg）`
-      : `中位 ${median}`
+  let sourceHint = `中位 ${median}（日龄）`
+  if (target.source === 'weight' && target.weightKg != null) {
+    sourceHint =
+      target.weightAgeDays > 0
+        ? `中位 ${median}（${target.weightKg}kg · ${target.weightAgeDays}天前）`
+        : `中位 ${median}（${target.weightKg}kg）`
+  } else if (target.source === 'age_stale' && target.weightAgeDays != null) {
+    sourceHint = `中位 ${median}（日龄）· 体重已${target.weightAgeDays}天未记`
+  }
   return {
     median,
     actual,
@@ -344,19 +371,24 @@ const isSimple = computed(() => props.variant === 'simple')
         <span class="opacity-90"> · {{ topInsight.message }}</span>
       </div>
 
-      <div v-if="vaccineWatch" class="moment-card__vax" @click.stop>
+      <div v-if="activeVaxWatches.length" class="moment-card__vax" @click.stop>
         <button type="button" class="moment-card__vax-head" @click="toggleVax">
           <span class="moment-card__vax-title">
-            接种观察 · {{ vaccineWatch.name }}
-            <span class="moment-card__vax-meta">第{{ vaccineWatch.dayIndex }}天</span>
+            接种观察 · {{ vaxSummary }}
+            <span class="moment-card__vax-meta">{{ activeVaxWatches.length }}项</span>
           </span>
           <span class="moment-card__vax-chev">{{ vaxOpen ? '收起' : '展开' }}</span>
         </button>
         <div v-if="vaxOpen" class="moment-card__vax-body">
-          <p class="moment-card__vax-line">还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
-          <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
-          <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
-          <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
+          <div v-for="w in activeVaxWatches" :key="w.key" class="moment-card__vax-item">
+            <div class="moment-card__vax-item-name">
+              {{ w.name }}
+              <span>第{{ w.dayIndex }}天 · 剩约{{ w.daysLeft }}天</span>
+            </div>
+            <p class="moment-card__vax-line"><span>可能</span>{{ w.reaction.reactions }}</p>
+            <p class="moment-card__vax-line"><span>持续</span>{{ w.reaction.duration }}</p>
+            <p class="moment-card__vax-line"><span>重点</span>{{ w.reaction.watch }}</p>
+          </div>
         </div>
       </div>
     </template>
@@ -439,19 +471,24 @@ const isSimple = computed(() => props.variant === 'simple')
       <div v-if="todayExtras" class="moment-card__today-extra">{{ todayExtras }}</div>
     </div>
 
-    <div v-if="vaccineWatch" class="moment-card__vax" @click.stop>
+    <div v-if="activeVaxWatches.length" class="moment-card__vax" @click.stop>
       <button type="button" class="moment-card__vax-head" @click="toggleVax">
         <span class="moment-card__vax-title">
-          接种观察 · {{ vaccineWatch.name }}
-          <span class="moment-card__vax-meta">第{{ vaccineWatch.dayIndex }}天</span>
+          接种观察 · {{ vaxSummary }}
+          <span class="moment-card__vax-meta">{{ activeVaxWatches.length }}项</span>
         </span>
         <span class="moment-card__vax-chev">{{ vaxOpen ? '收起' : '展开' }}</span>
       </button>
       <div v-if="vaxOpen" class="moment-card__vax-body">
-        <p class="moment-card__vax-line">还可观察约 {{ vaccineWatch.daysLeft }} 天</p>
-        <p class="moment-card__vax-line"><span>可能</span>{{ vaccineWatch.reaction.reactions }}</p>
-        <p class="moment-card__vax-line"><span>持续</span>{{ vaccineWatch.reaction.duration }}</p>
-        <p class="moment-card__vax-line"><span>重点</span>{{ vaccineWatch.reaction.watch }}</p>
+        <div v-for="w in activeVaxWatches" :key="w.key" class="moment-card__vax-item">
+          <div class="moment-card__vax-item-name">
+            {{ w.name }}
+            <span>第{{ w.dayIndex }}天 · 剩约{{ w.daysLeft }}天</span>
+          </div>
+          <p class="moment-card__vax-line"><span>可能</span>{{ w.reaction.reactions }}</p>
+          <p class="moment-card__vax-line"><span>持续</span>{{ w.reaction.duration }}</p>
+          <p class="moment-card__vax-line"><span>重点</span>{{ w.reaction.watch }}</p>
+        </div>
       </div>
     </div>
 

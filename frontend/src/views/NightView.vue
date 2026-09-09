@@ -7,7 +7,7 @@ import { recordsApi, vaccinesApi } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import { useFamilySync } from '../composables/useFamilySync'
 import { getFeedingGuidance } from '../data/guidance'
-import { findActiveVaccineWatch } from '../data/vaccines'
+import { listActiveVaccineWatches } from '../data/vaccines'
 import MomentCard from '../components/MomentCard.vue'
 import FeedingForm from '../components/FeedingForm.vue'
 import DiaperForm from '../components/DiaperForm.vue'
@@ -24,7 +24,7 @@ const loading = ref(true)
 const overview = ref({})
 const activeSleep = ref(null)
 const alerts = ref([])
-const vaccineWatch = ref(null)
+const vaccineWatches = ref([])
 
 const feedingGuide = ref(getFeedingGuidance(0))
 
@@ -44,9 +44,9 @@ async function loadSnapshot({ silent = false } = {}) {
     overview.value = data.overview || {}
     activeSleep.value = data.activeSleep
     alerts.value = data.alerts || []
-    vaccineWatch.value = vaxOutcome.ok
-      ? findActiveVaccineWatch(vaxOutcome.data.records || {})
-      : null
+    vaccineWatches.value = vaxOutcome.ok
+      ? listActiveVaccineWatches(vaxOutcome.data.records || {})
+      : []
   } catch {
     /* ignore */
   } finally {
@@ -88,7 +88,7 @@ onMounted(() => loadSnapshot())
         :overview="overview"
         :feeding-hint="feedingGuide.hint"
         :alerts="alerts"
-        :vaccine-watch="vaccineWatch"
+        :vaccine-watches="vaccineWatches"
       />
     </div>
     <van-loading v-else class="flex justify-center py-6" />

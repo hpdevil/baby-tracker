@@ -340,13 +340,13 @@ export function findVaccineDef(key) {
 }
 
 /**
- * 最近一次仍在观察窗内的已接种疫苗
+ * 仍在观察窗内的已接种疫苗（可多支重叠）
  * @param {Record<string, { given?: boolean, givenDate?: string|null, updatedAt?: string|null }>} records
  * @param {Date|string|number} [now]
  */
-export function findActiveVaccineWatch(records = {}, now = new Date()) {
+export function listActiveVaccineWatches(records = {}, now = new Date()) {
   const today = startOfLocalDay(now)
-  let best = null
+  const list = []
   for (const [key, row] of Object.entries(records || {})) {
     if (!row?.given) continue
     const def = findVaccineDef(key)
@@ -358,23 +358,26 @@ export function findActiveVaccineWatch(records = {}, now = new Date()) {
     if (Number.isNaN(start.getTime())) continue
     const dayIndex = Math.round((today.getTime() - start.getTime()) / 86400000)
     if (dayIndex < 0 || dayIndex > reaction.watchDays) continue
-    const candidate = {
+    list.push({
       key,
       name: def.name,
       givenDate: raw,
       dayIndex,
       daysLeft: reaction.watchDays - dayIndex,
       reaction,
-    }
-    if (
-      !best ||
-      candidate.givenDate > best.givenDate ||
-      (candidate.givenDate === best.givenDate && candidate.dayIndex < best.dayIndex)
-    ) {
-      best = candidate
-    }
+    })
   }
-  return best
+  // 最近接种的在前
+  list.sort((a, b) => {
+    if (a.givenDate !== b.givenDate) return a.givenDate < b.givenDate ? 1 : -1
+    return a.dayIndex - b.dayIndex
+  })
+  return list
+}
+
+/** @deprecated 用 listActiveVaccineWatches；保留兼容取最近一条 */
+export function findActiveVaccineWatch(records = {}, now = new Date()) {
+  return listActiveVaccineWatches(records, now)[0] || null
 }
 
 function startOfLocalDay(input) {

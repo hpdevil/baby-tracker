@@ -27,7 +27,7 @@ import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import MedicineTodayCard from '../components/MedicineTodayCard.vue'
 import { getFeedingGuidance } from '../data/guidance'
-import { findActiveVaccineWatch } from '../data/vaccines'
+import { listActiveVaccineWatches } from '../data/vaccines'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -60,7 +60,7 @@ const apiOffline = ref(false)
 const medRefreshKey = ref(0)
 const markingAwake = ref(false)
 const pulling = ref(false)
-const vaccineWatch = ref(null)
+const vaccineWatches = ref([])
 
 async function loadData() {
   try {
@@ -78,9 +78,9 @@ async function loadData() {
     activeSleep.value = data.activeSleep
     alerts.value = data.alerts || []
     medRefreshKey.value++
-    vaccineWatch.value = vaxOutcome.ok
-      ? findActiveVaccineWatch(vaxOutcome.data.records || {})
-      : null
+    vaccineWatches.value = vaxOutcome.ok
+      ? listActiveVaccineWatches(vaxOutcome.data.records || {})
+      : []
   } catch (err) {
     console.error(err)
   } finally {
@@ -294,7 +294,7 @@ onBeforeUnmount(() => {
           :overview="overview"
           :feeding-hint="feedingGuide.hint"
           :alerts="alerts"
-          :vaccine-watch="vaccineWatch"
+          :vaccine-watches="vaccineWatches"
           @end-sleep="openCreate('sleep')"
         />
       </template>

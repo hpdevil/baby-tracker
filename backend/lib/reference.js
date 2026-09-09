@@ -70,18 +70,48 @@ export function getMlPerKgBand(ageDays) {
   return { min: 100, max: 130 }
 }
 
-/** 日喂养目标中位数：有体重优先体重×ml/kg，否则日龄区间 */
-export function resolveDailyFeedTarget(ageDays, weightKg) {
+/** 体重超过该天数未更新则不再用于奶量中位 */
+export function weightStaleAfterDays(ageDays) {
+  return Math.max(0, Number(ageDays) || 0) <= 90 ? 7 : 14
+}
+
+function localYmd(d = new Date()) {
+  const x = d instanceof Date ? d : new Date(d)
+  const y = x.getFullYear()
+  const m = String(x.getMonth() + 1).padStart(2, '0')
+  const day = String(x.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function daysBetweenYmd(fromYmd, toYmd) {
+  if (!fromYmd || !toYmd) return null
+  const a = new Date(`${String(fromYmd).slice(0, 10)}T00:00:00`)
+  const b = new Date(`${String(toYmd).slice(0, 10)}T00:00:00`)
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null
+  return Math.round((b.getTime() - a.getTime()) / 86400000)
+}
+
+/** 日喂养目标中位数：近期体重优先，过旧或无体重则日龄区间 */
+export function resolveDailyFeedTarget(ageDays, weightKg, options = {}) {
   const ref = getFeedingRef(ageDays)
   const ageMedian = Math.round((ref.minMlPerDay + ref.maxMlPerDay) / 2)
   const w = Number(weightKg)
-  if (!Number.isFinite(w) || w <= 0) {
+  const asOf = options.asOfDate || localYmd()
+  const weightAgeDays = daysBetweenYmd(options.weightDate, asOf)
+  const staleAfter = weightStaleAfterDays(ageDays)
+  const weightOk = Number.isFinite(w) && w > 0
+  const weightStale = weightOk && weightAgeDays != null && weightAgeDays > staleAfter
+
+  if (!weightOk || weightStale) {
     return {
       median: ageMedian,
-      source: 'age',
+      source: weightStale ? 'age_stale' : 'age',
       min: ref.minMlPerDay,
       max: ref.maxMlPerDay,
       weightKg: null,
+      staleWeightKg: weightStale ? w : null,
+      weightAgeDays: weightAgeDays != null && weightAgeDays >= 0 ? weightAgeDays : null,
+      staleAfterDays: staleAfter,
     }
   }
   const band = getMlPerKgBand(ageDays)
@@ -93,6 +123,9 @@ export function resolveDailyFeedTarget(ageDays, weightKg) {
     min,
     max,
     weightKg: w,
+    staleWeightKg: null,
+    weightAgeDays: weightAgeDays != null && weightAgeDays >= 0 ? weightAgeDays : 0,
+    staleAfterDays: staleAfter,
   }
 }
 
