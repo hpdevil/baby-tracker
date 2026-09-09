@@ -8,6 +8,7 @@ const mainRef = ref(null)
 const homeResetSignal = ref(0)
 
 provide('homeResetSignal', homeResetSignal)
+provide('appScrollEl', mainRef)
 
 const activeTab = computed({
   get() {

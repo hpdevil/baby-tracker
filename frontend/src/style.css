@@ -172,10 +172,17 @@ html, body {
 .app-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   max-width: var(--app-shell-max);
   margin: 0 auto;
   width: 100%;
+}
+
+/* flex 子项默认可被内容撑开；不设 min-height:0 时 overflow 滚不动 */
+.app-shell > main {
+  min-height: 0;
 }
 
 /* Tabbar 放在居中 shell 内，覆盖 Vant 默认的全屏 fixed */
@@ -773,6 +780,7 @@ html, body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
+  touch-action: pan-y;
 }
 .quick-actions--3 {
   grid-template-columns: 1fr 1fr 1fr;
@@ -792,6 +800,7 @@ html, body {
   justify-content: center;
   padding: 1.25rem 0.5rem;
   min-height: 5.75rem;
+  touch-action: pan-y;
 }
 .quick-actions__label {
   font-size: 1.2rem;

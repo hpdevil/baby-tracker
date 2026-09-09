@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, inject, watch, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, inject, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast, showConfirmDialog } from 'vant'
@@ -30,7 +30,9 @@ import { getFeedingGuidance } from '../data/guidance'
 const auth = useAuthStore()
 const router = useRouter()
 const homeResetSignal = inject('homeResetSignal', ref(0))
+const appScrollEl = inject('appScrollEl', ref(null))
 const { status, setLastFeeding } = useFeedingStatus()
+const pullDisabled = ref(false)
 const overview = ref({
   feedingTotalMl: 0,
   poopCount: 0,
@@ -82,6 +84,11 @@ async function onPullRefresh() {
   } finally {
     pulling.value = false
   }
+}
+
+function syncPullDisabled() {
+  const el = appScrollEl.value
+  pullDisabled.value = !el || el.scrollTop > 0
 }
 
 function onRecordSaved(record) {
@@ -202,17 +209,41 @@ watch(
   }
 )
 
+let pullScrollBound = null
+
+function bindPullScroll() {
+  const el = appScrollEl.value
+  if (!el || el === pullScrollBound) return
+  pullScrollBound?.removeEventListener('scroll', syncPullDisabled)
+  el.addEventListener('scroll', syncPullDisabled, { passive: true })
+  pullScrollBound = el
+  syncPullDisabled()
+}
+
+watch(appScrollEl, () => bindPullScroll())
+
 onMounted(async () => {
   auth.refreshAgeDays()
   apiOffline.value = !(await checkApiHealth())
+  bindPullScroll()
   if (await maybeRedirectSimple()) return
   loadData()
+})
+
+onBeforeUnmount(() => {
+  pullScrollBound?.removeEventListener('scroll', syncPullDisabled)
+  pullScrollBound = null
 })
 </script>
 
 <template>
   <div class="pb-4">
-    <van-pull-refresh v-model="pulling" success-text="已更新" @refresh="onPullRefresh">
+    <van-pull-refresh
+      v-model="pulling"
+      :disabled="pullDisabled"
+      success-text="已更新"
+      @refresh="onPullRefresh"
+    >
     <header class="home-header">
       <div class="home-header__row">
         <div class="home-header__age" aria-label="出生天数">
