@@ -5,6 +5,7 @@ import { showFailToast, showSuccessToast } from 'vant'
 import { feedingApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import RecordDateTimeField from './RecordDateTimeField.vue'
+import RecordSheet from './RecordSheet.vue'
 import { useAuthStore } from '../stores/auth'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
@@ -294,207 +295,188 @@ onUnmounted(stopTimer)
 </script>
 
 <template>
-  <van-popup
+  <RecordSheet
     :show="show"
-    position="bottom"
-    round
-    :style="{ maxHeight: '90vh' }"
+    :title="isEdit ? '编辑喂奶' : '记录喂奶'"
+    :submitting="submitting"
+    :submit-label="isEdit ? '保存修改' : '保存记录'"
     @update:show="emit('update:show', $event)"
+    @submit="submit"
   >
-    <div class="p-5 pb-8 safe-bottom bg-warm overflow-y-auto">
-      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">{{ isEdit ? '编辑喂奶' : '记录喂奶' }}</h2>
-
-      <!-- 类型选择 -->
-      <div class="mb-4">
-        <label class="label-text mb-2 block">喂奶类型</label>
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            v-for="t in ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']"
-            :key="t"
-            type="button"
-            class="py-4 rounded-xl text-sm font-bold btn-chip min-h-14"
-            :class="{ 'btn-chip--active': form.type === t }"
-            @click="onPickType(t)"
-          >
-            {{ TYPE_LABELS[t] }}
-          </button>
-        </div>
-      </div>
-
-      <div v-if="isHydrolyzed" class="mb-4">
-        <label class="label-text mb-2 block">奶粉地区</label>
-        <div class="flex gap-2">
-          <button
-            v-for="r in FORMULA_REGIONS"
-            :key="r"
-            type="button"
-            class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip min-h-12"
-            :class="{ 'btn-chip--active': form.formulaRegion === r }"
-            @click="onPickRegion(r)"
-          >
-            {{ FORMULA_REGION_LABELS[r] }}
-          </button>
-        </div>
-        <div v-if="isMixRegion" class="mt-4 px-1">
-          <div class="flex justify-between text-xs font-bold text-cocoa mb-3">
-            <span>港 {{ form.formulaMixHkPct }}%</span>
-            <span>国 {{ mixCnPct }}%</span>
-          </div>
-          <van-slider
-            v-model="form.formulaMixHkPct"
-            :min="0"
-            :max="100"
-            :step="10"
-            bar-height="6px"
-            :button-size="24"
-            active-color="var(--app-btn-milk-text)"
-            inactive-color="var(--app-border)"
-          />
-        </div>
-      </div>
-
-      <!-- 母乳：左右侧 + 计时器 + 手动分钟 -->
-      <div v-if="isBreast" class="mb-4">
-        <div class="flex gap-2 mb-3">
-          <button
-            type="button"
-            class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip text-btn-milk-text"
-            :class="{ 'btn-chip--active': activeSide === 'left' }"
-            @click="switchSide('left')"
-          >
-            左侧 {{ leftMinutes > 0 ? leftMinutes + '分' : '' }}
-          </button>
-          <button
-            type="button"
-            class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip text-btn-milk-text"
-            :class="{ 'btn-chip--active': activeSide === 'right' }"
-            @click="switchSide('right')"
-          >
-            右侧 {{ rightMinutes > 0 ? rightMinutes + '分' : '' }}
-          </button>
-        </div>
-
-        <div class="card p-5 text-center mb-3">
-          <div class="text-5xl font-bold text-btn-milk-text tracking-wider mb-1 tabular-nums">
-            {{ formatTimer(sideTimes[activeSide]) }}
-          </div>
-          <div class="text-xs font-semibold text-cocoa-secondary mb-4">
-            当前 {{ activeSide === 'left' ? '左' : '右' }}侧 · 合计 {{ totalBreastMinutes }} 分钟
-            <span v-if="measuredBreastMl != null"> · {{ measuredBreastMl }}ml（指定）</span>
-            <span v-else-if="breastEstimateMl != null"> · 约 {{ breastEstimateMl }}ml（估算）</span>
-          </div>
-          <div class="flex gap-3 justify-center">
-            <button
-              type="button"
-              class="px-8 py-3 rounded-2xl font-bold btn-action"
-              :class="timerRunning ? 'btn-chip--active btn-chip' : 'btn-action--milk'"
-              @click="toggleTimer"
-            >
-              {{ timerRunning ? '暂停' : '开始' }}
-            </button>
-            <button type="button" class="px-6 py-3 rounded-2xl btn-chip font-bold text-sm" @click="resetSideTimer">
-              重置
-            </button>
-          </div>
-        </div>
-
-        <label class="label-text mb-2 block">手动设定分钟（{{ activeSide === 'left' ? '左' : '右' }}侧）</label>
-        <div class="flex gap-2 mb-2 flex-wrap">
-          <button
-            v-for="m in [5, 10, 15, 20, 30]"
-            :key="m"
-            type="button"
-            class="flex-1 min-w-[18%] py-3 rounded-2xl text-sm font-bold btn-action btn-action--milk min-h-12"
-            @click="setManualPreset(activeSide, m)"
-          >
-            {{ m }}分
-          </button>
-        </div>
-        <van-field
-          v-model="manualMinutes[activeSide]"
-          type="digit"
-          :placeholder="`自定义${activeSide === 'left' ? '左' : '右'}侧分钟`"
-          class="!rounded-xl !bg-surface !border !border-border-soft"
-          input-align="center"
-        />
-
-        <label class="label-text mb-2 mt-4 block">手动指定奶量 (ml)</label>
-        <van-field
-          v-model="form.amount"
-          type="number"
-          placeholder="例如 90（可选）"
-          class="!rounded-xl !bg-surface !border !border-border-soft"
-          input-align="center"
-          :style="{ fontSize: '22px' }"
-        />
-        <div class="grid grid-cols-4 gap-2 mt-2">
-          <button
-            v-for="ml in ML_PRESETS"
-            :key="'breast-ml-' + ml"
-            type="button"
-            class="py-3 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-11"
-            :class="{ 'btn-chip--active btn-chip': measuredBreastMl === ml }"
-            @click="form.amount = String(ml)"
-          >
-            {{ ml }}
-          </button>
-        </div>
+    <div class="record-sheet__section">
+      <label class="label-text record-sheet__label">喂奶类型</label>
+      <div class="grid grid-cols-2 gap-2">
         <button
-          v-if="measuredBreastMl != null"
+          v-for="t in ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']"
+          :key="t"
           type="button"
-          class="mt-2 w-full py-2 text-xs font-bold text-muted"
-          @click="form.amount = ''"
+          class="py-4 rounded-xl text-sm font-bold btn-chip min-h-14"
+          :class="{ 'btn-chip--active': form.type === t }"
+          @click="onPickType(t)"
         >
-          清除指定，改用时长估算
+          {{ TYPE_LABELS[t] }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="isHydrolyzed" class="record-sheet__section">
+      <label class="label-text record-sheet__label">奶粉地区</label>
+      <div class="flex gap-2">
+        <button
+          v-for="r in FORMULA_REGIONS"
+          :key="r"
+          type="button"
+          class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip min-h-12"
+          :class="{ 'btn-chip--active': form.formulaRegion === r }"
+          @click="onPickRegion(r)"
+        >
+          {{ FORMULA_REGION_LABELS[r] }}
+        </button>
+      </div>
+      <div v-if="isMixRegion" class="mt-4 px-1">
+        <div class="flex justify-between text-xs font-bold text-cocoa mb-3">
+          <span>港 {{ form.formulaMixHkPct }}%</span>
+          <span>国 {{ mixCnPct }}%</span>
+        </div>
+        <van-slider
+          v-model="form.formulaMixHkPct"
+          :min="0"
+          :max="100"
+          :step="10"
+          bar-height="6px"
+          :button-size="24"
+          active-color="var(--app-btn-milk-text)"
+          inactive-color="var(--app-border)"
+        />
+      </div>
+    </div>
+
+    <div v-if="isBreast" class="record-sheet__section">
+      <div class="flex gap-2 mb-3">
+        <button
+          type="button"
+          class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip text-btn-milk-text"
+          :class="{ 'btn-chip--active': activeSide === 'left' }"
+          @click="switchSide('left')"
+        >
+          左侧 {{ leftMinutes > 0 ? leftMinutes + '分' : '' }}
+        </button>
+        <button
+          type="button"
+          class="flex-1 py-3 rounded-xl text-sm font-bold btn-chip text-btn-milk-text"
+          :class="{ 'btn-chip--active': activeSide === 'right' }"
+          @click="switchSide('right')"
+        >
+          右侧 {{ rightMinutes > 0 ? rightMinutes + '分' : '' }}
         </button>
       </div>
 
-      <!-- 时间：默认此刻，可改日期补录 -->
-      <div class="mb-4">
-        <RecordDateTimeField v-model="form.timestamp" label="喂奶时间" />
-      </div>
-
-      <!-- 奶粉/瓶喂 ml -->
-      <div v-if="showAmount" class="mb-4">
-        <label class="label-text mb-2 block">毫升数 (ml)</label>
-        <van-field
-          v-model="form.amount"
-          type="number"
-          placeholder="例如 120"
-          class="!rounded-xl !bg-surface !border !border-border-soft"
-          input-align="center"
-          :style="{ fontSize: '22px' }"
-        />
-        <div class="grid grid-cols-4 gap-2 mt-2">
+      <div class="card p-5 text-center mb-3">
+        <div class="text-5xl font-bold text-btn-milk-text tracking-wider mb-1 tabular-nums">
+          {{ formatTimer(sideTimes[activeSide]) }}
+        </div>
+        <div class="text-xs font-semibold text-cocoa-secondary mb-4">
+          当前 {{ activeSide === 'left' ? '左' : '右' }}侧 · 合计 {{ totalBreastMinutes }} 分钟
+          <span v-if="measuredBreastMl != null"> · {{ measuredBreastMl }}ml（指定）</span>
+          <span v-else-if="breastEstimateMl != null"> · 约 {{ breastEstimateMl }}ml（估算）</span>
+        </div>
+        <div class="flex gap-3 justify-center">
           <button
-            v-for="ml in ML_PRESETS"
-            :key="ml"
             type="button"
-            class="py-3 btn-action btn-action--milk rounded-2xl text-sm font-bold min-h-11"
-            :class="{ 'btn-chip--active btn-chip': Number(form.amount) === ml }"
-            @click="form.amount = String(ml)"
+            class="px-8 py-3 rounded-xl font-bold btn-action"
+            :class="timerRunning ? 'btn-chip--active btn-chip' : 'btn-action--milk'"
+            @click="toggleTimer"
           >
-            {{ ml }}
+            {{ timerRunning ? '暂停' : '开始' }}
+          </button>
+          <button type="button" class="px-6 py-3 rounded-xl btn-chip font-bold text-sm" @click="resetSideTimer">
+            重置
           </button>
         </div>
       </div>
 
-      <div v-if="!isBreast" class="mb-6">
-        <label class="label-text mb-2 block">备注</label>
-        <van-field v-model="form.remark" placeholder="可选" class="!rounded-xl !bg-surface !border !border-border-soft" />
+      <label class="label-text record-sheet__label">手动设定分钟（{{ activeSide === 'left' ? '左' : '右' }}侧）</label>
+      <div class="flex gap-2 mb-2 flex-wrap">
+        <button
+          v-for="m in [5, 10, 15, 20, 30]"
+          :key="m"
+          type="button"
+          class="flex-1 min-w-[18%] py-3 rounded-xl text-sm font-bold btn-action btn-action--milk min-h-12"
+          @click="setManualPreset(activeSide, m)"
+        >
+          {{ m }}分
+        </button>
       </div>
+      <van-field
+        v-model="manualMinutes[activeSide]"
+        type="digit"
+        :placeholder="`自定义${activeSide === 'left' ? '左' : '右'}侧分钟`"
+        class="record-sheet__field"
+        input-align="center"
+      />
 
-      <van-button
-        type="primary"
-        block
-        round
-        size="large"
-        :loading="submitting"
-        class="!h-13 !text-base"
-        @click="submit"
+      <label class="label-text record-sheet__label mt-4">手动指定奶量 (ml)</label>
+      <van-field
+        v-model="form.amount"
+        type="number"
+        placeholder="例如 90（可选）"
+        class="record-sheet__field"
+        input-align="center"
+        :style="{ fontSize: '22px' }"
+      />
+      <div class="grid grid-cols-4 gap-2 mt-2">
+        <button
+          v-for="ml in ML_PRESETS"
+          :key="'breast-ml-' + ml"
+          type="button"
+          class="py-3 btn-action btn-action--milk rounded-xl text-sm font-bold min-h-11"
+          :class="{ 'btn-chip--active btn-chip': measuredBreastMl === ml }"
+          @click="form.amount = String(ml)"
+        >
+          {{ ml }}
+        </button>
+      </div>
+      <button
+        v-if="measuredBreastMl != null"
+        type="button"
+        class="mt-2 w-full py-2 text-xs font-bold text-muted"
+        @click="form.amount = ''"
       >
-        {{ isEdit ? '保存修改' : '保存记录' }}
-      </van-button>
+        清除指定，改用时长估算
+      </button>
     </div>
-  </van-popup>
+
+    <div class="record-sheet__section">
+      <RecordDateTimeField v-model="form.timestamp" label="喂奶时间" />
+    </div>
+
+    <div v-if="showAmount" class="record-sheet__section">
+      <label class="label-text record-sheet__label">毫升数 (ml)</label>
+      <van-field
+        v-model="form.amount"
+        type="number"
+        placeholder="例如 120"
+        class="record-sheet__field"
+        input-align="center"
+        :style="{ fontSize: '22px' }"
+      />
+      <div class="grid grid-cols-4 gap-2 mt-2">
+        <button
+          v-for="ml in ML_PRESETS"
+          :key="ml"
+          type="button"
+          class="py-3 btn-action btn-action--milk rounded-xl text-sm font-bold min-h-11"
+          :class="{ 'btn-chip--active btn-chip': Number(form.amount) === ml }"
+          @click="form.amount = String(ml)"
+        >
+          {{ ml }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="!isBreast" class="record-sheet__section">
+      <label class="label-text record-sheet__label">备注</label>
+      <van-field v-model="form.remark" placeholder="可选" class="record-sheet__field" />
+    </div>
+  </RecordSheet>
 </template>

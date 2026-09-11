@@ -37,7 +37,7 @@ import dietRoutes from './routes/diet.js'
 import vaccineRoutes from './routes/vaccines.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
 import { requestLogger, logRequestStart } from './middleware/logger.js'
-import db from './db/database.js'
+import { startAutoBackup, checkpointAndClose } from './lib/backup.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const publicDir = path.join(__dirname, 'public')
@@ -48,7 +48,15 @@ const PORT = process.env.PORT || 5252
 
 app.use(cors({
   origin: true,
-  allowedHeaders: ['Content-Type', 'x-family-code', 'x-member-id', 'x-member-role', 'x-admin-token'],
+  allowedHeaders: [
+    'Content-Type',
+    'x-family-code',
+    'x-member-id',
+    'x-member-role',
+    'x-admin-token',
+    'If-None-Match',
+  ],
+  exposedHeaders: ['ETag'],
 }))
 app.use(express.json({ limit: '4mb' }))
 app.use(requestLogger)
@@ -141,6 +149,17 @@ cron.schedule('*/20 * * * *', () => {
   console.log('[Cron] 检查用药计划提醒...')
   checkMedicinePlanReminders()
 })
+
+startAutoBackup(cron)
+
+function gracefulShutdown(signal) {
+  console.log(`[shutdown] ${signal} — checkpoint WAL`)
+  checkpointAndClose()
+  process.exit(0)
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
+process.on('SIGINT', () => gracefulShutdown('SIGINT'))
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`🍼 Baby Tracker running on http://0.0.0.0:${PORT}`)

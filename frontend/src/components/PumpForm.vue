@@ -4,6 +4,7 @@ import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { pumpingApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
+import RecordSheet from './RecordSheet.vue'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
 
 const props = defineProps({
@@ -69,49 +70,48 @@ async function submit() {
 </script>
 
 <template>
-  <van-popup :show="show" position="bottom" round :style="{ maxHeight: '85vh' }" @update:show="emit('update:show', $event)">
-    <div class="p-5 pb-8 safe-bottom bg-warm">
-      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">{{ isEdit ? '编辑泵奶' : '泵奶记录' }}</h2>
-
-      <div class="grid grid-cols-2 gap-3 mb-3">
-        <div>
-          <label class="label-text mb-1 block">左侧 ml</label>
-          <van-field v-model="form.amountLeft" type="digit" placeholder="可选" class="!rounded-xl overflow-hidden" />
-        </div>
-        <div>
-          <label class="label-text mb-1 block">右侧 ml</label>
-          <van-field v-model="form.amountRight" type="digit" placeholder="可选" class="!rounded-xl overflow-hidden" />
-        </div>
+  <RecordSheet
+    :show="show"
+    :title="isEdit ? '编辑泵奶' : '泵奶记录'"
+    :submitting="submitting"
+    :submit-label="isEdit ? '保存修改' : '保存记录'"
+    @update:show="emit('update:show', $event)"
+    @submit="submit"
+  >
+    <div class="grid grid-cols-2 gap-3 record-sheet__section">
+      <div>
+        <label class="label-text record-sheet__label">左侧 ml</label>
+        <van-field v-model="form.amountLeft" type="digit" placeholder="可选" class="record-sheet__field" />
       </div>
-
-      <div class="mb-3">
-        <label class="label-text mb-1 block">总量 ml（可不填，自动相加）</label>
-        <van-field v-model="form.amountTotal" type="digit" :placeholder="`当前合计 ${totalPreview || 0}`" class="!rounded-xl overflow-hidden" />
+      <div>
+        <label class="label-text record-sheet__label">右侧 ml</label>
+        <van-field v-model="form.amountRight" type="digit" placeholder="可选" class="record-sheet__field" />
       </div>
-
-      <div class="mb-3">
-        <label class="label-text mb-1 block">时长（分钟，可选）</label>
-        <van-field v-model="form.duration" type="digit" placeholder="如 15" class="!rounded-xl overflow-hidden" />
-        <div class="flex gap-2 mt-2 flex-wrap">
-          <button
-            v-for="m in [10, 15, 20, 25, 30]"
-            :key="m"
-            type="button"
-            class="flex-1 min-w-[18%] py-3 rounded-2xl text-sm font-bold btn-action btn-action--pump min-h-12"
-            @click="form.duration = String(m)"
-          >
-            {{ m }}分
-          </button>
-        </div>
-      </div>
-
-      <div class="mb-4">
-        <RecordDateTimeField v-model="form.timestamp" />
-      </div>
-
-      <van-button type="primary" block round size="large" :loading="submitting" class="!h-13 !font-bold" @click="submit">
-        {{ isEdit ? '保存修改' : '保存记录' }}
-      </van-button>
     </div>
-  </van-popup>
+
+    <div class="record-sheet__section">
+      <label class="label-text record-sheet__label">总量 ml（可不填，自动相加）</label>
+      <van-field v-model="form.amountTotal" type="digit" :placeholder="`当前合计 ${totalPreview || 0}`" class="record-sheet__field" />
+    </div>
+
+    <div class="record-sheet__section">
+      <label class="label-text record-sheet__label">时长（分钟，可选）</label>
+      <van-field v-model="form.duration" type="digit" placeholder="如 15" class="record-sheet__field" />
+      <div class="flex gap-2 mt-2 flex-wrap">
+        <button
+          v-for="m in [10, 15, 20, 25, 30]"
+          :key="m"
+          type="button"
+          class="flex-1 min-w-[18%] py-3 rounded-xl text-sm font-bold btn-action btn-action--pump min-h-12"
+          @click="form.duration = String(m)"
+        >
+          {{ m }}分
+        </button>
+      </div>
+    </div>
+
+    <div class="record-sheet__section">
+      <RecordDateTimeField v-model="form.timestamp" />
+    </div>
+  </RecordSheet>
 </template>

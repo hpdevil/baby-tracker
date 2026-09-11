@@ -9,7 +9,8 @@ services:
       - "${PORT:-5252}:5252"
     environment:
       PORT: 5252
-      SQLITE_JOURNAL_MODE: MEMORY
+      SQLITE_JOURNAL_MODE: WAL
+      AUTO_BACKUP: "1"
     volumes:
       - ./data:/data
     env_file:

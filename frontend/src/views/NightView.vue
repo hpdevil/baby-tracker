@@ -25,28 +25,52 @@ const overview = ref({})
 const activeSleep = ref(null)
 const alerts = ref([])
 const vaccineWatches = ref([])
+const homeEtag = ref('')
+let lastVaccineFetchAt = 0
+const VACCINE_CACHE_MS = 5 * 60 * 1000
 
 const feedingGuide = ref(getFeedingGuidance(0))
 
-async function loadSnapshot({ silent = false } = {}) {
+async function loadSnapshot({ silent = false, force = false } = {}) {
   if (!silent) loading.value = true
   try {
     auth.refreshAgeDays()
     feedingGuide.value = getFeedingGuidance(auth.daysSinceBirth)
-    const [{ data }, vaxOutcome] = await Promise.all([
-      recordsApi.getHome(),
-      vaccinesApi
-        .get()
-        .then((res) => ({ ok: true, data: res.data }))
-        .catch(() => ({ ok: false })),
-    ])
+
+    const headers = {}
+    if (silent && !force && homeEtag.value) {
+      headers['If-None-Match'] = homeEtag.value
+    }
+    const needVaccines = force || !silent || Date.now() - lastVaccineFetchAt > VACCINE_CACHE_MS
+    const homeReq = recordsApi.getHome(undefined, { headers })
+    const vaxReq = needVaccines
+      ? vaccinesApi
+          .get()
+          .then((res) => ({ ok: true, data: res.data }))
+          .catch(() => ({ ok: false }))
+      : Promise.resolve(null)
+
+    const [homeRes, vaxOutcome] = await Promise.all([homeReq, vaxReq])
+    if (homeRes.status === 304) {
+      if (vaxOutcome?.ok) {
+        lastVaccineFetchAt = Date.now()
+        vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
+      }
+      return
+    }
+
+    const etag = homeRes.headers?.etag || homeRes.headers?.ETag
+    if (etag) homeEtag.value = etag
+
+    const data = homeRes.data
     setLastFeeding(data.lastFeeding)
     overview.value = data.overview || {}
     activeSleep.value = data.activeSleep
     alerts.value = data.alerts || []
-    vaccineWatches.value = vaxOutcome.ok
-      ? listActiveVaccineWatches(vaxOutcome.data.records || {})
-      : []
+    if (vaxOutcome?.ok) {
+      lastVaccineFetchAt = Date.now()
+      vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
+    }
   } catch {
     /* ignore */
   } finally {
@@ -56,7 +80,13 @@ async function loadSnapshot({ silent = false } = {}) {
 
 const formOpen = computed(() => showFeeding.value || showDiaper.value || showSpit.value)
 
-useFamilySync(() => loadSnapshot({ silent: true }), { intervalMs: 15000, paused: formOpen })
+useFamilySync(() => loadSnapshot({ silent: true }), { intervalMs: 45000, paused: formOpen })
+
+function onNightSaved() {
+  homeEtag.value = ''
+  showSuccessToast('已记录')
+  loadSnapshot({ force: true })
+}
 
 function goHome() {
   sessionStorage.setItem('baby_tracker_skip_simple', '1')
@@ -67,7 +97,7 @@ function goTimeline() {
   router.push({ name: 'timeline' })
 }
 
-onMounted(() => loadSnapshot())
+onMounted(() => loadSnapshot({ force: true }))
 </script>
 
 <template>
@@ -117,9 +147,9 @@ onMounted(() => loadSnapshot())
       </button>
     </div>
 
-    <FeedingForm v-model:show="showFeeding" @saved="() => { showSuccessToast('已记录'); loadSnapshot() }" />
-    <DiaperForm v-model:show="showDiaper" @saved="() => { showSuccessToast('已记录'); loadSnapshot() }" />
-    <SpitForm v-model:show="showSpit" @saved="() => { showSuccessToast('已记录'); loadSnapshot() }" />
+    <FeedingForm v-model:show="showFeeding" @saved="onNightSaved" />
+    <DiaperForm v-model:show="showDiaper" @saved="onNightSaved" />
+    <SpitForm v-model:show="showSpit" @saved="onNightSaved" />
   </div>
 </template>
 

@@ -9,13 +9,12 @@ export const dataDir = path.dirname(dbPath)
 
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o777 })
 
-function cleanStaleFiles() {
-  for (const suffix of ['-wal', '-shm', '-journal']) {
-    try {
-      fs.unlinkSync(dbPath + suffix)
-    } catch {
-      /* ignore */
-    }
+function cleanStaleJournalOnly() {
+  // 仅清理 rollback journal；切勿在 WAL 模式下删除 -wal/-shm，否则会丢未 checkpoint 的写入
+  try {
+    fs.unlinkSync(dbPath + '-journal')
+  } catch {
+    /* ignore */
   }
 }
 
@@ -23,6 +22,34 @@ function assertWritable() {
   const probe = path.join(dataDir, '.write_probe')
   fs.writeFileSync(probe, 'ok')
   fs.unlinkSync(probe)
+}
+
+function resolveJournalMode() {
+  const raw = String(process.env.SQLITE_JOURNAL_MODE || 'WAL').trim().toUpperCase()
+  const allowed = new Set(['WAL', 'DELETE', 'TRUNCATE', 'PERSIST', 'MEMORY', 'OFF'])
+  if (!allowed.has(raw)) {
+    console.warn(`[DB] 未知 SQLITE_JOURNAL_MODE=${raw}，回退 WAL`)
+    return 'WAL'
+  }
+  if (raw === 'MEMORY' || raw === 'OFF') {
+    console.warn(`[DB] journal_mode=${raw} 断电易丢数据，生产请用 WAL`)
+  }
+  return raw
+}
+
+function quarantineCorruptDb() {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const src = dbPath + suffix
+    if (!fs.existsSync(src)) continue
+    const dest = `${dbPath}.corrupt-${stamp}${suffix}`
+    try {
+      fs.renameSync(src, dest)
+      console.error(`[DB] 已隔离可疑文件 → ${dest}`)
+    } catch (err) {
+      console.error(`[DB] 隔离失败 ${src}:`, err.message)
+    }
+  }
 }
 
 const SCHEMA = `
@@ -89,6 +116,7 @@ const SCHEMA = `
     timestamp TEXT NOT NULL,
     value REAL NOT NULL,
     method TEXT DEFAULT 'armpit',
+    ambient REAL,
     remark TEXT,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
@@ -276,11 +304,82 @@ function runMigrations(db) {
     'ALTER TABLE feeding_records ADD COLUMN formula_mix_hk_pct INTEGER',
     "ALTER TABLE family ADD COLUMN vaccine_je_path TEXT NOT NULL DEFAULT 'live'",
     "ALTER TABLE family ADD COLUMN vaccine_hepa_path TEXT NOT NULL DEFAULT 'live'",
+    'ALTER TABLE temperature_records ADD COLUMN ambient REAL',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }
   }
   migrateFeedingHydrolyzedType(db)
+  migrateMojibakeMemberRoles(db)
+}
+
+/** 修复角色名被二次 UTF-8 编码的乱码（如 妈妈 → å¦ˆå¦ˆ），并合并重复成员 */
+function migrateMojibakeMemberRoles(db) {
+  const members = db.prepare('SELECT id, family_id, role FROM members').all()
+  const MEMBER_TABLES = [
+    'feeding_records',
+    'diaper_records',
+    'sleep_records',
+    'temperature_records',
+    'pumping_records',
+    'medicine_records',
+    'growth_records',
+    'awake_records',
+    'spit_records',
+    'diet_records',
+    'vaccine_records',
+    'photos',
+    'photo_day_likes',
+    'photo_day_comments',
+  ]
+
+  function decodeMojibake(role) {
+    const s = String(role || '')
+    if (![...s].every((c) => c.charCodeAt(0) <= 0xff)) return null
+    if (!/[àáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞß¦]/.test(s)) {
+      return null
+    }
+    try {
+      const decoded = Buffer.from([...s].map((c) => c.charCodeAt(0))).toString('utf8')
+      if (!decoded || decoded === s || decoded.includes('\uFFFD')) return null
+      if (!/^[\u4e00-\u9fffA-Za-z0-9·\s]{1,20}$/.test(decoded)) return null
+      return decoded
+    } catch {
+      return null
+    }
+  }
+
+  for (const m of members) {
+    const fixed = decodeMojibake(m.role)
+    if (!fixed) continue
+
+    const existing = db
+      .prepare('SELECT id FROM members WHERE family_id = ? AND role = ? AND id != ?')
+      .get(m.family_id, fixed, m.id)
+
+    if (existing) {
+      for (const table of MEMBER_TABLES) {
+        try {
+          db.prepare(`UPDATE ${table} SET member_id = ? WHERE member_id = ?`).run(existing.id, m.id)
+        } catch {
+          /* table may miss column in old DBs */
+        }
+      }
+      db.prepare('DELETE FROM members WHERE id = ?').run(m.id)
+      console.log(`[DB] 合并乱码成员 #${m.id} → #${existing.id}（${fixed}）`)
+    } else {
+      db.prepare('UPDATE members SET role = ? WHERE id = ?').run(fixed, m.id)
+      console.log(`[DB] 修复成员角色 #${m.id}: ${JSON.stringify(m.role)} → ${fixed}`)
+    }
+  }
+
+  const families = db.prepare('SELECT id, quick_member_role FROM family').all()
+  for (const f of families) {
+    const fixed = decodeMojibake(f.quick_member_role)
+    if (fixed) {
+      db.prepare('UPDATE family SET quick_member_role = ? WHERE id = ?').run(fixed, f.id)
+    }
+  }
 }
 
 /** SQLite 无法直接改 CHECK：重建表以允许深度水解奶粉 */
@@ -313,15 +412,19 @@ function migrateFeedingHydrolyzedType(db) {
 }
 
 function openAndInit(attempt = 1) {
+  let db = null
   try {
     assertWritable()
-    cleanStaleFiles()
+    cleanStaleJournalOnly()
 
-    const db = new DatabaseSync(dbPath, { timeout: 10000 })
-    const journalMode = process.env.SQLITE_JOURNAL_MODE || 'MEMORY'
+    db = new DatabaseSync(dbPath, { timeout: 10000 })
+    const journalMode = resolveJournalMode()
     db.exec(`PRAGMA journal_mode = ${journalMode}`)
     db.exec('PRAGMA foreign_keys = ON')
     db.exec('PRAGMA synchronous = NORMAL')
+    if (journalMode === 'WAL') {
+      db.exec('PRAGMA busy_timeout = 5000')
+    }
     db.exec(SCHEMA)
     runMigrations(db)
 
@@ -329,20 +432,20 @@ function openAndInit(attempt = 1) {
     return db
   } catch (err) {
     console.error(`[DB] 初始化失败 (第 ${attempt} 次):`, err.message)
+    try {
+      db?.close?.()
+    } catch {
+      /* ignore */
+    }
 
     if (attempt === 1) {
-      console.warn('[DB] 清理损坏数据库后重试…')
-      try {
-        fs.unlinkSync(dbPath)
-      } catch {
-        /* ignore */
-      }
-      cleanStaleFiles()
+      console.error('[DB] 将隔离现有库文件后重建空库（不会直接删除，可从 .corrupt-* 找回）')
+      quarantineCorruptDb()
       return openAndInit(2)
     }
 
     console.error(`[DB] 数据目录: ${dataDir}`)
-    console.error('[DB] 请在服务器执行: rm -rf data/* && docker compose up -d --build')
+    console.error('[DB] 若需人工清空：备份 data/ 后设置 RESET_DB=1 再启动')
     throw err
   }
 }

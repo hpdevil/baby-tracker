@@ -5,6 +5,7 @@ import { showSuccessToast, showFailToast } from 'vant'
 import { sleepApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { recordTimestampBounds, saveSuccessMessage } from '../lib/recordTimestamp'
+import RecordSheet from './RecordSheet.vue'
 
 const auth = useAuthStore()
 const datetimeBounds = computed(() => {
@@ -142,14 +143,17 @@ onUnmounted(stopElapsedTick)
 </script>
 
 <template>
-  <van-popup :show="show" position="bottom" round :style="{ maxHeight: '80vh' }" @update:show="emit('update:show', $event)">
-    <div class="p-5 pb-8 safe-bottom bg-warm">
-      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">记录睡眠</h2>
-
-      <div class="flex gap-2 mb-5">
+  <RecordSheet
+    :show="show"
+    title="记录睡眠"
+    :show-submit="false"
+    @update:show="emit('update:show', $event)"
+  >
+    <div class="record-sheet__section">
+      <div class="grid grid-cols-2 gap-2">
         <button
           type="button"
-          class="flex-1 py-2.5 rounded-xl text-sm font-bold btn-chip text-btn-sleep-text"
+          class="py-2.5 rounded-xl text-sm font-bold btn-chip text-btn-sleep-text min-h-11"
           :class="{ 'btn-chip--active': mode === 'timer' }"
           @click="mode = 'timer'"
         >
@@ -157,105 +161,105 @@ onUnmounted(stopElapsedTick)
         </button>
         <button
           type="button"
-          class="flex-1 py-2.5 rounded-xl text-sm font-bold btn-chip text-btn-sleep-text"
+          class="py-2.5 rounded-xl text-sm font-bold btn-chip text-btn-sleep-text min-h-11"
           :class="{ 'btn-chip--active': mode === 'manual' }"
           @click="mode = 'manual'"
         >
           手动输入
         </button>
       </div>
-
-      <div v-if="mode === 'timer'" class="card p-6 text-center">
-        <div v-if="activeSleep" class="text-5xl font-bold text-btn-sleep-text tracking-wider mb-2 tabular-nums">
-          {{ elapsedDisplay }}
-        </div>
-        <div v-else class="text-cocoa-secondary text-sm font-semibold mb-4 py-8">点击下方开始睡眠计时</div>
-
-        <p v-if="activeSleep" class="text-xs font-semibold text-cocoa-secondary mb-3">
-          开始于 {{ dayjs(activeSleep.start_time).format('HH:mm') }}
-        </p>
-
-        <div v-if="activeSleep" class="mb-4">
-          <label class="label-text mb-2 block">睡姿</label>
-          <div class="flex gap-2">
-            <button
-              v-for="p in positions"
-              :key="p.key"
-              type="button"
-              class="flex-1 py-2 rounded-xl text-xs font-bold btn-chip"
-              :class="{ 'btn-chip--active': endPosition === p.key }"
-              @click="endPosition = p.key"
-            >
-              {{ p.label }}
-            </button>
-          </div>
-        </div>
-
-        <van-button
-          v-if="!activeSleep"
-          type="primary"
-          block
-          round
-          size="large"
-          :loading="submitting"
-          class="!h-13"
-          @click="startSleep"
-        >
-          开始睡觉
-        </van-button>
-        <van-button
-          v-else
-          block
-          round
-          size="large"
-          :loading="submitting"
-          class="!h-13 !font-bold"
-          @click="endSleep"
-        >
-          醒了，结束计时
-        </van-button>
-      </div>
-
-      <div v-else class="space-y-4">
-        <div>
-          <label class="label-text mb-1 block">开始时间</label>
-          <input
-            v-model="manual.startTime"
-            type="datetime-local"
-            :min="datetimeBounds.min"
-            :max="datetimeBounds.max"
-            class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
-          />
-        </div>
-        <div>
-          <label class="label-text mb-1 block">结束时间</label>
-          <input
-            v-model="manual.endTime"
-            type="datetime-local"
-            :min="datetimeBounds.min"
-            :max="datetimeBounds.max"
-            class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
-          />
-        </div>
-        <div>
-          <label class="label-text mb-2 block">睡姿</label>
-          <div class="flex gap-2">
-            <button
-              v-for="p in positions"
-              :key="p.key"
-              type="button"
-              class="flex-1 py-2 rounded-xl text-xs font-bold btn-chip"
-              :class="{ 'btn-chip--active': manual.position === p.key }"
-              @click="manual.position = p.key"
-            >
-              {{ p.label }}
-            </button>
-          </div>
-        </div>
-        <van-button type="primary" block round size="large" :loading="submitting" class="!h-13 !font-bold" @click="submitManual">
-          保存记录
-        </van-button>
-      </div>
     </div>
-  </van-popup>
+
+    <div v-if="mode === 'timer'" class="card p-6 text-center record-sheet__section">
+      <div v-if="activeSleep" class="text-5xl font-bold text-btn-sleep-text tracking-wider mb-2 tabular-nums">
+        {{ elapsedDisplay }}
+      </div>
+      <div v-else class="text-cocoa-secondary text-sm font-semibold mb-4 py-8">点击下方开始睡眠计时</div>
+
+      <p v-if="activeSleep" class="text-xs font-semibold text-cocoa-secondary mb-3">
+        开始于 {{ dayjs(activeSleep.start_time).format('HH:mm') }}
+      </p>
+
+      <div v-if="activeSleep" class="mb-4">
+        <label class="label-text record-sheet__label">睡姿</label>
+        <div class="flex gap-2">
+          <button
+            v-for="p in positions"
+            :key="p.key"
+            type="button"
+            class="flex-1 py-2 rounded-xl text-xs font-bold btn-chip"
+            :class="{ 'btn-chip--active': endPosition === p.key }"
+            @click="endPosition = p.key"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+      </div>
+
+      <van-button
+        v-if="!activeSleep"
+        type="primary"
+        block
+        round
+        size="large"
+        :loading="submitting"
+        class="record-sheet__submit"
+        @click="startSleep"
+      >
+        开始睡觉
+      </van-button>
+      <van-button
+        v-else
+        block
+        round
+        size="large"
+        :loading="submitting"
+        class="record-sheet__submit"
+        @click="endSleep"
+      >
+        醒了，结束计时
+      </van-button>
+    </div>
+
+    <div v-else class="record-sheet__section space-y-4">
+      <div>
+        <label class="label-text record-sheet__label">开始时间</label>
+        <input
+          v-model="manual.startTime"
+          type="datetime-local"
+          :min="datetimeBounds.min"
+          :max="datetimeBounds.max"
+          class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
+        />
+      </div>
+      <div>
+        <label class="label-text record-sheet__label">结束时间</label>
+        <input
+          v-model="manual.endTime"
+          type="datetime-local"
+          :min="datetimeBounds.min"
+          :max="datetimeBounds.max"
+          class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
+        />
+      </div>
+      <div>
+        <label class="label-text record-sheet__label">睡姿</label>
+        <div class="flex gap-2">
+          <button
+            v-for="p in positions"
+            :key="p.key"
+            type="button"
+            class="flex-1 py-2 rounded-xl text-xs font-bold btn-chip"
+            :class="{ 'btn-chip--active': manual.position === p.key }"
+            @click="manual.position = p.key"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+      </div>
+      <van-button type="primary" block round size="large" :loading="submitting" class="record-sheet__submit" @click="submitManual">
+        保存记录
+      </van-button>
+    </div>
+  </RecordSheet>
 </template>

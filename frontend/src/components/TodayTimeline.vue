@@ -169,9 +169,11 @@ function formatItem(item) {
   }
   if (item.record_type === 'temperature') {
     const method = { armpit: '腋', ear: '耳', forehead: '额' }[item.method] || ''
+    const ambient =
+      item.ambient != null && item.ambient !== '' ? ` · 环境${item.ambient}°` : ''
     return {
       type: 'temperature',
-      title: `体温 · ${method}${item.value}°C`,
+      title: `体温 · ${method}${item.value}°C${ambient}`,
       remark,
       time: item.timestamp,
     }

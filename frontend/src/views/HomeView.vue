@@ -61,26 +61,51 @@ const medRefreshKey = ref(0)
 const markingAwake = ref(false)
 const pulling = ref(false)
 const vaccineWatches = ref([])
+const homeEtag = ref('')
+let lastVaccineFetchAt = 0
+const VACCINE_CACHE_MS = 5 * 60 * 1000
 
-async function loadData() {
+async function loadData({ silent = false, force = false } = {}) {
   try {
     const day = viewDate.value
-    const [{ data }, vaxOutcome] = await Promise.all([
-      recordsApi.getHome(day),
-      vaccinesApi
-        .get()
-        .then((res) => ({ ok: true, data: res.data }))
-        .catch(() => ({ ok: false })),
-    ])
+    const headers = {}
+    if (silent && !force && homeEtag.value) {
+      headers['If-None-Match'] = homeEtag.value
+    }
+
+    const needVaccines = force || !silent || Date.now() - lastVaccineFetchAt > VACCINE_CACHE_MS
+    const homeReq = recordsApi.getHome(day, { headers })
+    const vaxReq = needVaccines
+      ? vaccinesApi
+          .get()
+          .then((res) => ({ ok: true, data: res.data }))
+          .catch(() => ({ ok: false }))
+      : Promise.resolve(null)
+
+    const [homeRes, vaxOutcome] = await Promise.all([homeReq, vaxReq])
+
+    if (homeRes.status === 304) {
+      if (vaxOutcome?.ok) {
+        lastVaccineFetchAt = Date.now()
+        vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
+      }
+      return
+    }
+
+    const etag = homeRes.headers?.etag || homeRes.headers?.ETag
+    if (etag) homeEtag.value = etag
+
+    const data = homeRes.data
     setLastFeeding(data.lastFeeding)
     overview.value = data.overview
     timeline.value = data.timeline
     activeSleep.value = data.activeSleep
     alerts.value = data.alerts || []
     medRefreshKey.value++
-    vaccineWatches.value = vaxOutcome.ok
-      ? listActiveVaccineWatches(vaxOutcome.data.records || {})
-      : []
+    if (vaxOutcome?.ok) {
+      lastVaccineFetchAt = Date.now()
+      vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
+    }
   } catch (err) {
     console.error(err)
   } finally {
@@ -92,7 +117,7 @@ async function onPullRefresh() {
   pulling.value = true
   try {
     apiOffline.value = !(await checkApiHealth())
-    await loadData()
+    await loadData({ force: true })
   } finally {
     pulling.value = false
   }
@@ -106,10 +131,11 @@ function syncPullDisabled() {
 function onRecordSaved(record) {
   const ts = record?.timestamp || record?.start_time
   const d = ts ? dayjs(ts).format('YYYY-MM-DD') : null
+  homeEtag.value = ''
   if (d && d !== viewDate.value) {
     viewDate.value = d // watch(viewDate) → loadData
   } else {
-    loadData()
+    loadData({ force: true })
   }
 }
 
@@ -145,7 +171,7 @@ async function markAwake() {
   try {
     await awakeApi.create()
     showSuccessToast('已标记醒了')
-    await loadData()
+    await loadData({ force: true })
   } catch (err) {
     showFailToast(err.message || '记录失败')
   } finally {
@@ -188,7 +214,7 @@ const formOpen = computed(
     showSettings.value
 )
 
-useFamilySync(loadData, { intervalMs: 15000, paused: formOpen })
+useFamilySync(() => loadData({ silent: true }), { intervalMs: 45000, paused: formOpen })
 
 async function maybeRedirectSimple() {
   if (sessionStorage.getItem('baby_tracker_skip_simple') === '1') return false
@@ -207,11 +233,12 @@ async function maybeRedirectSimple() {
 
 watch(homeResetSignal, () => {
   closeAllForms()
-  loadData()
+  loadData({ force: true })
 })
 
 watch(viewDate, () => {
-  loadData()
+  homeEtag.value = ''
+  loadData({ force: true })
 })
 
 watch(

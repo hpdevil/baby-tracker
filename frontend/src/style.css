@@ -1043,6 +1043,83 @@ html, body {
   letter-spacing: 0.02em;
 }
 
+/* 首页记录底栏统一壳 */
+.record-sheet-popup.van-popup {
+  overflow: hidden;
+}
+.record-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  background: var(--app-bg);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+.record-sheet__header {
+  flex-shrink: 0;
+  padding: 1.1rem 1.25rem 0.35rem;
+}
+.record-sheet__title {
+  margin: 0;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--app-cocoa);
+}
+.record-sheet__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.75rem 1.25rem 0.5rem;
+  -webkit-overflow-scrolling: touch;
+}
+.record-sheet__footer {
+  flex-shrink: 0;
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+.record-sheet__submit.van-button {
+  height: 3.25rem !important;
+  font-weight: 700 !important;
+}
+.record-sheet__section {
+  margin-bottom: 1rem;
+}
+.record-sheet__section:last-child {
+  margin-bottom: 0.25rem;
+}
+.record-sheet__label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.record-sheet__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.record-sheet__field.van-field {
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+}
+.record-sheet__num {
+  width: 100%;
+  text-align: center;
+  font-size: 1.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  padding: 0.85rem 0.75rem;
+  border-radius: 1rem;
+  border: 2px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--app-cocoa);
+}
+.record-sheet__step {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
 /* 通用按钮：点击时只变亮度，文字颜色不变 */
 button {
   -webkit-tap-highlight-color: transparent;

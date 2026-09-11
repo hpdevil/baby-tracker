@@ -4,6 +4,7 @@ import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { medicineApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
+import RecordSheet from './RecordSheet.vue'
 import { saveSuccessMessage } from '../lib/recordTimestamp'
 
 const props = defineProps({
@@ -65,51 +66,50 @@ async function submit() {
 </script>
 
 <template>
-  <van-popup :show="show" position="bottom" round :style="{ maxHeight: '85vh' }" @update:show="emit('update:show', $event)">
-    <div class="p-5 pb-8 safe-bottom bg-warm">
-      <h2 class="text-lg font-bold text-center mb-5 text-cocoa">{{ isEdit ? '编辑临时用药' : '临时用药' }}</h2>
-
-      <div class="mb-3">
-        <label class="label-text mb-2 block">类型</label>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" class="py-4 rounded-2xl text-base font-bold btn-chip min-h-14" :class="{ 'btn-chip--active': form.category === 'supplement' }" @click="form.category = 'supplement'">补剂</button>
-          <button type="button" class="py-4 rounded-2xl text-base font-bold btn-chip min-h-14" :class="{ 'btn-chip--active': form.category === 'medicine' }" @click="form.category = 'medicine'">药品</button>
-        </div>
+  <RecordSheet
+    :show="show"
+    :title="isEdit ? '编辑临时用药' : '临时用药'"
+    :submitting="submitting"
+    :submit-label="isEdit ? '保存修改' : '保存记录'"
+    @update:show="emit('update:show', $event)"
+    @submit="submit"
+  >
+    <div class="record-sheet__section">
+      <label class="label-text record-sheet__label">类型</label>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="py-4 rounded-xl text-base font-bold btn-chip min-h-14" :class="{ 'btn-chip--active': form.category === 'supplement' }" @click="form.category = 'supplement'">补剂</button>
+        <button type="button" class="py-4 rounded-xl text-base font-bold btn-chip min-h-14" :class="{ 'btn-chip--active': form.category === 'medicine' }" @click="form.category = 'medicine'">药品</button>
       </div>
-
-      <div class="mb-3">
-        <label class="label-text mb-2 block">常用名称</label>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="p in PRESETS"
-            :key="p"
-            type="button"
-            class="px-4 py-2.5 rounded-full text-sm font-bold btn-chip min-h-10"
-            :class="{ 'btn-chip--active': form.name === p }"
-            @click="form.name = p"
-          >
-            {{ p }}
-          </button>
-        </div>
-      </div>
-
-      <div class="mb-3">
-        <label class="label-text mb-1 block">名称</label>
-        <van-field v-model="form.name" placeholder="药品或补剂名称" class="!rounded-xl overflow-hidden" />
-      </div>
-
-      <div class="mb-3">
-        <label class="label-text mb-1 block">剂量（可选）</label>
-        <van-field v-model="form.dose" placeholder="如 1滴 / 0.5ml / 1袋" class="!rounded-xl overflow-hidden" />
-      </div>
-
-      <div class="mb-4">
-        <RecordDateTimeField v-model="form.timestamp" />
-      </div>
-
-      <van-button type="primary" block round size="large" :loading="submitting" class="!h-13 !font-bold" @click="submit">
-        {{ isEdit ? '保存修改' : '保存记录' }}
-      </van-button>
     </div>
-  </van-popup>
+
+    <div class="record-sheet__section">
+      <label class="label-text record-sheet__label">常用名称</label>
+      <div class="record-sheet__chips">
+        <button
+          v-for="p in PRESETS"
+          :key="p"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-bold btn-chip min-h-10"
+          :class="{ 'btn-chip--active': form.name === p }"
+          @click="form.name = p"
+        >
+          {{ p }}
+        </button>
+      </div>
+    </div>
+
+    <div class="record-sheet__section">
+      <label class="label-text record-sheet__label">名称</label>
+      <van-field v-model="form.name" placeholder="药品或补剂名称" class="record-sheet__field" />
+    </div>
+
+    <div class="record-sheet__section">
+      <label class="label-text record-sheet__label">剂量（可选）</label>
+      <van-field v-model="form.dose" placeholder="如 1滴 / 0.5ml / 1袋" class="record-sheet__field" />
+    </div>
+
+    <div class="record-sheet__section">
+      <RecordDateTimeField v-model="form.timestamp" />
+    </div>
+  </RecordSheet>
 </template>

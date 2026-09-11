@@ -21,7 +21,8 @@ RUN chmod +x docker-entrypoint.sh
 ENV NODE_ENV=production
 ENV PORT=5252
 ENV DB_PATH=/data/baby_tracker.db
-ENV SQLITE_JOURNAL_MODE=MEMORY
+ENV SQLITE_JOURNAL_MODE=WAL
+ENV AUTO_BACKUP=1
 
 EXPOSE 5252
 VOLUME /data

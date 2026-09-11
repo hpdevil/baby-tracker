@@ -192,8 +192,12 @@ export const adminApi = {
 export const recordsApi = {
   getToday: (date) =>
     api.get('/records/today', date ? { params: { date } } : undefined),
-  getHome: (date) =>
-    api.get('/records/home', date ? { params: { date } } : undefined),
+  getHome: (date, config = {}) =>
+    api.get('/records/home', {
+      params: date ? { date } : undefined,
+      validateStatus: (status) => (status >= 200 && status < 300) || status === 304,
+      ...config,
+    }),
 }
 
 export const photosApi = {

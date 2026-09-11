@@ -88,11 +88,13 @@ function buildCsvRows(data) {
 
   const temperature = [...(data.temperature || [])].sort(byTimeAsc)
   for (const t of temperature) {
+    const body = t.value != null ? `${t.value}°C` : ''
+    const env = t.ambient != null && t.ambient !== '' ? `环境${t.ambient}°C` : ''
     rows.push([
       '体温',
       dayjs(t.timestamp).format('YYYY-MM-DD HH:mm'),
       t.method || '腋温',
-      t.value != null ? `${t.value}°C` : '',
+      [body, env].filter(Boolean).join(' · '),
       t.remark || '',
     ])
   }
@@ -302,7 +304,8 @@ async function exportLongImage() {
             <thead>
               <tr class="text-left text-muted border-b border-border-soft">
                 <th class="py-1 pr-2">时间</th>
-                <th class="py-1 pr-2">℃</th>
+                <th class="py-1 pr-2">体温</th>
+                <th class="py-1 pr-2">环境</th>
                 <th class="py-1">备注</th>
               </tr>
             </thead>
@@ -310,6 +313,7 @@ async function exportLongImage() {
               <tr v-for="(t, i) in report.temperature" :key="i" class="border-b border-border-soft/60">
                 <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(t.timestamp).format('M/D HH:mm') }}</td>
                 <td class="py-1.5 pr-2 tabular-nums">{{ t.value }}</td>
+                <td class="py-1.5 pr-2 tabular-nums">{{ t.ambient != null ? t.ambient : '—' }}</td>
                 <td class="py-1.5">{{ t.remark || '—' }}</td>
               </tr>
             </tbody>

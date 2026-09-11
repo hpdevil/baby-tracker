@@ -146,7 +146,7 @@ router.get('/doctor-export', (req, res) => {
 
   const temperatures = db
     .prepare(
-      `SELECT timestamp, value, method, remark
+      `SELECT timestamp, value, method, ambient, remark
        FROM temperature_records
        WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
        ORDER BY timestamp ASC`
