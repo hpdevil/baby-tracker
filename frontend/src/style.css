@@ -978,18 +978,18 @@ html, body {
 
 /* 时间线 */
 .timeline-list {
-  border-radius: 1rem;
+  border-radius: 0.75rem;
   background: color-mix(in srgb, var(--app-surface) 88%, var(--app-tea));
   border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
   overflow: hidden;
 }
 .timeline-item {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.55rem 0.7rem;
   background: var(--app-surface);
-  border-radius: 1rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--app-border);
 }
 .timeline-item--soft {
@@ -997,20 +997,40 @@ html, body {
   border: none;
   border-radius: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--app-border) 65%, transparent);
-  padding: 0.8rem 0.9rem;
+  padding: 0.5rem 0.7rem;
   box-shadow: none;
-  gap: 0.55rem;
+  gap: 0.4rem;
+}
+.timeline-item__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.timeline-item__title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--app-cocoa);
+  word-break: break-word;
+}
+.timeline-item__time {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-cocoa-secondary);
+  padding-top: 0.05rem;
 }
 .timeline-role-badge {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  padding: 0 0.28rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.08rem;
+  padding: 0 0.22rem;
   border-radius: 999px;
-  font-size: 0.625rem;
+  font-size: 0.5625rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -1023,10 +1043,10 @@ html, body {
 }
 .timeline-fold-btn {
   width: 100%;
-  margin-top: 0.5rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 0.9rem;
-  font-size: 0.8125rem;
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--app-cocoa-secondary);
   background: color-mix(in srgb, var(--app-tea) 40%, var(--app-surface));
@@ -1043,7 +1063,7 @@ html, body {
   letter-spacing: 0.02em;
 }
 
-/* 首页记录底栏统一壳 */
+/* 首页记录底栏统一壳（标准密度） */
 .record-sheet-popup.van-popup {
   overflow: hidden;
 }
@@ -1056,68 +1076,97 @@ html, body {
 }
 .record-sheet__header {
   flex-shrink: 0;
-  padding: 1.1rem 1.25rem 0.35rem;
+  padding: 0.75rem 1rem 0.2rem;
 }
 .record-sheet__title {
   margin: 0;
   text-align: center;
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 800;
   color: var(--app-cocoa);
 }
 .record-sheet__body {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 0.75rem 1.25rem 0.5rem;
+  padding: 0.5rem 1rem 0.25rem;
   -webkit-overflow-scrolling: touch;
 }
 .record-sheet__footer {
   flex-shrink: 0;
-  padding: 0.75rem 1.25rem 1.25rem;
+  padding: 0.5rem 1rem 0.9rem;
 }
 .record-sheet__submit.van-button {
-  height: 3.25rem !important;
+  height: 2.75rem !important;
+  font-size: 0.9375rem !important;
   font-weight: 700 !important;
 }
 .record-sheet__section {
-  margin-bottom: 1rem;
+  margin-bottom: 0.7rem;
 }
 .record-sheet__section:last-child {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.15rem;
 }
 .record-sheet__label {
   display: block;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
 }
 .record-sheet__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.35rem;
 }
 .record-sheet__field.van-field {
-  border-radius: 0.75rem;
+  border-radius: 0.65rem;
   overflow: hidden;
   background: var(--app-surface);
   border: 1px solid var(--app-border);
 }
+.record-sheet__field.van-cell {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.875rem;
+}
+.record-sheet__field .van-field__control {
+  font-size: 0.875rem;
+}
 .record-sheet__num {
   width: 100%;
   text-align: center;
-  font-size: 1.75rem;
+  font-size: 1.35rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  padding: 0.85rem 0.75rem;
-  border-radius: 1rem;
-  border: 2px solid var(--app-border);
+  padding: 0.5rem 0.5rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid var(--app-border);
   background: var(--app-surface);
   color: var(--app-cocoa);
 }
 .record-sheet__step {
-  width: 3rem;
-  height: 3rem;
-  border-radius: 0.75rem;
-  font-size: 1.25rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.65rem;
+  font-size: 1.05rem;
   font-weight: 800;
+}
+/* 底栏内芯片/预设默认更紧凑，覆盖零散 min-h-* */
+.record-sheet .btn-chip {
+  font-size: 0.8125rem;
+  min-height: 2.35rem;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+.record-sheet .btn-action {
+  font-size: 0.8125rem;
+  min-height: 2.25rem;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+.record-sheet .card {
+  padding: 0.85rem !important;
+}
+.record-sheet .text-5xl {
+  font-size: 2rem !important;
+  line-height: 1.15 !important;
 }
 
 /* 通用按钮：点击时只变亮度，文字颜色不变 */
@@ -1200,9 +1249,10 @@ button {
 .btn-action--spit:active { background: var(--app-btn-spit-active); }
 
 .type-dot {
-  width: 3px;
+  width: 2px;
   height: 100%;
-  min-height: 2rem;
+  min-height: 1.35rem;
+  margin-top: 0.15rem;
   border-radius: 2px;
   flex-shrink: 0;
 }

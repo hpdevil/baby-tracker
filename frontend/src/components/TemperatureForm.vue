@@ -130,7 +130,7 @@ async function submit() {
           type="number"
           step="0.5"
           placeholder="不填"
-          class="record-sheet__num flex-1 !text-2xl"
+          class="record-sheet__num flex-1"
         />
         <button type="button" class="record-sheet__step btn-chip" @click="bumpAmbient(0.5)">+</button>
       </div>

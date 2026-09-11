@@ -422,7 +422,6 @@ onUnmounted(stopTimer)
         placeholder="例如 90（可选）"
         class="record-sheet__field"
         input-align="center"
-        :style="{ fontSize: '22px' }"
       />
       <div class="grid grid-cols-4 gap-2 mt-2">
         <button
@@ -458,7 +457,6 @@ onUnmounted(stopTimer)
         placeholder="例如 120"
         class="record-sheet__field"
         input-align="center"
-        :style="{ fontSize: '22px' }"
       />
       <div class="grid grid-cols-4 gap-2 mt-2">
         <button

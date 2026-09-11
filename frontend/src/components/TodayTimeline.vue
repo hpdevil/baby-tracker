@@ -292,13 +292,11 @@ async function onDelete(item) {
               class="timeline-role-badge"
               :title="item.memberRole"
             >{{ roleBadge(item.memberRole) }}</span>
-            <div class="shrink-0 max-w-[38%] min-w-0">
-              <div class="text-sm font-semibold text-cocoa truncate">{{ view.title }}</div>
+            <div class="timeline-item__main">
+              <div class="timeline-item__title">{{ view.title }}</div>
+              <div v-if="view.remark" class="timeline-item__remark">{{ view.remark }}</div>
             </div>
-            <div class="flex-1 min-w-0 px-2">
-              <div v-if="view.remark" class="timeline-item__remark truncate">{{ view.remark }}</div>
-            </div>
-            <div class="text-xs font-bold text-cocoa-secondary shrink-0 tabular-nums">
+            <div class="timeline-item__time">
               {{ dayjs(view.time).format('HH:mm') }}
               <span v-if="editableTypes.has(item.record_type)" class="text-muted font-semibold ml-0.5">›</span>
             </div>
@@ -336,9 +334,11 @@ async function onDelete(item) {
   opacity: 0.35;
 }
 .timeline-item__remark {
-  font-size: 0.7rem;
+  margin-top: 0.1rem;
+  font-size: 0.65rem;
   font-weight: 500;
   line-height: 1.3;
   color: var(--app-muted, #9a8f86);
+  word-break: break-word;
 }
 </style>

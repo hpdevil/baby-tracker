@@ -107,7 +107,6 @@ async function submit() {
         placeholder="例如 10"
         class="record-sheet__field"
         input-align="center"
-        :style="{ fontSize: '22px' }"
       />
       <div class="flex gap-2 mt-2 flex-wrap">
         <button

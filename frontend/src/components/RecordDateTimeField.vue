@@ -50,10 +50,10 @@ function onConfirm() {
 
 <template>
   <div>
-    <label class="label-text mb-2 block">{{ label }}</label>
+    <label class="label-text record-sheet__label mb-0 block">{{ label }}</label>
     <button
       type="button"
-      class="w-full py-3 px-4 btn-chip rounded-xl text-lg font-bold text-cocoa"
+      class="record-datetime-btn w-full btn-chip rounded-xl font-bold text-cocoa"
       @click="showPicker = true"
     >
       {{ display }}
@@ -77,3 +77,11 @@ function onConfirm() {
     </van-popup>
   </div>
 </template>
+
+<style scoped>
+.record-datetime-btn {
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  min-height: 2.35rem;
+}
+</style>
