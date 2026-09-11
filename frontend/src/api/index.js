@@ -34,7 +34,8 @@ api.interceptors.response.use(
     } else if (err.response?.status === 404) {
       err.message = '接口不存在，请重启 backend 服务后再试'
     } else if (err.response?.status === 401) {
-      err.message = '登录已失效，请重新输入家庭暗号'
+      const url = String(err.config?.url || '')
+      err.message = url.includes('/admin') ? '管理员登录已过期' : '登录已失效，请重新输入家庭暗号'
     }
     return Promise.reject(err)
   }
@@ -148,35 +149,44 @@ export const familyApi = {
   doctorExport: (from, to) => api.get('/family/doctor-export', { params: { from, to } }),
 }
 
+function adminHeaders() {
+  const token = sessionStorage.getItem('baby_tracker_admin_token')
+  return token ? { 'x-admin-token': token } : {}
+}
+
 export const adminApi = {
   status: () => api.get('/admin/status'),
   login: (password) => api.post('/admin/login', { password }),
-  logout: () => {
-    const token = sessionStorage.getItem('baby_tracker_admin_token')
-    return api.post('/admin/logout', null, {
-      headers: token ? { 'x-admin-token': token } : {},
-    })
-  },
-  families: () => {
-    const token = sessionStorage.getItem('baby_tracker_admin_token')
-    return api.get('/admin/families', {
-      headers: token ? { 'x-admin-token': token } : {},
-    })
-  },
-  exportFamily: (id) => {
-    const token = sessionStorage.getItem('baby_tracker_admin_token')
-    return api.get(`/admin/families/${id}/export`, {
+  logout: () => api.post('/admin/logout', null, { headers: adminHeaders() }),
+  overview: () => api.get('/admin/overview', { headers: adminHeaders() }),
+  audit: (limit = 50) =>
+    api.get('/admin/audit', { params: { limit }, headers: adminHeaders() }),
+  families: () => api.get('/admin/families', { headers: adminHeaders() }),
+  familyDetail: (id) => api.get(`/admin/families/${id}`, { headers: adminHeaders() }),
+  updateFamily: (id, body) =>
+    api.patch(`/admin/families/${id}`, body, { headers: adminHeaders() }),
+  regenerateCode: (id, code) =>
+    api.post(
+      `/admin/families/${id}/regenerate-code`,
+      code ? { code } : {},
+      { headers: adminHeaders() }
+    ),
+  importFamily: (bundle, code) =>
+    api.post(
+      '/admin/families/import',
+      code ? { bundle, code } : { bundle },
+      { headers: adminHeaders() }
+    ),
+  exportFamily: (id) =>
+    api.get(`/admin/families/${id}/export`, {
       responseType: 'blob',
-      headers: token ? { 'x-admin-token': token } : {},
-    })
-  },
-  deleteFamily: (id, confirm) => {
-    const token = sessionStorage.getItem('baby_tracker_admin_token')
-    return api.delete(`/admin/families/${id}`, {
+      headers: adminHeaders(),
+    }),
+  deleteFamily: (id, confirm) =>
+    api.delete(`/admin/families/${id}`, {
       data: { confirm },
-      headers: token ? { 'x-admin-token': token } : {},
-    })
-  },
+      headers: adminHeaders(),
+    }),
 }
 
 export const recordsApi = {

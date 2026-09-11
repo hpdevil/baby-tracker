@@ -4,8 +4,8 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'baby_tracker.db')
-const dataDir = path.dirname(dbPath)
+export const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'baby_tracker.db')
+export const dataDir = path.dirname(dbPath)
 
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o777 })
 
@@ -246,6 +246,18 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_diet_family_ts ON diet_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diet_family_food ON diet_records(family_id, food);
   CREATE INDEX IF NOT EXISTS idx_vaccine_family_key ON vaccine_records(family_id, vaccine_key);
+
+  CREATE TABLE IF NOT EXISTS admin_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    family_id INTEGER,
+    family_code TEXT,
+    baby_name TEXT,
+    detail TEXT,
+    ip TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log(created_at DESC);
 `
 
 function runMigrations(db) {
@@ -336,5 +348,22 @@ function openAndInit(attempt = 1) {
 }
 
 const db = openAndInit()
+
+/** node:sqlite DatabaseSync 无 better-sqlite3 的 .transaction()，需手动 BEGIN */
+export function runInTransaction(fn) {
+  db.exec('BEGIN')
+  try {
+    const result = fn()
+    db.exec('COMMIT')
+    return result
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK')
+    } catch {
+      /* ignore */
+    }
+    throw err
+  }
+}
 
 export default db

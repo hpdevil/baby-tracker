@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import dayjs from 'dayjs'
-import db from '../db/database.js'
+import db, { runInTransaction } from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { normalizeGender, TEMP_REF, resolveDailyFeedTarget } from '../lib/reference.js'
 import {
@@ -86,7 +86,7 @@ router.delete('/members/:id', (req, res) => {
     return res.status(400).json({ error: '不能删除当前登录的角色，请换角色后再删' })
   }
 
-  const run = db.transaction(() => {
+  runInTransaction(() => {
     for (const table of Object.values(RECORD_TABLES)) {
       db.prepare(`UPDATE ${table} SET member_id = NULL WHERE family_id = ? AND member_id = ?`).run(
         req.family.id,
@@ -95,7 +95,6 @@ router.delete('/members/:id', (req, res) => {
     }
     db.prepare('DELETE FROM members WHERE id = ?').run(memberId)
   })
-  run()
 
   res.json({ success: true })
 })
