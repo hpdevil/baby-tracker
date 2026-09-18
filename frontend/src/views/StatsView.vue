@@ -4,6 +4,7 @@ import PageHeader from '../components/PageHeader.vue'
 import { useStatsPage } from '../composables/useStatsPage'
 
 const {
+  theme,
   DAY_OPTIONS,
   days,
   rangeMode,
