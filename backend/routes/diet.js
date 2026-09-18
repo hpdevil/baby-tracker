@@ -87,7 +87,7 @@ router.get('/foods/recent', (req, res) => {
        LIMIT ?`
     )
     .all(req.family.id, limit)
-  res.json({ foods: rows })
+  res.json({ foods: rows.map((r) => r.food), items: rows })
 })
 
 /** 按食物反查（名称包含匹配） */

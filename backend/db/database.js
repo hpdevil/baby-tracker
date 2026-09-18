@@ -263,10 +263,11 @@ const SCHEMA = `
     family_id INTEGER NOT NULL UNIQUE REFERENCES family(id),
     active INTEGER NOT NULL DEFAULT 1,
     template_key TEXT NOT NULL DEFAULT 'hydro_reintro_2026',
+    plan_start TEXT,
     phase_dates_json TEXT NOT NULL DEFAULT '{}',
     paused INTEGER NOT NULL DEFAULT 0,
     p4_food_index INTEGER NOT NULL DEFAULT 0,
-    p4_subphase TEXT NOT NULL DEFAULT 'eat',
+    p4_subphase TEXT NOT NULL DEFAULT 'observe',
     p4_day INTEGER NOT NULL DEFAULT 1,
     avoided_foods_json TEXT NOT NULL DEFAULT '[]',
     notify_enabled INTEGER NOT NULL DEFAULT 1,
@@ -335,12 +336,30 @@ function runMigrations(db) {
     "ALTER TABLE family ADD COLUMN vaccine_je_path TEXT NOT NULL DEFAULT 'live'",
     "ALTER TABLE family ADD COLUMN vaccine_hepa_path TEXT NOT NULL DEFAULT 'live'",
     'ALTER TABLE temperature_records ADD COLUMN ambient REAL',
+    'ALTER TABLE allergy_plans ADD COLUMN plan_start TEXT',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }
   }
   migrateFeedingHydrolyzedType(db)
   migrateMojibakeMemberRoles(db)
+  migrateClearDietRecordsOnce(db)
+}
+
+/** 转奶改版：旧妈妈饮食记录按产品要求清空一次 */
+function migrateClearDietRecordsOnce(db) {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT)`)
+    const row = db.prepare(`SELECT v FROM app_meta WHERE k = 'diet_cleared_for_milk_plan_v1'`).get()
+    if (row) return
+    db.exec(`DELETE FROM diet_records`)
+    db.prepare(
+      `INSERT INTO app_meta (k, v) VALUES ('diet_cleared_for_milk_plan_v1', datetime('now','localtime'))`
+    ).run()
+    console.log('[DB] 已清空旧 diet_records（转奶改版）')
+  } catch (err) {
+    console.warn('[DB] clear diet skipped:', err.message)
+  }
 }
 
 /** 修复角色名被二次 UTF-8 编码的乱码（如 妈妈 → å¦ˆå¦ˆ），并合并重复成员 */

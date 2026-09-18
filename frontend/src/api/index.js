@@ -99,9 +99,14 @@ export const allergyPlanApi = {
   activate: (data) => api.post('/allergy-plan/activate', data || {}),
   update: (data) => api.put('/allergy-plan', data),
   symptom: (key) => api.post('/allergy-plan/symptom', { key }),
+  symptomDetail: (data) => api.post('/allergy-plan/symptom-detail', data),
   resume: () => api.post('/allergy-plan/resume'),
-  p4Advance: () => api.post('/allergy-plan/p4/advance'),
+  p4Advance: (data) => api.post('/allergy-plan/p4/advance', data || {}),
   events: (limit = 30) => api.get('/allergy-plan/events', { params: { limit } }),
+  symptomPhotoBlob: (filename) =>
+    api.get(`/allergy-plan/symptom-photo/${encodeURIComponent(filename)}`, {
+      responseType: 'blob',
+    }),
 }
 
 export const temperatureApi = {

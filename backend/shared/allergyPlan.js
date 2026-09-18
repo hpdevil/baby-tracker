@@ -1,12 +1,11 @@
 /**
- * 转奶/忌口计划 · 五阶段模板与当日摘要（前后端共用）
- * 仅供家庭备忘，不替代医嘱。
+ * 转奶计划 · 仅指定开始日，后续按医嘱表相对时长自动排期
+ * P1 巩固 14 天 → P2 忌口 14 天 → P3 渐进母乳 14 天 → P4 每类食物观察 3 天
  */
 
 export const ALLERGY_PLAN_DISCLAIMER =
   '以上为家庭备忘排期，不能替代医生或营养门诊指导。出现血便、严重皮疹、持续腹泻请及时就医。'
 
-/** 阶段 4 激发顺序（低→高） */
 export const P4_FOODS = Object.freeze([
   { key: 'egg_yolk', label: '蛋黄' },
   { key: 'egg_white', label: '蛋白' },
@@ -19,22 +18,22 @@ export const SYMPTOM_KEYS = Object.freeze([
   { key: 'blood_stool', label: '血便' },
   { key: 'eczema', label: '湿疹加重' },
   { key: 'diarrhea', label: '腹泻' },
+  { key: 'other', label: '其他不适' },
 ])
 
-/**
- * 默认日历模板（2026 秋冬医嘱表）。激活时可整表改写。
- * @param {string} [todayYmd] 阶段1起点，默认今天
- */
-export function defaultPhaseDates(todayYmd) {
-  const start = todayYmd || localYmd()
-  return {
-    p1: { start, end: '2026-10-24' },
-    p2: { start: '2026-10-25', end: '2026-11-07' },
-    p3: { start: '2026-11-08', end: '2026-11-21' },
-    p4: { start: '2026-11-22', end: '2026-12-31' },
-    p5: { start: null, end: null }, // 满 6 月评估，用日龄触发
-  }
-}
+/** 各阶段时长（天），对齐表中 P2/P3 各约两周；P1 自开始日起巩固两周 */
+export const PHASE_LENGTHS = Object.freeze({
+  p1: 14,
+  p2: 14,
+  p3: 14,
+})
+
+/** P3 子步进（相对 P3 第 0 天） */
+export const P3_STEPS = Object.freeze([
+  { untilDay: 2, breastTarget: 1, label: '每日 1 顿母乳，其余深度水解' },
+  { untilDay: 6, breastTarget: 2, label: '每日 2 顿母乳，其余深度水解' },
+  { untilDay: 13, breastTarget: null, label: '逐步增加母乳至纯母乳' },
+])
 
 export function localYmd(d = new Date()) {
   const y = d.getFullYear()
@@ -43,32 +42,49 @@ export function localYmd(d = new Date()) {
   return `${y}-${m}-${day}`
 }
 
-function parseYmd(ymd) {
-  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null
+function addDays(ymd, n) {
   const [y, m, d] = ymd.split('-').map(Number)
-  return new Date(y, m - 1, d)
+  const dt = new Date(y, m - 1, d)
+  dt.setDate(dt.getDate() + n)
+  return localYmd(dt)
 }
 
 function daysBetween(aYmd, bYmd) {
-  const a = parseYmd(aYmd)
-  const b = parseYmd(bYmd)
-  if (!a || !b) return null
+  const [ay, am, ad] = aYmd.split('-').map(Number)
+  const [by, bm, bd] = bYmd.split('-').map(Number)
+  const a = new Date(ay, am - 1, ad)
+  const b = new Date(by, bm - 1, bd)
   return Math.round((b - a) / 86400000)
 }
 
-function inRange(ymd, start, end) {
-  if (!ymd || !start) return false
-  if (ymd < start) return false
-  if (end && ymd > end) return false
-  return true
+/**
+ * 由计划开始日生成各阶段起止
+ * @param {string} planStart YYYY-MM-DD
+ */
+export function buildScheduleFromStart(planStart) {
+  const start = planStart && /^\d{4}-\d{2}-\d{2}$/.test(planStart) ? planStart : localYmd()
+  const p1Start = start
+  const p1End = addDays(p1Start, PHASE_LENGTHS.p1 - 1)
+  const p2Start = addDays(p1End, 1)
+  const p2End = addDays(p2Start, PHASE_LENGTHS.p2 - 1)
+  const p3Start = addDays(p2End, 1)
+  const p3End = addDays(p3Start, PHASE_LENGTHS.p3 - 1)
+  const p4Start = addDays(p3End, 1)
+  // P4：5 类 × 观察 3 天
+  const p4End = addDays(p4Start, P4_FOODS.length * 3 - 1)
+  return {
+    planStart: start,
+    p1: { start: p1Start, end: p1End },
+    p2: { start: p2Start, end: p2End },
+    p3: { start: p3Start, end: p3End },
+    p4: { start: p4Start, end: p4End },
+    p5: { start: null, end: null },
+  }
 }
 
-/** 阶段 3 子步进：按进入 p3 后的天数（无异常时） */
-export function p3StepFromDayIndex(dayIndex) {
-  if (dayIndex == null || dayIndex < 0) return { step: 0, breastTarget: 1, label: '每日 1 顿母乳，其余深度水解', observeDays: 3 }
-  if (dayIndex <= 2) return { step: 0, breastTarget: 1, label: '每日 1 顿母乳，其余深度水解 · 观察中', observeDays: 3 }
-  if (dayIndex <= 6) return { step: 1, breastTarget: 2, label: '每日 2 顿母乳，其余深度水解 · 观察中', observeDays: 4 }
-  return { step: 2, breastTarget: null, label: '逐步增加母乳顿数，直至纯母乳', observeDays: null }
+/** @deprecated 兼容旧字段名 */
+export function defaultPhaseDates(todayYmd) {
+  return buildScheduleFromStart(todayYmd || localYmd())
 }
 
 export function phaseMeta(key) {
@@ -79,133 +95,70 @@ export function phaseMeta(key) {
       core: '坚持纯深度水解，给肠道免疫「失忆」时间',
       points: [
         '只喂深度水解，不与母乳混喂',
-        '妈妈定时泵奶维持奶量，标注日期冷冻保存',
+        '妈妈定时泵奶维持奶量，标注日期冷冻',
         '目标：大便规律、无血便腹泻',
       ],
     },
     p2: {
       key: 'p2',
       title: '第二阶段 · 妈妈忌口准备',
-      core: '妈妈严格忌口，清空乳汁中的抗原',
+      core: '妈妈严格忌口约 14 天，清空乳汁抗原',
       points: [
-        '忌口约 14 天：牛奶/羊奶及制品、牛肉、高敏海鲜',
+        '忌口：牛奶/羊奶及制品、牛肉、高敏海鲜',
         '宝宝继续纯深度水解',
-        '可在本页记录妈妈饮食，避免踩雷',
+        '在本阶段卡片内记录妈妈饮食',
       ],
     },
     p3: {
       key: 'p3',
       title: '第三阶段 · 母乳渐进引入',
-      core: '单顿试喂母乳，观察肠道耐受',
+      core: '单顿试喂母乳，细致记录宝宝反应',
       points: [
-        '先每日 1 顿忌口后母乳，观察 3 天',
-        '无异常再每日 2 顿，观察 4 天',
-        '再逐步加顿至纯母乳；有异常则暂停加顿',
+        '先每日 1 顿，再 2 顿，再逐步加至纯母乳',
+        '异常请记下日期时间、说明，可附照片',
+        '有异常可暂停加顿',
       ],
     },
     p4: {
       key: 'p4',
       title: '第四阶段 · 妈妈食物激发',
-      core: '逐一解锁高敏食物，观察宝宝经乳汁的反应',
+      core: '一次只解锁一类食物，观察 3 天后排除该类',
       points: [
-        '一次只开一种：吃 3 天 → 观察 3 天',
         '顺序：蛋黄 → 蛋白 → 坚果/豆 → 海鲜 → 奶制品',
-        '出现血便/湿疹加重/腹泻则该食物忌 2～3 个月',
+        '每类观察 3 天；通过则排除进入下一类',
+        '异常则该类忌口 2～3 个月',
       ],
     },
     p5: {
       key: 'p5',
       title: '第五阶段 · 配方降级评估',
-      core: '满 6 月且辅食顺利后，评估可否改中度水解',
-      points: ['须遵医嘱评估', '勿自行突然更换配方'],
-    },
-    none: {
-      key: 'none',
-      title: '未在排期内',
-      core: '当前日期不在任一阶段，可调整阶段日期或等待下一阶段',
-      points: [],
+      core: '满 6 月且辅食顺利后，遵医嘱评估中度水解',
+      points: ['须就医评估', '勿自行突然更换配方'],
     },
   }
-  return map[key] || map.none
+  return map[key] || map.p1
 }
 
-/**
- * @param {object} plan
- * @param {{ today?: string, ageDays?: number }} opts
- */
-export function resolveAllergyPlanToday(plan, opts = {}) {
-  const today = opts.today || localYmd()
-  const ageDays = opts.ageDays != null ? Number(opts.ageDays) : null
-  const dates = typeof plan.phase_dates === 'string'
-    ? JSON.parse(plan.phase_dates || '{}')
-    : (plan.phase_dates || defaultPhaseDates(today))
+function inRange(ymd, start, end) {
+  if (!ymd || !start) return false
+  if (ymd < start) return false
+  if (end && ymd > end) return false
+  return true
+}
 
-  const paused = !!(plan.paused === 1 || plan.paused === true)
-  const avoided = parseJsonArray(plan.avoided_foods_json)
-
-  // 满 6 月优先提示评估（不打断 p4 进行中时可同时展示）
-  const p5Due = ageDays != null && ageDays >= 180
-
-  let phaseKey = 'none'
-  if (inRange(today, dates.p1?.start, dates.p1?.end)) phaseKey = 'p1'
-  else if (inRange(today, dates.p2?.start, dates.p2?.end)) phaseKey = 'p2'
-  else if (inRange(today, dates.p3?.start, dates.p3?.end)) phaseKey = 'p3'
-  else if (inRange(today, dates.p4?.start, dates.p4?.end)) phaseKey = 'p4'
-  else if (p5Due) phaseKey = 'p5'
-
-  const meta = phaseMeta(phaseKey)
-  let p3 = null
-  if (phaseKey === 'p3' && dates.p3?.start) {
-    const idx = daysBetween(dates.p3.start, today)
-    p3 = p3StepFromDayIndex(idx)
-    if (paused) {
-      p3 = {
-        ...p3,
-        label: `已暂停加顿（有异常记录）· 原目标：${p3.label}`,
-        held: true,
-      }
+function p3StepFromIndex(dayIndex) {
+  for (const step of P3_STEPS) {
+    if (dayIndex <= step.untilDay) {
+      return { ...step, dayIndex }
     }
   }
+  return { ...P3_STEPS[P3_STEPS.length - 1], dayIndex }
+}
 
-  let p4 = null
-  if (phaseKey === 'p4') {
-    const foodIndex = clampInt(plan.p4_food_index, 0, P4_FOODS.length - 1)
-    const sub = plan.p4_subphase === 'observe' ? 'observe' : 'eat'
-    const day = clampInt(plan.p4_day, 1, 3)
-    const food = P4_FOODS[foodIndex]
-    p4 = {
-      foodIndex,
-      food,
-      subphase: sub,
-      day,
-      label:
-        sub === 'eat'
-          ? `正在试吃「${food.label}」第 ${day}/3 天`
-          : `观察「${food.label}」第 ${day}/3 天（妈妈可暂停该食物）`,
-      avoided,
-    }
-  }
-
-  const headline =
-    phaseKey === 'p3' && p3
-      ? p3.label
-      : phaseKey === 'p4' && p4
-        ? p4.label
-        : meta.core
-
-  return {
-    today,
-    phaseKey,
-    meta,
-    headline,
-    dates,
-    paused,
-    p3,
-    p4,
-    p5Due,
-    avoided,
-    disclaimer: ALLERGY_PLAN_DISCLAIMER,
-  }
+function clampInt(v, min, max) {
+  const n = parseInt(v, 10)
+  if (!Number.isFinite(n)) return min
+  return Math.min(max, Math.max(min, n))
 }
 
 function parseJsonArray(raw) {
@@ -219,38 +172,178 @@ function parseJsonArray(raw) {
   }
 }
 
-function clampInt(v, min, max) {
-  const n = parseInt(v, 10)
-  if (!Number.isFinite(n)) return min
-  return Math.min(max, Math.max(min, n))
+/**
+ * @param {object} plan DB 行或兼容对象
+ * @param {{ today?: string, ageDays?: number }} opts
+ */
+export function resolveAllergyPlanToday(plan, opts = {}) {
+  const today = opts.today || localYmd()
+  const ageDays = opts.ageDays != null ? Number(opts.ageDays) : null
+  const planStart =
+    plan.plan_start ||
+    plan.planStart ||
+    (typeof plan.phase_dates === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(plan.phase_dates || '{}').planStart
+          } catch {
+            return null
+          }
+        })()
+      : plan.phase_dates?.planStart) ||
+    today
+
+  const dates = buildScheduleFromStart(planStart)
+  const paused = !!(plan.paused === 1 || plan.paused === true)
+  const avoided = parseJsonArray(plan.avoided_foods_json || plan.avoidedFoods)
+  const p5Due = ageDays != null && ageDays >= 180
+
+  let phaseKey = 'none'
+  if (inRange(today, dates.p1.start, dates.p1.end)) phaseKey = 'p1'
+  else if (inRange(today, dates.p2.start, dates.p2.end)) phaseKey = 'p2'
+  else if (inRange(today, dates.p3.start, dates.p3.end)) phaseKey = 'p3'
+  else if (today >= dates.p4.start && (today <= dates.p4.end || clampInt(plan.p4_food_index, 0, 99) < P4_FOODS.length)) {
+    phaseKey = 'p4'
+  } else if (p5Due || today > dates.p4.end) phaseKey = 'p5'
+
+  const cards = ['p1', 'p2', 'p3', 'p4', 'p5'].map((key) => {
+    const meta = phaseMeta(key)
+    const range = dates[key] || {}
+    let status = 'upcoming' // past | current | upcoming
+    if (key === 'p5') {
+      if (phaseKey === 'p5') status = 'current'
+      else if (p5Due && phaseKey !== 'p5') status = 'upcoming'
+      else if (ageDays != null && ageDays >= 180 && phaseKey === 'none') status = 'current'
+      else status = ageDays != null && ageDays >= 180 ? 'past' : 'upcoming'
+    } else if (phaseKey === key) status = 'current'
+    else if (range.end && today > range.end) status = 'past'
+    else if (range.start && today < range.start) status = 'upcoming'
+    else if (key === 'p4' && phaseKey === 'p5') status = 'past'
+    else if (key === 'p4' && today > dates.p4.end && phaseKey !== 'p4') status = 'past'
+
+    // 若当前在更后阶段，前面的一律 past
+    const order = { p1: 1, p2: 2, p3: 3, p4: 4, p5: 5, none: 0 }
+    if (order[phaseKey] > order[key]) status = 'past'
+    if (order[phaseKey] < order[key] && key !== 'p5') status = 'upcoming'
+    if (phaseKey === key) status = 'current'
+
+    return {
+      key,
+      ...meta,
+      start: range.start,
+      end: range.end,
+      status,
+      dateLabel:
+        key === 'p5'
+          ? '宝宝满 6 月后'
+          : range.start && range.end
+            ? `${range.start.slice(5).replace('-', '/')} – ${range.end.slice(5).replace('-', '/')}`
+            : '',
+    }
+  })
+
+  let p3 = null
+  if (phaseKey === 'p3') {
+    const idx = daysBetween(dates.p3.start, today)
+    p3 = p3StepFromIndex(idx)
+    if (paused) {
+      p3 = { ...p3, held: true, label: `已暂停加顿 · 原目标：${p3.label}` }
+    }
+  }
+
+  let p4 = null
+  if (phaseKey === 'p4') {
+    const foodIndex = clampInt(plan.p4_food_index ?? plan.p4FoodIndex, 0, P4_FOODS.length - 1)
+    const day = clampInt(plan.p4_day ?? plan.p4Day, 1, 3)
+    const food = P4_FOODS[foodIndex]
+    p4 = {
+      foodIndex,
+      food,
+      day,
+      label: `正在观察「${food.label}」第 ${day}/3 天`,
+      avoided,
+      done: foodIndex >= P4_FOODS.length - 1 && day >= 3 && avoided.includes(food.key),
+    }
+  }
+
+  const meta = phaseKey === 'none' ? { key: 'none', title: '未在排期内', core: '', points: [] } : phaseMeta(phaseKey)
+  const headline =
+    phaseKey === 'p3' && p3
+      ? p3.label
+      : phaseKey === 'p4' && p4
+        ? p4.label
+        : meta.core
+
+  return {
+    today,
+    planStart,
+    phaseKey,
+    meta,
+    headline,
+    dates,
+    cards,
+    paused,
+    p3,
+    p4,
+    p5Due,
+    avoided,
+    disclaimer: ALLERGY_PLAN_DISCLAIMER,
+  }
 }
 
-/** 阶段 4：前进一天；吃满 3 → 观察；观察满 3 → 下一食物 */
-export function advanceP4State(plan) {
+/** P4：观察满 3 天 → 排除该类并进入下一类；未满则 +1 天 */
+export function advanceP4State(plan, { exclude = false } = {}) {
   let foodIndex = clampInt(plan.p4_food_index, 0, P4_FOODS.length - 1)
-  let subphase = plan.p4_subphase === 'observe' ? 'observe' : 'eat'
   let day = clampInt(plan.p4_day, 1, 3)
+  const avoided = parseJsonArray(plan.avoided_foods_json)
 
-  if (day < 3) {
-    return { p4_food_index: foodIndex, p4_subphase: subphase, p4_day: day + 1, done: false }
+  if (exclude || day >= 3) {
+    const key = P4_FOODS[foodIndex]?.key
+    if (key && !avoided.includes(key)) avoided.push(key)
+    if (foodIndex >= P4_FOODS.length - 1) {
+      return {
+        p4_food_index: foodIndex,
+        p4_day: 3,
+        p4_subphase: 'done',
+        avoided_foods_json: JSON.stringify(avoided),
+        done: true,
+      }
+    }
+    return {
+      p4_food_index: foodIndex + 1,
+      p4_day: 1,
+      p4_subphase: 'observe',
+      avoided_foods_json: JSON.stringify(avoided),
+      done: false,
+    }
   }
-  if (subphase === 'eat') {
-    return { p4_food_index: foodIndex, p4_subphase: 'observe', p4_day: 1, done: false }
+  return {
+    p4_food_index: foodIndex,
+    p4_day: day + 1,
+    p4_subphase: 'observe',
+    avoided_foods_json: JSON.stringify(avoided),
+    done: false,
   }
-  if (foodIndex >= P4_FOODS.length - 1) {
-    return { p4_food_index: foodIndex, p4_subphase: 'observe', p4_day: 3, done: true }
-  }
-  return { p4_food_index: foodIndex + 1, p4_subphase: 'eat', p4_day: 1, done: false }
 }
 
 export function markFoodAvoided(plan, foodKey) {
   const avoided = parseJsonArray(plan.avoided_foods_json)
-  if (!avoided.includes(foodKey)) avoided.push(foodKey)
+  if (foodKey && !avoided.includes(foodKey)) avoided.push(foodKey)
   const foodIndex = clampInt(plan.p4_food_index, 0, P4_FOODS.length - 1)
-  // 跳到下一食物重新吃 3 天
-  const next =
-    foodIndex >= P4_FOODS.length - 1
-      ? { p4_food_index: foodIndex, p4_subphase: 'observe', p4_day: 3 }
-      : { p4_food_index: foodIndex + 1, p4_subphase: 'eat', p4_day: 1 }
-  return { avoided_foods_json: JSON.stringify(avoided), paused: 0, ...next }
+  if (foodIndex >= P4_FOODS.length - 1) {
+    return {
+      avoided_foods_json: JSON.stringify(avoided),
+      paused: 0,
+      p4_food_index: foodIndex,
+      p4_subphase: 'done',
+      p4_day: 3,
+    }
+  }
+  return {
+    avoided_foods_json: JSON.stringify(avoided),
+    paused: 0,
+    p4_food_index: foodIndex + 1,
+    p4_subphase: 'observe',
+    p4_day: 1,
+  }
 }

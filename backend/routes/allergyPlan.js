@@ -1,9 +1,18 @@
 import { Router } from 'express'
+import fs from 'fs'
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import {
-  defaultPhaseDates,
+  decodeJpegBase64,
+  ensureFamilyPhotoDir,
+  newPhotoFilename,
+  photoPaths,
+  removePhotoFiles,
+  MAX_JPEG_BYTES,
+} from '../lib/photoStorage.js'
+import {
+  buildScheduleFromStart,
   resolveAllergyPlanToday,
   advanceP4State,
   markFoodAvoided,
@@ -16,23 +25,16 @@ import {
 const router = Router()
 router.use(authMiddleware)
 
-function parseDates(raw) {
-  if (!raw) return defaultPhaseDates()
-  try {
-    return typeof raw === 'string' ? JSON.parse(raw) : raw
-  } catch {
-    return defaultPhaseDates()
-  }
-}
-
 function serializePlan(row) {
   if (!row) return null
+  const planStart = row.plan_start || localYmd()
+  const dates = buildScheduleFromStart(planStart)
   return {
     id: row.id,
     familyId: row.family_id,
     active: !!row.active,
-    templateKey: row.template_key,
-    phaseDates: parseDates(row.phase_dates_json),
+    planStart,
+    phaseDates: dates,
     paused: !!row.paused,
     p4FoodIndex: row.p4_food_index,
     p4Subphase: row.p4_subphase,
@@ -69,9 +71,11 @@ function todayBundle(familyId, family) {
       disclaimer: ALLERGY_PLAN_DISCLAIMER,
       foods: P4_FOODS,
       symptoms: SYMPTOM_KEYS,
+      symptomLogs: [],
     }
   }
   const planLike = {
+    plan_start: row.plan_start,
     phase_dates: row.phase_dates_json,
     paused: row.paused,
     p4_food_index: row.p4_food_index,
@@ -90,10 +94,38 @@ function todayBundle(familyId, family) {
     disclaimer: ALLERGY_PLAN_DISCLAIMER,
     foods: P4_FOODS,
     symptoms: SYMPTOM_KEYS,
+    symptomLogs: listSymptomLogs(familyId, 40),
   }
 }
 
-function insertEvent(familyId, planId, memberId, kind, payload) {
+function listSymptomLogs(familyId, limit = 40) {
+  const rows = db
+    .prepare(
+      `SELECT * FROM allergy_plan_events
+       WHERE family_id = ? AND kind IN ('symptom', 'symptom_detail')
+       ORDER BY at DESC, id DESC LIMIT ?`
+    )
+    .all(familyId, limit)
+  return rows.map((r) => {
+    let payload = {}
+    try {
+      payload = JSON.parse(r.payload_json || '{}')
+    } catch {
+      /* ignore */
+    }
+    return {
+      id: r.id,
+      at: r.at,
+      kind: r.kind,
+      key: payload.key || null,
+      note: payload.note || '',
+      photoFilename: payload.photoFilename || null,
+      label: SYMPTOM_KEYS.find((s) => s.key === payload.key)?.label || payload.key || '异常',
+    }
+  })
+}
+
+function insertEvent(familyId, planId, memberId, kind, payload, at) {
   db.prepare(
     `INSERT INTO allergy_plan_events (family_id, plan_id, member_id, at, kind, payload_json)
      VALUES (?, ?, ?, ?, ?, ?)`
@@ -101,83 +133,85 @@ function insertEvent(familyId, planId, memberId, kind, payload) {
     familyId,
     planId,
     memberId || null,
-    dayjs().format('YYYY-MM-DD HH:mm:ss'),
+    at || dayjs().format('YYYY-MM-DD HH:mm:ss'),
     kind,
     JSON.stringify(payload || {})
   )
 }
 
-/** 今日摘要（首页用） */
 router.get('/today', (req, res) => {
   res.json(todayBundle(req.family.id, req.family))
 })
 
-/** 获取或空 */
 router.get('/', (req, res) => {
   res.json(todayBundle(req.family.id, req.family))
 })
 
-/** 启用模板计划 */
+/** 启用：只需 planStart；并清空该家庭旧饮食 */
 router.post('/activate', (req, res) => {
   const familyId = req.family.id
-  const existing = getPlanRow(familyId)
-  const dates = req.body?.phaseDates && typeof req.body.phaseDates === 'object'
-    ? req.body.phaseDates
-    : defaultPhaseDates(localYmd())
+  const planStart =
+    req.body?.planStart && /^\d{4}-\d{2}-\d{2}$/.test(req.body.planStart)
+      ? req.body.planStart
+      : localYmd()
+  const dates = buildScheduleFromStart(planStart)
   const datesJson = JSON.stringify(dates)
+  const existing = getPlanRow(familyId)
+
+  db.prepare('DELETE FROM diet_records WHERE family_id = ?').run(familyId)
 
   if (existing) {
     db.prepare(
-      `UPDATE allergy_plans SET active = 1, phase_dates_json = ?, paused = 0,
-       p4_food_index = 0, p4_subphase = 'eat', p4_day = 1, avoided_foods_json = '[]',
+      `UPDATE allergy_plans SET active = 1, plan_start = ?, phase_dates_json = ?, paused = 0,
+       p4_food_index = 0, p4_subphase = 'observe', p4_day = 1, avoided_foods_json = '[]',
        updated_at = datetime('now', 'localtime') WHERE id = ?`
-    ).run(datesJson, existing.id)
-    insertEvent(familyId, existing.id, req.member?.id, 'activate', { reset: true })
+    ).run(planStart, datesJson, existing.id)
+    insertEvent(familyId, existing.id, req.member?.id, 'activate', { planStart, reset: true })
   } else {
     const info = db
       .prepare(
-        `INSERT INTO allergy_plans (family_id, active, phase_dates_json)
-         VALUES (?, 1, ?)`
+        `INSERT INTO allergy_plans (family_id, active, plan_start, phase_dates_json, p4_subphase)
+         VALUES (?, 1, ?, ?, 'observe')`
       )
-      .run(familyId, datesJson)
-    insertEvent(familyId, info.lastInsertRowid, req.member?.id, 'activate', {})
+      .run(familyId, planStart, datesJson)
+    insertEvent(familyId, info.lastInsertRowid, req.member?.id, 'activate', { planStart })
   }
   res.json(todayBundle(familyId, req.family))
 })
 
-/** 更新阶段日期 / 备注 / 提醒开关 */
+/** 改开始日（整表重算）或备注 */
 router.put('/', (req, res) => {
   const row = getPlanRow(req.family.id)
   if (!row) return res.status(404).json({ error: '尚未启用转奶计划' })
 
-  let datesJson = row.phase_dates_json
-  if (req.body?.phaseDates && typeof req.body.phaseDates === 'object') {
-    datesJson = JSON.stringify(req.body.phaseDates)
+  let planStart = row.plan_start || localYmd()
+  if (req.body?.planStart && /^\d{4}-\d{2}-\d{2}$/.test(req.body.planStart)) {
+    planStart = req.body.planStart
   }
+  const datesJson = JSON.stringify(buildScheduleFromStart(planStart))
   const notes = req.body?.notes != null ? String(req.body.notes).slice(0, 500) : row.notes
   const notify =
     req.body?.notifyEnabled == null ? row.notify_enabled : req.body.notifyEnabled ? 1 : 0
   const active = req.body?.active == null ? row.active : req.body.active ? 1 : 0
 
   db.prepare(
-    `UPDATE allergy_plans SET phase_dates_json = ?, notes = ?, notify_enabled = ?, active = ?,
+    `UPDATE allergy_plans SET plan_start = ?, phase_dates_json = ?, notes = ?, notify_enabled = ?, active = ?,
      updated_at = datetime('now', 'localtime') WHERE id = ?`
-  ).run(datesJson, notes, notify, active, row.id)
+  ).run(planStart, datesJson, notes, notify, active, row.id)
 
-  insertEvent(req.family.id, row.id, req.member?.id, 'update', {
-    phaseDates: !!req.body?.phaseDates,
-  })
+  insertEvent(req.family.id, row.id, req.member?.id, 'update', { planStart })
   res.json(todayBundle(req.family.id, req.family))
 })
 
-/** 异常打卡 */
+/** 快速异常（阶段3暂停 / 阶段4标忌口并跳过该类） */
 router.post('/symptom', (req, res) => {
   const row = getPlanRow(req.family.id)
   if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
 
   const key = String(req.body?.key || '')
-  const allowed = SYMPTOM_KEYS.some((s) => s.key === key)
-  if (!allowed) return res.status(400).json({ error: '未知异常类型' })
+  if (!SYMPTOM_KEYS.some((s) => s.key === key)) {
+    return res.status(400).json({ error: '未知异常类型' })
+  }
 
   const bundle = todayBundle(req.family.id, req.family)
   const phaseKey = bundle.today?.phaseKey
@@ -204,14 +238,77 @@ router.post('/symptom', (req, res) => {
     }
   }
 
-  insertEvent(req.family.id, row.id, req.member?.id, 'symptom', {
-    key,
-    phaseKey,
-  })
+  insertEvent(req.family.id, row.id, req.member?.id, 'symptom', { key, phaseKey })
   res.json(todayBundle(req.family.id, req.family))
 })
 
-/** 清除暂停（阶段3恢复加顿） */
+/**
+ * 阶段3 细致异常：日期时间 + 说明 + 可选照片
+ * body: { key, at, note, photoBase64? }
+ */
+router.post('/symptom-detail', (req, res) => {
+  const row = getPlanRow(req.family.id)
+  if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
+
+  const key = String(req.body?.key || 'other')
+  if (!SYMPTOM_KEYS.some((s) => s.key === key)) {
+    return res.status(400).json({ error: '未知异常类型' })
+  }
+  let at = String(req.body?.at || '').trim()
+  if (!at) at = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  else if (/^\d{4}-\d{2}-\d{2}T/.test(at)) {
+    at = dayjs(at).format('YYYY-MM-DD HH:mm:ss')
+  } else if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(at)) {
+    at = `${at}:00`
+  }
+  const note = req.body?.note != null ? String(req.body.note).trim().slice(0, 1000) : ''
+
+  let photoFilename = null
+  if (req.body?.photoBase64) {
+    const buf = decodeJpegBase64(req.body.photoBase64)
+    if (!buf) return res.status(400).json({ error: '照片无效，请用 JPEG' })
+    if (buf.length > MAX_JPEG_BYTES) {
+      return res.status(400).json({ error: '照片过大' })
+    }
+    ensureFamilyPhotoDir(req.family.id)
+    photoFilename = `alg_${newPhotoFilename()}`
+    const paths = photoPaths(req.family.id, photoFilename)
+    fs.writeFileSync(paths.full, buf)
+    // 缩略图复用原图缩小成本高，先写同文件副本名
+    try {
+      fs.copyFileSync(paths.full, paths.thumb)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  db.prepare(
+    `UPDATE allergy_plans SET paused = 1, updated_at = datetime('now', 'localtime') WHERE id = ?`
+  ).run(row.id)
+
+  insertEvent(
+    req.family.id,
+    row.id,
+    req.member?.id,
+    'symptom_detail',
+    { key, note, photoFilename },
+    at
+  )
+  res.json(todayBundle(req.family.id, req.family))
+})
+
+/** 异常照片 */
+router.get('/symptom-photo/:filename', (req, res) => {
+  const name = String(req.params.filename || '')
+  if (!/^alg_[a-f0-9-]+\.jpg$/i.test(name)) {
+    return res.status(400).json({ error: '无效文件名' })
+  }
+  const paths = photoPaths(req.family.id, name)
+  if (!fs.existsSync(paths.full)) return res.status(404).json({ error: '不存在' })
+  res.type('image/jpeg')
+  fs.createReadStream(paths.full).pipe(res)
+})
+
 router.post('/resume', (req, res) => {
   const row = getPlanRow(req.family.id)
   if (!row) return res.status(404).json({ error: '尚未启用转奶计划' })
@@ -222,20 +319,20 @@ router.post('/resume', (req, res) => {
   res.json(todayBundle(req.family.id, req.family))
 })
 
-/** 阶段4：标记今天完成（吃/观察推进一天） */
+/** 阶段4：记观察一天；满 3 天自动排除该类进入下一类。body.exclude=true 立即排除 */
 router.post('/p4/advance', (req, res) => {
   const row = getPlanRow(req.family.id)
   if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
-  const next = advanceP4State(row)
+  const exclude = !!req.body?.exclude
+  const next = advanceP4State(row, { exclude })
   db.prepare(
-    `UPDATE allergy_plans SET p4_food_index = ?, p4_subphase = ?, p4_day = ?,
+    `UPDATE allergy_plans SET p4_food_index = ?, p4_subphase = ?, p4_day = ?, avoided_foods_json = ?,
      updated_at = datetime('now', 'localtime') WHERE id = ?`
-  ).run(next.p4_food_index, next.p4_subphase, next.p4_day, row.id)
+  ).run(next.p4_food_index, next.p4_subphase, next.p4_day, next.avoided_foods_json, row.id)
   insertEvent(req.family.id, row.id, req.member?.id, 'p4_advance', next)
   res.json({ ...todayBundle(req.family.id, req.family), p4Done: next.done })
 })
 
-/** 最近事件 */
 router.get('/events', (req, res) => {
   const limit = Math.min(parseInt(req.query.limit, 10) || 30, 100)
   const rows = db
