@@ -11,6 +11,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@baby-shared': path.resolve(__dirname, '../backend/shared'),
+      // Docker 构建时 shared 在 frontend/node_modules 之外，需显式解析
+      dayjs: path.resolve(__dirname, 'node_modules/dayjs'),
     },
   },
   server: {
