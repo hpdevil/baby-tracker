@@ -10,7 +10,7 @@ import DietForm from '../components/DietForm.vue'
 
 const auth = useAuthStore()
 
-const loading = ref(true)
+const showHelp = ref(false)
 const bundle = ref(null)
 const openKey = ref('')
 const photoUrls = ref({})
@@ -385,6 +385,20 @@ onMounted(async () => {
     <van-loading v-if="loading" class="flex justify-center py-12" />
 
     <div v-else class="px-4 md:px-6 space-y-4">
+      <section class="card px-4 py-3">
+        <button type="button" class="w-full flex items-center justify-between text-left" @click="showHelp = !showHelp">
+          <span class="text-sm font-extrabold text-cocoa">怎么用</span>
+          <span class="text-xs font-bold text-btn-milk-text">{{ showHelp ? '收起' : '展开' }}</span>
+        </button>
+        <div v-if="showHelp" class="mt-2 space-y-2 text-xs font-semibold text-muted leading-relaxed">
+          <p>选一个开始日并启用。后面各阶段日期会按医嘱表自动排好，不用自己算。</p>
+          <p>五张卡片：进行中最清楚，已过和未到会淡一点。点开看这一段要做什么、记什么。</p>
+          <p>格子图：绿色是那天没记异常，红色是有异常，金色是今天。</p>
+          <p>第一、三阶段可记便血、湿疹加重、腹泻，可写说明、传照片。</p>
+          <p>忌口阶段记妈妈吃了什么。激发阶段自己填食物，一次一种，观察 3 天再排除。</p>
+          <p>只是家里备忘，不能代替医生。</p>
+        </div>
+      </section>
       <!-- 启用 -->
       <section v-if="!active" class="card px-4 py-5">
         <h3 class="text-base font-extrabold text-cocoa">深度水解 → 母乳排期</h3>
