@@ -258,6 +258,34 @@ const SCHEMA = `
     UNIQUE(family_id, vaccine_key)
   );
 
+  CREATE TABLE IF NOT EXISTS allergy_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL UNIQUE REFERENCES family(id),
+    active INTEGER NOT NULL DEFAULT 1,
+    template_key TEXT NOT NULL DEFAULT 'hydro_reintro_2026',
+    phase_dates_json TEXT NOT NULL DEFAULT '{}',
+    paused INTEGER NOT NULL DEFAULT 0,
+    p4_food_index INTEGER NOT NULL DEFAULT 0,
+    p4_subphase TEXT NOT NULL DEFAULT 'eat',
+    p4_day INTEGER NOT NULL DEFAULT 1,
+    avoided_foods_json TEXT NOT NULL DEFAULT '[]',
+    notify_enabled INTEGER NOT NULL DEFAULT 1,
+    notes TEXT,
+    updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS allergy_plan_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    plan_id INTEGER NOT NULL REFERENCES allergy_plans(id),
+    member_id INTEGER REFERENCES members(id),
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_feeding_family_ts ON feeding_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diaper_family_ts ON diaper_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_sleep_family_ts ON sleep_records(family_id, start_time DESC);
@@ -274,6 +302,8 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_diet_family_ts ON diet_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diet_family_food ON diet_records(family_id, food);
   CREATE INDEX IF NOT EXISTS idx_vaccine_family_key ON vaccine_records(family_id, vaccine_key);
+  CREATE INDEX IF NOT EXISTS idx_allergy_plans_family ON allergy_plans(family_id);
+  CREATE INDEX IF NOT EXISTS idx_allergy_events_family ON allergy_plan_events(family_id, at DESC);
 
   CREATE TABLE IF NOT EXISTS admin_audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

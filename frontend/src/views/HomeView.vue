@@ -25,6 +25,7 @@ import MedicineForm from '../components/MedicineForm.vue'
 import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import MedicineTodayCard from '../components/MedicineTodayCard.vue'
+import MilkPlanHomeCard from '../components/MilkPlanHomeCard.vue'
 import { getFeedingGuidance } from '../data/guidance'
 
 const auth = useAuthStore()
@@ -285,6 +286,8 @@ onBeforeUnmount(() => {
         :refresh-key="medRefreshKey"
         @changed="loadData"
       />
+
+      <MilkPlanHomeCard v-show="!loading" :refresh-key="medRefreshKey" />
 
       <template v-if="!loading">
         <QuickActionButtons

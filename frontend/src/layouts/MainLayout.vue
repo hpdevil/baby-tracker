@@ -13,7 +13,7 @@ provide('appScrollEl', mainRef)
 const activeTab = computed({
   get() {
     if (route.path.startsWith('/timeline')) return 1
-    if (route.path.startsWith('/diet')) return 2
+    if (route.path.startsWith('/milk-plan') || route.path.startsWith('/diet')) return 2
     if (route.path.startsWith('/stats')) return 3
     return 0
   },
@@ -30,7 +30,7 @@ function goHome() {
 }
 
 function onTabChange(index) {
-  const paths = ['/', '/timeline', '/diet', '/stats']
+  const paths = ['/', '/timeline', '/milk-plan', '/stats']
   if (index === 0) { goHome(); return }
   if (route.path !== paths[index]) router.push(paths[index])
   else mainRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -50,7 +50,7 @@ function onTabChange(index) {
     >
       <van-tabbar-item>首页</van-tabbar-item>
       <van-tabbar-item>时光轴</van-tabbar-item>
-      <van-tabbar-item>饮食</van-tabbar-item>
+      <van-tabbar-item>转奶</van-tabbar-item>
       <van-tabbar-item>统计</van-tabbar-item>
     </van-tabbar>
   </div>

@@ -93,6 +93,17 @@ export const dietApi = {
   remove: (id) => api.delete(`/diet/${id}`),
 }
 
+export const allergyPlanApi = {
+  get: () => api.get('/allergy-plan'),
+  today: () => api.get('/allergy-plan/today'),
+  activate: (data) => api.post('/allergy-plan/activate', data || {}),
+  update: (data) => api.put('/allergy-plan', data),
+  symptom: (key) => api.post('/allergy-plan/symptom', { key }),
+  resume: () => api.post('/allergy-plan/resume'),
+  p4Advance: () => api.post('/allergy-plan/p4/advance'),
+  events: (limit = 30) => api.get('/allergy-plan/events', { params: { limit } }),
+}
+
 export const temperatureApi = {
   create: (data) => api.post('/temperature', data),
   update: (id, data) => api.put(`/temperature/${id}`, data),
