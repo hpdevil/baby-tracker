@@ -4,7 +4,7 @@ import dayjs from 'dayjs'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { allergyPlanApi, dietApi } from '../api'
 import { useAuthStore } from '../stores/auth'
-import { SYMPTOM_KEYS, P4_FOODS, localYmd } from '../lib/allergyPlan'
+import { SYMPTOM_KEYS, localYmd, buildPhaseDayChart } from '../lib/allergyPlan'
 import PageHeader from '../components/PageHeader.vue'
 import DietForm from '../components/DietForm.vue'
 
@@ -50,10 +50,27 @@ const dayTitle = computed(() => {
   return dayjs(viewDate.value).format('M月D日')
 })
 
-const avoidedLabels = computed(() => {
-  const keys = today.value?.avoided || []
-  return keys.map((k) => P4_FOODS.find((f) => f.key === k)?.label || k)
-})
+const newFood = ref('')
+
+const avoidedLabels = computed(() => today.value?.avoided || [])
+
+function chartFor(card) {
+  if (!card?.start || !card?.end) return { days: [], ok: 0, alert: 0 }
+  const logs = (symptomLogs.value || []).filter((log) => {
+    const d = String(log.at || '').slice(0, 10)
+    return d >= card.start && d <= card.end
+  })
+  return buildPhaseDayChart(card.start, card.end, today.value?.today || localYmd(), logs)
+}
+
+function logsIn(card) {
+  if (!card?.start) return []
+  return (symptomLogs.value || []).filter((log) => {
+    const d = String(log.at || '').slice(0, 10)
+    if (card.end) return d >= card.start && d <= card.end
+    return d >= card.start
+  })
+}
 
 function cardClass(card) {
   return {
@@ -88,6 +105,28 @@ async function loadPlan() {
     bundle.value = null
   } finally {
     loading.value = false
+  }
+}
+
+async function resetPlan() {
+  try {
+    await showConfirmDialog({
+      title: '清空全部转奶数据？',
+      message: '会删掉计划、异常记录、妈妈饮食和异常照片。仅供测试。',
+      confirmButtonText: '清空',
+      confirmButtonColor: '#c45c5c',
+    })
+  } catch {
+    return
+  }
+  try {
+    const { data } = await allergyPlanApi.reset()
+    bundle.value = data
+    dayItems.value = []
+    recentFoods.value = []
+    showSuccessToast('已清空')
+  } catch (err) {
+    showFailToast(err.message || '清空失败')
   }
 }
 
@@ -134,6 +173,22 @@ async function onResume() {
   }
 }
 
+async function addP4Food() {
+  const name = newFood.value.trim()
+  if (!name) {
+    showFailToast('请填写食物名')
+    return
+  }
+  try {
+    const { data } = await allergyPlanApi.addP4Food(name)
+    bundle.value = data
+    newFood.value = ''
+    showSuccessToast('已加入激发清单')
+  } catch (err) {
+    showFailToast(err.message || '添加失败')
+  }
+}
+
 async function onP4Day() {
   try {
     const { data } = await allergyPlanApi.p4Advance({})
@@ -163,12 +218,13 @@ async function onP4Exclude() {
   }
 }
 
-function openSymptomForm() {
+function openSymptomForm(phaseKey = 'p1') {
   symptomForm.value = {
     key: 'blood_stool',
     at: dayjs().format('YYYY-MM-DDTHH:mm'),
     note: '',
     photoBase64: '',
+    phaseKey,
   }
   showSymptomForm.value = true
 }
@@ -209,6 +265,7 @@ async function submitSymptomDetail() {
       at: symptomForm.value.at,
       note: symptomForm.value.note,
       photoBase64: symptomForm.value.photoBase64 || undefined,
+      phaseKey: symptomForm.value.phaseKey || 'p1',
     })
     bundle.value = data
     showSymptomForm.value = false
@@ -379,17 +436,31 @@ onMounted(async () => {
             <span class="milk-card__chev">{{ openKey === card.key ? '收起' : '展开' }}</span>
           </button>
 
+          <div v-if="chartFor(card).days.length" class="phase-chart">
+            <span
+              v-for="d in chartFor(card).days"
+              :key="d.ymd"
+              class="phase-chart__day"
+              :class="'is-' + d.status"
+              :title="d.title"
+            >{{ d.label }}</span>
+            <p class="phase-chart__sum">
+              <template v-if="chartFor(card).alert">异常 {{ chartFor(card).alert }} 天 · </template>
+              正常 {{ chartFor(card).ok }} 天
+              <span class="phase-chart__legend">绿=正常 红=异常 金=今天</span>
+            </p>
+          </div>
+
           <div v-if="openKey === card.key" class="milk-card__body">
             <ul class="milk-card__points">
               <li v-for="(line, i) in card.points" :key="i">{{ line }}</li>
             </ul>
 
             <!-- P2 饮食 -->
-            <div v-if="card.key === 'p2' && (card.status === 'current' || phaseKey === 'p2' || card.status === 'past')" class="milk-diet mt-4">
+            <div v-if="card.key === 'p2'" class="milk-diet mt-4">
               <div class="flex items-center justify-between">
                 <h5 class="text-sm font-extrabold text-cocoa">妈妈饮食</h5>
                 <button
-                  v-if="card.status === 'current'"
                   type="button"
                   class="text-xs font-bold text-btn-milk-text"
                   @click="openCreateDiet()"
@@ -397,7 +468,7 @@ onMounted(async () => {
                   + 记一笔
                 </button>
               </div>
-              <template v-if="card.status === 'current'">
+              <template>
                 <div class="flex items-center justify-between mt-2 mb-2">
                   <button type="button" class="text-xs font-bold text-muted px-2" @click="shiftDay(-1)">‹</button>
                   <span class="text-sm font-bold">{{ dayTitle }}</span>
@@ -427,25 +498,23 @@ onMounted(async () => {
                   </li>
                 </ul>
               </template>
-              <p v-else class="text-xs font-semibold text-muted mt-2">忌口阶段可在此记妈妈吃了什么（当前未在忌口期）。</p>
             </div>
 
-            <!-- P3 异常细录 -->
-            <div v-if="card.key === 'p3'" class="mt-4 space-y-3">
-              <p v-if="today?.p3" class="text-xs font-bold text-btn-milk-text">{{ today.p3.label }}</p>
+            <!-- P1 / P3 异常 -->
+            <div v-if="card.key === 'p1' || card.key === 'p3'" class="mt-4 space-y-3">
+              <p v-if="card.key === 'p3' && today?.p3" class="text-xs font-bold text-btn-milk-text">{{ today.p3.label }}</p>
               <van-button
-                v-if="card.status === 'current'"
                 size="small"
                 round
                 type="primary"
                 class="!font-bold"
-                @click="openSymptomForm"
+                @click="openSymptomForm(card.key)"
               >
-                记录异常（时间 + 说明 + 照片）
+                记录异常（便血 / 湿疹 / 腹泻）
               </van-button>
-              <div v-if="symptomLogs.length" class="space-y-2">
+              <div v-if="logsIn(card).length" class="space-y-2">
                 <div
-                  v-for="log in symptomLogs"
+                  v-for="log in logsIn(card)"
                   :key="log.id"
                   class="rounded-xl border border-border-soft bg-surface px-3 py-2"
                 >
@@ -462,12 +531,27 @@ onMounted(async () => {
             </div>
 
             <!-- P4 -->
-            <div v-if="card.key === 'p4' && card.status === 'current' && today?.p4" class="mt-4 space-y-2">
-              <p class="text-sm font-bold text-btn-milk-text">{{ today.p4.label }}</p>
+            <div v-if="card.key === 'p4'" class="mt-4 space-y-2">
+              <p class="text-[11px] font-semibold text-muted">激发食物自己填写，一次一类，观察 3 天。</p>
+              <div class="flex gap-2">
+                <input
+                  v-model="newFood"
+                  type="text"
+                  maxlength="40"
+                  placeholder="例如：蛋黄"
+                  class="flex-1 rounded-xl border border-border-soft px-3 py-2 text-sm"
+                  @keyup.enter="addP4Food"
+                />
+                <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="addP4Food">添加</button>
+              </div>
+              <p v-if="today?.p4" class="text-sm font-bold text-btn-milk-text">{{ today.p4.label }}</p>
+              <p v-if="today?.p4?.foods?.length" class="text-[11px] font-semibold text-muted">
+                清单：{{ today.p4.foods.join('、') }}
+              </p>
               <p v-if="avoidedLabels.length" class="text-[11px] font-semibold text-muted">
                 已排除：{{ avoidedLabels.join('、') }}
               </p>
-              <div class="flex flex-wrap gap-2">
+              <div v-if="today?.p4?.food" class="flex flex-wrap gap-2">
                 <van-button size="small" round type="primary" class="!font-bold" @click="onP4Day">
                   记今天观察
                 </van-button>
@@ -482,6 +566,9 @@ onMounted(async () => {
         <p class="text-[11px] font-semibold text-muted leading-relaxed px-1">
           {{ bundle?.disclaimer }}
         </p>
+        <button type="button" class="text-xs font-bold text-status-warn px-1" @click="resetPlan">
+          清空全部转奶数据（测试）
+        </button>
       </template>
     </div>
 
@@ -629,5 +716,47 @@ onMounted(async () => {
   padding-left: 0.5rem;
   border-left: 2px solid var(--app-border-soft, #e8e2d8);
   line-height: 1.45;
+}
+.phase-chart {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 1rem 0.75rem;
+}
+.phase-chart__day {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.6rem;
+  font-weight: 800;
+  background: var(--app-surface, #f6f1ea);
+  color: var(--app-muted, #6b6560);
+}
+.phase-chart__day.is-ok {
+  background: #d8efe4;
+  color: #1f6b5c;
+}
+.phase-chart__day.is-alert {
+  background: #f6d4cc;
+  color: #8b2e1f;
+}
+.phase-chart__day.is-today {
+  background: #f3e2b8;
+  color: #6a4b12;
+  outline: 1px solid #c9a15b;
+}
+.phase-chart__sum {
+  flex: 1 0 100%;
+  margin: 0.15rem 0 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--app-muted, #6b6560);
+}
+.phase-chart__legend {
+  margin-left: 0.35rem;
+  font-weight: 600;
 }
 </style>

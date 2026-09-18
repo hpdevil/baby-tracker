@@ -337,6 +337,7 @@ function runMigrations(db) {
     "ALTER TABLE family ADD COLUMN vaccine_hepa_path TEXT NOT NULL DEFAULT 'live'",
     'ALTER TABLE temperature_records ADD COLUMN ambient REAL',
     'ALTER TABLE allergy_plans ADD COLUMN plan_start TEXT',
+    "ALTER TABLE allergy_plans ADD COLUMN p4_foods_json TEXT NOT NULL DEFAULT '[]'",
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }

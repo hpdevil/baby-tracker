@@ -14,6 +14,8 @@ export const P4_FOODS = Object.freeze([
   { key: 'dairy', label: '牛奶及制品' },
 ])
 
+/** 表格里的激发顺序只是举例，实际由用户自己添加 */
+
 export const SYMPTOM_KEYS = Object.freeze([
   { key: 'blood_stool', label: '血便' },
   { key: 'eczema', label: '湿疹加重' },
@@ -61,7 +63,7 @@ function daysBetween(aYmd, bYmd) {
  * 由计划开始日生成各阶段起止
  * @param {string} planStart YYYY-MM-DD
  */
-export function buildScheduleFromStart(planStart) {
+export function buildScheduleFromStart(planStart, foodCount = 0) {
   const start = planStart && /^\d{4}-\d{2}-\d{2}$/.test(planStart) ? planStart : localYmd()
   const p1Start = start
   const p1End = addDays(p1Start, PHASE_LENGTHS.p1 - 1)
@@ -70,8 +72,8 @@ export function buildScheduleFromStart(planStart) {
   const p3Start = addDays(p2End, 1)
   const p3End = addDays(p3Start, PHASE_LENGTHS.p3 - 1)
   const p4Start = addDays(p3End, 1)
-  // P4：5 类 × 观察 3 天
-  const p4End = addDays(p4Start, P4_FOODS.length * 3 - 1)
+  const blocks = Math.max(1, Number(foodCount) || 0)
+  const p4End = addDays(p4Start, blocks * 3 - 1)
   return {
     planStart: start,
     p1: { start: p1Start, end: p1End },
@@ -95,8 +97,8 @@ export function phaseMeta(key) {
       core: '坚持纯深度水解，给肠道免疫「失忆」时间',
       points: [
         '只喂深度水解，不与母乳混喂',
+        '记下便血、湿疹、腹泻等异常，方便对照进展',
         '妈妈定时泵奶维持奶量，标注日期冷冻',
-        '目标：大便规律、无血便腹泻',
       ],
     },
     p2: {
@@ -124,9 +126,9 @@ export function phaseMeta(key) {
       title: '第四阶段 · 妈妈食物激发',
       core: '一次只解锁一类食物，观察 3 天后排除该类',
       points: [
-        '顺序：蛋黄 → 蛋白 → 坚果/豆 → 海鲜 → 奶制品',
+        '自己添加要试的食物，一次一类',
         '每类观察 3 天；通过则排除进入下一类',
-        '异常则该类忌口 2～3 个月',
+        '表格里的蛋黄/海鲜等只是举例，不是固定清单',
       ],
     },
     p5: {
@@ -172,6 +174,47 @@ function parseJsonArray(raw) {
   }
 }
 
+/** 用户自己填的激发食物名 */
+export function parseFoodList(raw) {
+  return parseJsonArray(raw)
+    .map((x) => (typeof x === 'string' ? x : x?.name))
+    .map((s) => String(s || '').trim())
+    .filter(Boolean)
+}
+
+/**
+ * 阶段内逐日条：已过且无异常=正常，有异常=提醒，今天/未来分开标。
+ */
+export function buildPhaseDayChart(start, end, today, events = []) {
+  if (!start || !end || start > end) return { days: [], ok: 0, alert: 0 }
+  const alertDays = new Set(
+    (events || [])
+      .map((e) => String(e.at || e.date || '').slice(0, 10))
+      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+  )
+  const days = []
+  let cursor = start
+  let guard = 0
+  while (cursor <= end && guard < 90) {
+    let status = 'future'
+    if (cursor < today) status = alertDays.has(cursor) ? 'alert' : 'ok'
+    else if (cursor === today) status = alertDays.has(cursor) ? 'alert' : 'today'
+    days.push({
+      ymd: cursor,
+      status,
+      label: String(Number(cursor.slice(8))),
+      title: alertDays.has(cursor) ? `${cursor} 有异常` : cursor < today ? `${cursor} 正常` : cursor,
+    })
+    cursor = addDays(cursor, 1)
+    guard += 1
+  }
+  return {
+    days,
+    ok: days.filter((d) => d.status === 'ok').length,
+    alert: days.filter((d) => d.status === 'alert').length,
+  }
+}
+
 /**
  * @param {object} plan DB 行或兼容对象
  * @param {{ today?: string, ageDays?: number }} opts
@@ -193,18 +236,19 @@ export function resolveAllergyPlanToday(plan, opts = {}) {
       : plan.phase_dates?.planStart) ||
     today
 
-  const dates = buildScheduleFromStart(planStart)
+  const dates = buildScheduleFromStart(planStart, parseFoodList(plan.p4_foods_json || plan.p4Foods).length)
   const paused = !!(plan.paused === 1 || plan.paused === true)
   const avoided = parseJsonArray(plan.avoided_foods_json || plan.avoidedFoods)
+  const foods = parseFoodList(plan.p4_foods_json || plan.p4Foods)
+  const p4Done = plan.p4_subphase === 'done' || plan.p4Subphase === 'done'
   const p5Due = ageDays != null && ageDays >= 180
 
   let phaseKey = 'none'
   if (inRange(today, dates.p1.start, dates.p1.end)) phaseKey = 'p1'
   else if (inRange(today, dates.p2.start, dates.p2.end)) phaseKey = 'p2'
   else if (inRange(today, dates.p3.start, dates.p3.end)) phaseKey = 'p3'
-  else if (today >= dates.p4.start && (today <= dates.p4.end || clampInt(plan.p4_food_index, 0, 99) < P4_FOODS.length)) {
-    phaseKey = 'p4'
-  } else if (p5Due || today > dates.p4.end) phaseKey = 'p5'
+  else if (today >= dates.p4.start && !p4Done) phaseKey = 'p4'
+  else if (p5Due || today > dates.p4.end || p4Done) phaseKey = 'p5'
 
   const cards = ['p1', 'p2', 'p3', 'p4', 'p5'].map((key) => {
     const meta = phaseMeta(key)
@@ -252,17 +296,18 @@ export function resolveAllergyPlanToday(plan, opts = {}) {
   }
 
   let p4 = null
-  if (phaseKey === 'p4') {
-    const foodIndex = clampInt(plan.p4_food_index ?? plan.p4FoodIndex, 0, P4_FOODS.length - 1)
+  if (phaseKey === 'p4' || foods.length) {
+    const foodIndex = clampInt(plan.p4_food_index ?? plan.p4FoodIndex, 0, Math.max(0, foods.length))
     const day = clampInt(plan.p4_day ?? plan.p4Day, 1, 3)
-    const food = P4_FOODS[foodIndex]
+    const name = foods[foodIndex] || ''
     p4 = {
       foodIndex,
-      food,
+      foods,
+      food: name ? { key: name, label: name } : null,
       day,
-      label: `正在观察「${food.label}」第 ${day}/3 天`,
+      label: name ? `正在观察「${name}」第 ${day}/3 天` : '请先添加要激发的食物（表格举例仅供参考）',
       avoided,
-      done: foodIndex >= P4_FOODS.length - 1 && day >= 3 && avoided.includes(food.key),
+      done: p4Done,
     }
   }
 
@@ -293,14 +338,21 @@ export function resolveAllergyPlanToday(plan, opts = {}) {
 
 /** P4：观察满 3 天 → 排除该类并进入下一类；未满则 +1 天 */
 export function advanceP4State(plan, { exclude = false } = {}) {
-  let foodIndex = clampInt(plan.p4_food_index, 0, P4_FOODS.length - 1)
+  const foods = parseFoodList(plan.p4_foods_json)
+  if (!foods.length) {
+    return { error: '请先添加食物', done: false }
+  }
+  let foodIndex = clampInt(plan.p4_food_index, 0, foods.length)
   let day = clampInt(plan.p4_day, 1, 3)
   const avoided = parseJsonArray(plan.avoided_foods_json)
+  if (foodIndex >= foods.length) {
+    return { error: '请先添加下一种食物', done: false }
+  }
 
   if (exclude || day >= 3) {
-    const key = P4_FOODS[foodIndex]?.key
-    if (key && !avoided.includes(key)) avoided.push(key)
-    if (foodIndex >= P4_FOODS.length - 1) {
+    const name = foods[foodIndex]
+    if (name && !avoided.includes(name)) avoided.push(name)
+    if (foodIndex >= foods.length - 1) {
       return {
         p4_food_index: foodIndex,
         p4_day: 3,
@@ -326,11 +378,12 @@ export function advanceP4State(plan, { exclude = false } = {}) {
   }
 }
 
-export function markFoodAvoided(plan, foodKey) {
+export function markFoodAvoided(plan, foodName) {
+  const foods = parseFoodList(plan.p4_foods_json)
   const avoided = parseJsonArray(plan.avoided_foods_json)
-  if (foodKey && !avoided.includes(foodKey)) avoided.push(foodKey)
-  const foodIndex = clampInt(plan.p4_food_index, 0, P4_FOODS.length - 1)
-  if (foodIndex >= P4_FOODS.length - 1) {
+  if (foodName && !avoided.includes(foodName)) avoided.push(foodName)
+  const foodIndex = clampInt(plan.p4_food_index, 0, Math.max(0, foods.length - 1))
+  if (!foods.length || foodIndex >= foods.length - 1) {
     return {
       avoided_foods_json: JSON.stringify(avoided),
       paused: 0,

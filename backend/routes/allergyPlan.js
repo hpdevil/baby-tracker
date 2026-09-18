@@ -18,7 +18,7 @@ import {
   markFoodAvoided,
   localYmd,
   SYMPTOM_KEYS,
-  P4_FOODS,
+  parseFoodList,
   ALLERGY_PLAN_DISCLAIMER,
 } from '../shared/allergyPlan.js'
 
@@ -39,6 +39,7 @@ function serializePlan(row) {
     p4FoodIndex: row.p4_food_index,
     p4Subphase: row.p4_subphase,
     p4Day: row.p4_day,
+    p4Foods: parseFoodList(row.p4_foods_json),
     avoidedFoods: (() => {
       try {
         return JSON.parse(row.avoided_foods_json || '[]')
@@ -69,7 +70,7 @@ function todayBundle(familyId, family) {
       plan: null,
       today: null,
       disclaimer: ALLERGY_PLAN_DISCLAIMER,
-      foods: P4_FOODS,
+      foods: parseFoodList(row?.p4_foods_json),
       symptoms: SYMPTOM_KEYS,
       symptomLogs: [],
     }
@@ -81,6 +82,8 @@ function todayBundle(familyId, family) {
     p4_food_index: row.p4_food_index,
     p4_subphase: row.p4_subphase,
     p4_day: row.p4_day,
+    p4_subphase: row.p4_subphase,
+    p4_foods_json: row.p4_foods_json,
     avoided_foods_json: row.avoided_foods_json,
   }
   const today = resolveAllergyPlanToday(planLike, {
@@ -92,7 +95,7 @@ function todayBundle(familyId, family) {
     plan: serializePlan(row),
     today,
     disclaimer: ALLERGY_PLAN_DISCLAIMER,
-    foods: P4_FOODS,
+    foods: parseFoodList(row.p4_foods_json),
     symptoms: SYMPTOM_KEYS,
     symptomLogs: listSymptomLogs(familyId, 40),
   }
@@ -139,6 +142,25 @@ function insertEvent(familyId, planId, memberId, kind, payload, at) {
   )
 }
 
+router.post('/reset', (req, res) => {
+  const familyId = req.family.id
+  const events = db
+    .prepare(`SELECT payload_json FROM allergy_plan_events WHERE family_id = ?`)
+    .all(familyId)
+  for (const row of events) {
+    try {
+      const payload = JSON.parse(row.payload_json || '{}')
+      if (payload.photoFilename) removePhotoFiles(familyId, payload.photoFilename)
+    } catch {
+      /* ignore */
+    }
+  }
+  db.prepare('DELETE FROM allergy_plan_events WHERE family_id = ?').run(familyId)
+  db.prepare('DELETE FROM allergy_plans WHERE family_id = ?').run(familyId)
+  db.prepare('DELETE FROM diet_records WHERE family_id = ?').run(familyId)
+  res.json(todayBundle(familyId, req.family))
+})
+
 router.get('/today', (req, res) => {
   res.json(todayBundle(req.family.id, req.family))
 })
@@ -163,7 +185,7 @@ router.post('/activate', (req, res) => {
   if (existing) {
     db.prepare(
       `UPDATE allergy_plans SET active = 1, plan_start = ?, phase_dates_json = ?, paused = 0,
-       p4_food_index = 0, p4_subphase = 'observe', p4_day = 1, avoided_foods_json = '[]',
+       p4_food_index = 0, p4_subphase = 'observe', p4_day = 1, p4_foods_json = '[]', avoided_foods_json = '[]',
        updated_at = datetime('now', 'localtime') WHERE id = ?`
     ).run(planStart, datesJson, existing.id)
     insertEvent(familyId, existing.id, req.member?.id, 'activate', { planStart, reset: true })
@@ -221,9 +243,10 @@ router.post('/symptom', (req, res) => {
       `UPDATE allergy_plans SET paused = 1, updated_at = datetime('now', 'localtime') WHERE id = ?`
     ).run(row.id)
   } else if (phaseKey === 'p4') {
-    const foodKey = P4_FOODS[row.p4_food_index]?.key
-    if (foodKey) {
-      const next = markFoodAvoided(row, foodKey)
+    const foods = parseFoodList(row.p4_foods_json)
+    const foodName = foods[row.p4_food_index]
+    if (foodName) {
+      const next = markFoodAvoided({ ...row, p4_foods_json: row.p4_foods_json }, foodName)
       db.prepare(
         `UPDATE allergy_plans SET avoided_foods_json = ?, paused = ?, p4_food_index = ?,
          p4_subphase = ?, p4_day = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
@@ -282,16 +305,19 @@ router.post('/symptom-detail', (req, res) => {
     }
   }
 
-  db.prepare(
-    `UPDATE allergy_plans SET paused = 1, updated_at = datetime('now', 'localtime') WHERE id = ?`
-  ).run(row.id)
+  const phaseKey = String(req.body?.phaseKey || '')
+  if (phaseKey === 'p3') {
+    db.prepare(
+      `UPDATE allergy_plans SET paused = 1, updated_at = datetime('now', 'localtime') WHERE id = ?`
+    ).run(row.id)
+  }
 
   insertEvent(
     req.family.id,
     row.id,
     req.member?.id,
     'symptom_detail',
-    { key, note, photoFilename },
+    { key, note, photoFilename, phaseKey },
     at
   )
   res.json(todayBundle(req.family.id, req.family))
@@ -319,12 +345,32 @@ router.post('/resume', (req, res) => {
   res.json(todayBundle(req.family.id, req.family))
 })
 
+router.post('/p4/foods', (req, res) => {
+  const row = getPlanRow(req.family.id)
+  if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
+  const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+  if (!name) return res.status(400).json({ error: '请填写食物名' })
+  const foods = parseFoodList(row.p4_foods_json)
+  if (foods.includes(name)) return res.status(400).json({ error: '已经加过这种食物' })
+  foods.push(name)
+  const waiting = row.p4_subphase === 'done' || row.p4_food_index >= foods.length - 1
+  const nextIndex = waiting && row.p4_subphase === 'done' ? foods.length - 1 : row.p4_food_index
+  const nextDay = waiting && row.p4_subphase === 'done' ? 1 : row.p4_day
+  db.prepare(
+    `UPDATE allergy_plans SET p4_foods_json = ?, p4_food_index = ?, p4_day = ?, p4_subphase = 'observe',
+     updated_at = datetime('now', 'localtime') WHERE id = ?`
+  ).run(JSON.stringify(foods), nextIndex, nextDay || 1, row.id)
+  insertEvent(req.family.id, row.id, req.member?.id, 'p4_food_add', { name })
+  res.json(todayBundle(req.family.id, req.family))
+})
+
 /** 阶段4：记观察一天；满 3 天自动排除该类进入下一类。body.exclude=true 立即排除 */
 router.post('/p4/advance', (req, res) => {
   const row = getPlanRow(req.family.id)
   if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
   const exclude = !!req.body?.exclude
   const next = advanceP4State(row, { exclude })
+  if (next.error) return res.status(400).json({ error: next.error })
   db.prepare(
     `UPDATE allergy_plans SET p4_food_index = ?, p4_subphase = ?, p4_day = ?, avoided_foods_json = ?,
      updated_at = datetime('now', 'localtime') WHERE id = ?`
