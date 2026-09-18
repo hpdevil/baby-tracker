@@ -32,6 +32,10 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Verify Vue template bindings
+        working-directory: frontend
+        run: node scripts/verify-vue-bindings.mjs
+
       - name: Build frontend
         working-directory: frontend
         run: npm run build

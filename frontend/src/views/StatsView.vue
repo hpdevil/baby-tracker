@@ -16,6 +16,7 @@ const {
   loading,
   chartsLoading,
   chartsReady,
+  loadError,
   growthGenderLabel,
   showGrowthForm,
   growthForm,
@@ -53,6 +54,7 @@ const {
   growthWeightOptions,
   growthHeightOptions,
   saveGrowth,
+  loadStats,
   TYPE_LABELS,
   STATS_FEEDING_LABELS,
   TEMP_REF,
@@ -110,6 +112,14 @@ const {
       :default-date="calendarDefaultDate"
       @confirm="onCalendarConfirm"
     />
+
+    <div
+      v-if="loadError"
+      class="mx-4 md:mx-6 mb-4 px-4 py-3 rounded-xl border border-status-warn/30 bg-status-warn/10 text-sm font-semibold text-status-warn flex items-center justify-between gap-3"
+    >
+      <span>{{ loadError }}</span>
+      <button type="button" class="shrink-0 underline text-btn-milk-text" @click="loadStats">重试</button>
+    </div>
 
     <van-loading v-if="loading" class="flex justify-center py-10" />
 

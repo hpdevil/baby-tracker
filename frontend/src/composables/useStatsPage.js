@@ -58,6 +58,7 @@ export function useStatsPage() {
   const loading = ref(true)
   const chartsLoading = ref(false)
   const chartsReady = ref(false)
+  const loadError = ref('')
   const growthGenderLabel = computed(() => growth.value.genderLabel || auth.genderLabel || '男孩')
 
   const showGrowthForm = ref(false)
@@ -629,6 +630,7 @@ export function useStatsPage() {
   async function loadCore() {
     loading.value = true
     chartsReady.value = false
+    loadError.value = ''
     auth.refreshAgeDays()
     try {
       const params = statsParams.value
@@ -649,6 +651,7 @@ export function useStatsPage() {
       }
     } catch (err) {
       console.error(err)
+      loadError.value = err?.message || '统计加载失败，请下拉或稍后重试'
     } finally {
       loading.value = false
     }
@@ -699,6 +702,9 @@ export function useStatsPage() {
       chartsReady.value = true
     } catch (err) {
       console.error(err)
+      if (!loadError.value) {
+        loadError.value = err?.message || '部分图表加载失败'
+      }
     } finally {
       chartsLoading.value = false
     }
@@ -763,6 +769,7 @@ export function useStatsPage() {
     loading,
     chartsLoading,
     chartsReady,
+    loadError,
     growthGenderLabel,
     showGrowthForm,
     growthForm,
