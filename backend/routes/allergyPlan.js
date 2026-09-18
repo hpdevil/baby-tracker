@@ -73,6 +73,7 @@ function todayBundle(familyId, family) {
       foods: parseFoodList(row?.p4_foods_json),
       symptoms: SYMPTOM_KEYS,
       symptomLogs: [],
+      breastDays: [],
     }
   }
   const planLike = {
@@ -82,7 +83,6 @@ function todayBundle(familyId, family) {
     p4_food_index: row.p4_food_index,
     p4_subphase: row.p4_subphase,
     p4_day: row.p4_day,
-    p4_subphase: row.p4_subphase,
     p4_foods_json: row.p4_foods_json,
     avoided_foods_json: row.avoided_foods_json,
   }
@@ -98,6 +98,7 @@ function todayBundle(familyId, family) {
     foods: parseFoodList(row.p4_foods_json),
     symptoms: SYMPTOM_KEYS,
     symptomLogs: listSymptomLogs(familyId, 40),
+    breastDays: listBreastDays(familyId),
   }
 }
 
@@ -128,6 +129,34 @@ function listSymptomLogs(familyId, limit = 40) {
   })
 }
 
+function listBreastDays(familyId) {
+  const rows = db
+    .prepare(
+      `SELECT * FROM allergy_plan_events
+       WHERE family_id = ? AND kind = 'breast_day'
+       ORDER BY at DESC, id DESC`
+    )
+    .all(familyId)
+  const byDate = new Map()
+  for (const r of rows) {
+    let payload = {}
+    try {
+      payload = JSON.parse(r.payload_json || '{}')
+    } catch {
+      /* ignore */
+    }
+    const date = String(payload.date || r.at || '').slice(0, 10)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || byDate.has(date)) continue
+    byDate.set(date, {
+      id: r.id,
+      date,
+      feeds: Number(payload.feeds) || 0,
+      ml: payload.ml == null || payload.ml === '' ? null : Number(payload.ml),
+    })
+  }
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : -1))
+}
+
 function insertEvent(familyId, planId, memberId, kind, payload, at) {
   db.prepare(
     `INSERT INTO allergy_plan_events (family_id, plan_id, member_id, at, kind, payload_json)
@@ -141,6 +170,38 @@ function insertEvent(familyId, planId, memberId, kind, payload, at) {
     JSON.stringify(payload || {})
   )
 }
+
+router.post('/breast-day', (req, res) => {
+  const row = getPlanRow(req.family.id)
+  if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
+  const date = String(req.body?.date || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: '请选择日期' })
+  const feeds = Math.min(12, Math.max(0, parseInt(req.body?.feeds, 10) || 0))
+  let ml = req.body?.ml
+  if (ml === '' || ml == null) ml = null
+  else {
+    ml = Number(ml)
+    if (!Number.isFinite(ml) || ml < 0) return res.status(400).json({ error: '毫升无效' })
+    ml = Math.round(ml)
+  }
+  if (!feeds && ml == null) return res.status(400).json({ error: '请填写顿数或毫升' })
+
+  const existing = db
+    .prepare(
+      `SELECT id FROM allergy_plan_events
+       WHERE family_id = ? AND kind = 'breast_day' AND substr(at, 1, 10) = ?
+       ORDER BY id DESC LIMIT 1`
+    )
+    .get(req.family.id, date)
+  const payload = JSON.stringify({ date, feeds, ml })
+  const at = `${date} 12:00:00`
+  if (existing) {
+    db.prepare(`UPDATE allergy_plan_events SET payload_json = ?, at = ? WHERE id = ?`).run(payload, at, existing.id)
+  } else {
+    insertEvent(req.family.id, row.id, req.member?.id, 'breast_day', { date, feeds, ml }, at)
+  }
+  res.json(todayBundle(req.family.id, req.family))
+})
 
 router.post('/reset', (req, res) => {
   const familyId = req.family.id
@@ -310,6 +371,23 @@ router.post('/symptom-detail', (req, res) => {
     db.prepare(
       `UPDATE allergy_plans SET paused = 1, updated_at = datetime('now', 'localtime') WHERE id = ?`
     ).run(row.id)
+  } else if (phaseKey === 'p4') {
+    const foods = parseFoodList(row.p4_foods_json)
+    const foodName = foods[row.p4_food_index]
+    if (foodName) {
+      const next = markFoodAvoided(row, foodName)
+      db.prepare(
+        `UPDATE allergy_plans SET avoided_foods_json = ?, paused = ?, p4_food_index = ?,
+         p4_subphase = ?, p4_day = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+      ).run(
+        next.avoided_foods_json,
+        next.paused,
+        next.p4_food_index,
+        next.p4_subphase,
+        next.p4_day,
+        row.id
+      )
+    }
   }
 
   insertEvent(
@@ -369,7 +447,8 @@ router.post('/p4/advance', (req, res) => {
   const row = getPlanRow(req.family.id)
   if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
   const exclude = !!req.body?.exclude
-  const next = advanceP4State(row, { exclude })
+  const pass = !!req.body?.pass
+  const next = advanceP4State(row, { exclude, pass })
   if (next.error) return res.status(400).json({ error: next.error })
   db.prepare(
     `UPDATE allergy_plans SET p4_food_index = ?, p4_subphase = ?, p4_day = ?, avoided_foods_json = ?,

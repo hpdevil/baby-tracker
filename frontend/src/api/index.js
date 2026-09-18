@@ -103,6 +103,7 @@ export const allergyPlanApi = {
   resume: () => api.post('/allergy-plan/resume'),
   p4Advance: (data) => api.post('/allergy-plan/p4/advance', data || {}),
   addP4Food: (name) => api.post('/allergy-plan/p4/foods', { name }),
+  breastDay: (data) => api.post('/allergy-plan/breast-day', data),
   reset: () => api.post('/allergy-plan/reset'),
   events: (limit = 30) => api.get('/allergy-plan/events', { params: { limit } }),
   symptomPhotoBlob: (filename) =>

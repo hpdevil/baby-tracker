@@ -37,6 +37,7 @@ import dietRoutes from './routes/diet.js'
 import allergyPlanRoutes from './routes/allergyPlan.js'
 import vaccineRoutes from './routes/vaccines.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
+import { checkAllergyPlanReminders } from './services/allergyPlanReminder.js'
 import { requestLogger, logRequestStart } from './middleware/logger.js'
 import { startAutoBackup, checkpointAndClose } from './lib/backup.js'
 
@@ -150,6 +151,12 @@ cron.schedule('*/5 * * * *', () => {
 cron.schedule('*/20 * * * *', () => {
   console.log('[Cron] 检查用药计划提醒...')
   checkMedicinePlanReminders()
+})
+
+// 每天 08:05 转奶阶段 / 加顿 / 激发观察提醒
+cron.schedule('5 8 * * *', () => {
+  console.log('[Cron] 检查转奶提醒...')
+  checkAllergyPlanReminders()
 })
 
 startAutoBackup(cron)

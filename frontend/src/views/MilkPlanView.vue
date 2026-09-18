@@ -4,13 +4,15 @@ import dayjs from 'dayjs'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { allergyPlanApi, dietApi } from '../api'
 import { useAuthStore } from '../stores/auth'
-import { SYMPTOM_KEYS, localYmd, buildPhaseDayChart } from '../lib/allergyPlan'
+import { SYMPTOM_KEYS, localYmd, buildPhaseDayChart, p3HintForDate } from '../lib/allergyPlan'
 import PageHeader from '../components/PageHeader.vue'
 import DietForm from '../components/DietForm.vue'
+import MilkSymptomLog from '../components/MilkSymptomLog.vue'
 
 const auth = useAuthStore()
 
 const showHelp = ref(false)
+const loading = ref(true)
 const bundle = ref(null)
 const openKey = ref('')
 const photoUrls = ref({})
@@ -51,6 +53,22 @@ const dayTitle = computed(() => {
 })
 
 const newFood = ref('')
+const breastDate = ref(dayjs().format('YYYY-MM-DD'))
+const breastFeeds = ref(1)
+const breastMl = ref('')
+
+const breastDays = computed(() => bundle.value?.breastDays || [])
+const p3Start = computed(() => (today.value?.cards || []).find((c) => c.key === 'p3')?.start || '')
+const breastHint = computed(() => {
+  if (today.value?.p3?.held && breastDate.value === (today.value?.today || '')) return today.value.p3.label
+  return p3HintForDate(p3Start.value, breastDate.value)?.label || today.value?.p3?.label || ''
+})
+
+function breastTargetMark(date, feeds) {
+  const target = p3HintForDate(p3Start.value, date)?.breastTarget
+  if (target == null) return ''
+  return feeds >= target ? ' · 已到当天目标' : ` · 当天目标 ${target} 顿`
+}
 
 const avoidedLabels = computed(() => today.value?.avoided || [])
 
@@ -82,6 +100,10 @@ function cardClass(card) {
   }
 }
 
+function canAct(card) {
+  return card?.status === 'current'
+}
+
 function statusText(status) {
   if (status === 'current') return '进行中'
   if (status === 'past') return '已过'
@@ -108,25 +130,14 @@ async function loadPlan() {
   }
 }
 
-async function resetPlan() {
+async function toggleNotify() {
   try {
-    await showConfirmDialog({
-      title: '清空全部转奶数据？',
-      message: '会删掉计划、异常记录、妈妈饮食和异常照片。仅供测试。',
-      confirmButtonText: '清空',
-      confirmButtonColor: '#c45c5c',
-    })
-  } catch {
-    return
-  }
-  try {
-    const { data } = await allergyPlanApi.reset()
+    const next = !(plan.value?.notifyEnabled !== false)
+    const { data } = await allergyPlanApi.update({ notifyEnabled: next })
     bundle.value = data
-    dayItems.value = []
-    recentFoods.value = []
-    showSuccessToast('已清空')
+    showSuccessToast(next ? '已开启转奶提醒' : '已关闭转奶提醒')
   } catch (err) {
-    showFailToast(err.message || '清空失败')
+    showFailToast(err.message || '设置失败')
   }
 }
 
@@ -173,6 +184,27 @@ async function onResume() {
   }
 }
 
+async function saveBreastDay() {
+  try {
+    const { data } = await allergyPlanApi.breastDay({
+      date: breastDate.value,
+      feeds: breastFeeds.value,
+      ml: breastMl.value === '' ? null : breastMl.value,
+    })
+    bundle.value = data
+    showSuccessToast('已记下这天的母乳')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  }
+}
+
+function fillBreastForm(date) {
+  const hit = (bundle.value?.breastDays || []).find((d) => d.date === date)
+  if (!hit) return
+  breastFeeds.value = hit.feeds
+  breastMl.value = hit.ml == null ? '' : String(hit.ml)
+}
+
 async function addP4Food() {
   const name = newFood.value.trim()
   if (!name) {
@@ -199,20 +231,20 @@ async function onP4Day() {
   }
 }
 
-async function onP4Exclude() {
+async function onP4Pass() {
   try {
     await showConfirmDialog({
-      title: '排除当前食物？',
-      message: '将结束该类观察并进入下一类（通过或主动排除均可）。',
-      confirmButtonText: '排除并下一项',
+      title: '这类没异常？',
+      message: '将结束当前食物的观察，进入下一种。不是记异常。',
+      confirmButtonText: '没异常，下一项',
     })
   } catch {
     return
   }
   try {
-    const { data } = await allergyPlanApi.p4Advance({ exclude: true })
+    const { data } = await allergyPlanApi.p4Advance({ pass: true })
     bundle.value = data
-    showSuccessToast(data.p4Done ? '全部完成' : '已排除，进入下一类')
+    showSuccessToast(data.p4Done ? '激发已完成' : '已进入下一种')
   } catch (err) {
     showFailToast(err.message || '操作失败')
   }
@@ -392,10 +424,12 @@ onMounted(async () => {
         </button>
         <div v-if="showHelp" class="mt-2 space-y-2 text-xs font-semibold text-muted leading-relaxed">
           <p>选一个开始日并启用。后面各阶段日期会按医嘱表自动排好，不用自己算。</p>
-          <p>五张卡片：进行中最清楚，已过和未到会淡一点。点开看这一段要做什么、记什么。</p>
+          <p>五张卡片：进行中最清楚，已过和未到会淡一点。点开可看说明；只有「进行中」能记饮食、母乳量和异常。</p>
           <p>格子图：绿色是那天没记异常，红色是有异常，金色是今天。</p>
           <p>第一、三阶段可记便血、湿疹加重、腹泻，可写说明、传照片。</p>
-          <p>忌口阶段记妈妈吃了什么。激发阶段自己填食物，一次一种，观察 3 天再排除。</p>
+          <p>第三阶段展开后，选哪一天，填母乳顿数，毫升选填，点「记下这天的量」。同一天再记会覆盖。</p>
+          <p>激发阶段自己填食物。没异常点「下一项」；有便血、湿疹或腹泻，点红色「有异常」，会记下并跳过这类。</p>
+          <p>早上约 8 点会按阶段推 Bark（进入新阶段、该加顿、激发观察日）。可在计划页关掉提醒。</p>
           <p>只是家里备忘，不能代替医生。</p>
         </div>
       </section>
@@ -410,7 +444,7 @@ onMounted(async () => {
           <input
             v-model="planStartDraft"
             type="date"
-            class="mt-1 w-full rounded-xl border border-border-soft px-3 py-2.5 text-sm font-bold text-cocoa"
+            class="milk-date mt-1"
           />
         </label>
         <van-button type="primary" block round class="!mt-4 !h-11 !font-bold" @click="activate">
@@ -421,16 +455,21 @@ onMounted(async () => {
 
       <template v-else>
         <div class="flex items-center justify-between gap-2 px-1">
-          <div>
+          <div class="min-w-0">
             <div class="text-[11px] font-bold text-muted">计划自 {{ plan?.planStart }} 起</div>
             <div class="text-sm font-extrabold text-cocoa mt-0.5">{{ today?.headline }}</div>
           </div>
-          <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showStartEdit = true">
-            改开始日
-          </button>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showStartEdit = true">
+              改开始日
+            </button>
+            <button type="button" class="text-[11px] font-bold text-muted" @click="toggleNotify">
+              提醒 {{ plan?.notifyEnabled === false ? '关' : '开' }}
+            </button>
+          </div>
         </div>
 
-        <p v-if="today?.paused" class="card px-4 py-3 text-xs font-bold text-status-warn">
+        <p v-if="today?.paused && today?.phaseKey === 'p3'" class="card px-4 py-3 text-xs font-bold text-status-warn">
           已因异常暂停加顿
           <button type="button" class="ml-2 underline text-btn-milk-text" @click="onResume">恢复</button>
         </p>
@@ -466,15 +505,20 @@ onMounted(async () => {
           </div>
 
           <div v-if="openKey === card.key" class="milk-card__body">
+            <p class="milk-block__label">这一阶段</p>
             <ul class="milk-card__points">
               <li v-for="(line, i) in card.points" :key="i">{{ line }}</li>
             </ul>
+            <p v-if="!canAct(card)" class="text-[11px] font-semibold text-muted mt-2">
+              {{ card.status === 'past' ? '已过阶段，仅可查看' : '尚未开始，仅可查看说明' }}
+            </p>
 
             <!-- P2 饮食 -->
             <div v-if="card.key === 'p2'" class="milk-diet mt-4">
               <div class="flex items-center justify-between">
                 <h5 class="text-sm font-extrabold text-cocoa">妈妈饮食</h5>
                 <button
+                  v-if="canAct(card)"
                   type="button"
                   class="text-xs font-bold text-btn-milk-text"
                   @click="openCreateDiet()"
@@ -488,7 +532,7 @@ onMounted(async () => {
                   <span class="text-sm font-bold">{{ dayTitle }}</span>
                   <button type="button" class="text-xs font-bold text-muted px-2" :disabled="isToday" @click="shiftDay(1)">›</button>
                 </div>
-                <div v-if="recentFoods.length" class="flex flex-wrap gap-1.5 mb-2">
+                <div v-if="canAct(card) && recentFoods.length" class="flex flex-wrap gap-1.5 mb-2">
                   <button
                     v-for="f in recentFoods"
                     :key="f"
@@ -503,12 +547,24 @@ onMounted(async () => {
                 <p v-else-if="!dayItems.length" class="text-xs font-semibold text-muted py-2">暂无记录</p>
                 <ul v-else class="space-y-2">
                   <li v-for="item in dayItems" :key="item.id" class="flex gap-2 items-center py-1.5 border-b border-border-soft/60">
-                    <button type="button" class="flex-1 text-left text-sm font-bold" @click="openEditDiet(item)">
+                    <button
+                      type="button"
+                      class="flex-1 text-left text-sm font-bold"
+                      :disabled="!canAct(card)"
+                      @click="canAct(card) && openEditDiet(item)"
+                    >
                       <span class="text-muted text-xs tabular-nums">{{ dayjs(item.timestamp).format('HH:mm') }}</span>
                       {{ item.food }}
                       <span v-if="formatAmount(item)" class="text-xs text-muted font-semibold">{{ formatAmount(item) }}</span>
                     </button>
-                    <button type="button" class="text-[11px] font-bold text-status-warn" @click="removeDiet(item)">删</button>
+                    <button
+                      v-if="canAct(card)"
+                      type="button"
+                      class="text-[11px] font-bold text-status-warn"
+                      @click="removeDiet(item)"
+                    >
+                      删
+                    </button>
                   </li>
                 </ul>
               </template>
@@ -516,8 +572,36 @@ onMounted(async () => {
 
             <!-- P1 / P3 异常 -->
             <div v-if="card.key === 'p1' || card.key === 'p3'" class="mt-4 space-y-3">
-              <p v-if="card.key === 'p3' && today?.p3" class="text-xs font-bold text-btn-milk-text">{{ today.p3.label }}</p>
+              <div v-if="card.key === 'p3' && canAct(card)" class="space-y-2">
+                <p class="milk-block__label">这天引入的母乳</p>
+                <p v-if="breastHint" class="text-xs font-bold text-btn-milk-text">{{ breastHint }}</p>
+                <div class="grid grid-cols-[minmax(0,1fr)_4.2rem_5rem] gap-2">
+                  <label class="min-w-0">
+                    <span class="text-[11px] font-semibold text-muted">哪一天</span>
+                    <input v-model="breastDate" type="date" class="milk-date w-full" @change="fillBreastForm(breastDate)" />
+                  </label>
+                  <label>
+                    <span class="text-[11px] font-semibold text-muted">顿</span>
+                    <input v-model.number="breastFeeds" type="number" min="0" max="12" class="milk-num" />
+                  </label>
+                  <label>
+                    <span class="text-[11px] font-semibold text-muted">毫升</span>
+                    <input v-model="breastMl" type="number" min="0" placeholder="选填" class="milk-num" />
+                  </label>
+                </div>
+                <van-button size="small" round type="primary" class="!font-bold" @click="saveBreastDay">
+                  记下这天的量
+                </van-button>
+              </div>
+              <ul v-if="card.key === 'p3' && breastDays.length" class="space-y-1">
+                <li v-for="d in breastDays" :key="d.date" class="text-xs font-semibold text-ink">
+                  {{ dayjs(d.date).format('M月D日') }} · {{ d.feeds }} 顿
+                  <span v-if="d.ml != null"> · {{ d.ml }} ml</span>
+                  <span class="text-muted">{{ breastTargetMark(d.date, d.feeds) }}</span>
+                </li>
+              </ul>
               <van-button
+                v-if="canAct(card)"
                 size="small"
                 round
                 type="primary"
@@ -526,34 +610,27 @@ onMounted(async () => {
               >
                 记录异常（便血 / 湿疹 / 腹泻）
               </van-button>
-              <div v-if="logsIn(card).length" class="space-y-2">
-                <div
+              <div v-if="logsIn(card).length" class="milk-logs">
+                <p class="milk-block__label">已记异常</p>
+                <MilkSymptomLog
                   v-for="log in logsIn(card)"
                   :key="log.id"
-                  class="rounded-xl border border-border-soft bg-surface px-3 py-2"
-                >
-                  <div class="text-[11px] font-bold text-muted">{{ log.at }} · {{ log.label }}</div>
-                  <p v-if="log.note" class="text-xs font-semibold text-cocoa mt-1">{{ log.note }}</p>
-                  <img
-                    v-if="log.photoFilename"
-                    :src="photoSrc(log.photoFilename)"
-                    alt=""
-                    class="mt-2 max-h-36 rounded-lg object-cover"
-                  />
-                </div>
+                  :log="log"
+                  :src="photoSrc(log.photoFilename)"
+                />
               </div>
             </div>
 
             <!-- P4 -->
             <div v-if="card.key === 'p4'" class="mt-4 space-y-2">
-              <p class="text-[11px] font-semibold text-muted">激发食物自己填写，一次一类，观察 3 天。</p>
-              <div class="flex gap-2">
+              <p class="text-[11px] font-semibold text-muted">一次一种。没异常就点「下一项」；有便血、湿疹或腹泻，点下面红色按钮。</p>
+              <div v-if="canAct(card)" class="flex gap-2">
                 <input
                   v-model="newFood"
                   type="text"
                   maxlength="40"
                   placeholder="例如：蛋黄"
-                  class="flex-1 rounded-xl border border-border-soft px-3 py-2 text-sm"
+                  class="min-w-0 flex-1 rounded-xl border border-border-soft px-3 py-2 text-sm"
                   @keyup.enter="addP4Food"
                 />
                 <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="addP4Food">添加</button>
@@ -562,16 +639,25 @@ onMounted(async () => {
               <p v-if="today?.p4?.foods?.length" class="text-[11px] font-semibold text-muted">
                 清单：{{ today.p4.foods.join('、') }}
               </p>
-              <p v-if="avoidedLabels.length" class="text-[11px] font-semibold text-muted">
-                已排除：{{ avoidedLabels.join('、') }}
+              <p v-if="avoidedLabels.length" class="text-[11px] font-semibold text-status-warn">
+                因异常需忌口：{{ avoidedLabels.join('、') }}
               </p>
-              <div v-if="today?.p4?.food" class="flex flex-wrap gap-2">
-                <van-button size="small" round type="primary" class="!font-bold" @click="onP4Day">
-                  记今天观察
+              <div v-if="canAct(card) && today?.p4?.food" class="flex flex-col gap-2">
+                <van-button size="small" round type="primary" class="!font-bold" @click="onP4Pass">
+                  没异常，下一项
                 </van-button>
-                <van-button size="small" round plain class="!font-bold" @click="onP4Exclude">
-                  排除该类 → 下一项
+                <van-button size="small" round class="!font-bold" color="#c45c5c" @click="openSymptomForm('p4')">
+                  有异常（便血 / 湿疹 / 腹泻）
                 </van-button>
+              </div>
+              <div v-if="logsIn(card).length" class="milk-logs">
+                <p class="milk-block__label">已记异常</p>
+                <MilkSymptomLog
+                  v-for="log in logsIn(card)"
+                  :key="log.id"
+                  :log="log"
+                  :src="photoSrc(log.photoFilename)"
+                />
               </div>
             </div>
           </div>
@@ -580,9 +666,6 @@ onMounted(async () => {
         <p class="text-[11px] font-semibold text-muted leading-relaxed px-1">
           {{ bundle?.disclaimer }}
         </p>
-        <button type="button" class="text-xs font-bold text-status-warn px-1" @click="resetPlan">
-          清空全部转奶数据（测试）
-        </button>
       </template>
     </div>
 
@@ -593,7 +676,7 @@ onMounted(async () => {
         <input
           v-model="planStartDraft"
           type="date"
-          class="w-full rounded-xl border border-border-soft px-3 py-2.5 text-sm font-bold"
+          class="milk-date"
         />
         <van-button type="primary" block round class="!mt-4 !h-11 !font-bold" @click="saveStart">保存</van-button>
       </div>
@@ -613,7 +696,7 @@ onMounted(async () => {
           <input
             v-model="symptomForm.at"
             type="datetime-local"
-            class="mt-1 w-full rounded-xl border border-border-soft px-3 py-2.5 text-sm"
+            class="milk-date"
           />
         </label>
         <label class="block text-xs font-bold text-muted">
@@ -658,6 +741,40 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.milk-plan {
+  overflow-x: hidden;
+}
+.milk-date {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--app-border-soft, #e8e2d8);
+  padding: 0.65rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--app-cocoa, #3d2e22);
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.milk-num {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--app-border-soft, #e8e2d8);
+  padding: 0.65rem 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--app-cocoa, #3d2e22);
+  background: transparent;
+}
 .milk-card {
   border-radius: 1rem;
   border: 1px solid var(--app-border-soft, #e8e2d8);
@@ -712,9 +829,22 @@ onMounted(async () => {
   margin-top: 0.15rem;
 }
 .milk-card__body {
-  padding: 0 1rem 1rem;
+  min-width: 0;
+  padding: 0.85rem 1rem 1rem;
   border-top: 1px solid var(--app-border-soft, #e8e2d8);
-  padding-top: 0.75rem;
+}
+.milk-block__label {
+  margin: 0 0 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--app-muted, #6b6560);
+}
+.milk-logs {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+  min-width: 0;
 }
 .milk-card__points {
   list-style: none;

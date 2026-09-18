@@ -157,6 +157,14 @@ function p3StepFromIndex(dayIndex) {
   return { ...P3_STEPS[P3_STEPS.length - 1], dayIndex }
 }
 
+/** 某一天在第三阶段里该引入几顿母乳 */
+export function p3HintForDate(p3Start, ymd) {
+  if (!p3Start || !ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null
+  const idx = daysBetween(p3Start, ymd)
+  if (idx < 0) return null
+  return p3StepFromIndex(idx)
+}
+
 function clampInt(v, min, max) {
   const n = parseInt(v, 10)
   if (!Number.isFinite(n)) return min
@@ -336,8 +344,69 @@ export function resolveAllergyPlanToday(plan, opts = {}) {
   }
 }
 
+/**
+ * 转奶 Bark 文案（纯函数，便于自测）
+ * - 进入巩固/忌口阶段首日
+ * - 第三阶段加顿节点（第 1 / 4 / 8 天）
+ * - 第四阶段每日观察提醒
+ * @returns {{ type: string, title: string, body: string }[]}
+ */
+export function buildAllergyPlanReminders(resolved, { babyName = '宝宝' } = {}) {
+  if (!resolved || !resolved.phaseKey || resolved.phaseKey === 'none') return []
+  const today = resolved.today
+  const dates = resolved.dates || {}
+  const pk = resolved.phaseKey
+  const name = babyName || '宝宝'
+  const out = []
+
+  if (pk === 'p1' && dates.p1?.start === today) {
+    out.push({
+      type: 'allergy_phase_p1',
+      title: `${name} — 转奶提醒`,
+      body: `今天进入「${resolved.meta?.title || '第一阶段'}」。${resolved.meta?.core || ''}坚持纯深度水解，异常可记在转奶页。`,
+    })
+  }
+  if (pk === 'p2' && dates.p2?.start === today) {
+    out.push({
+      type: 'allergy_phase_p2',
+      title: `${name} — 转奶提醒`,
+      body: `今天进入「${resolved.meta?.title || '第二阶段'}」。妈妈开始忌口，可在转奶页记下饮食。`,
+    })
+  }
+
+  if (pk === 'p3' && resolved.p3 && !resolved.paused) {
+    const idx = Number(resolved.p3.dayIndex)
+    if (idx === 0 || idx === 3 || idx === 7) {
+      out.push({
+        type: `allergy_p3_step_${idx}`,
+        title: `${name} — 转奶加顿`,
+        body: `第三阶段：${resolved.p3.label}。留意宝宝反应；异常请在转奶页记录。`,
+      })
+    }
+  }
+
+  if (pk === 'p4') {
+    if (resolved.p4?.food) {
+      const label = resolved.p4.food.label || resolved.p4.food.key || ''
+      out.push({
+        type: `allergy_p4_${resolved.p4.foodIndex}_${resolved.p4.day}`,
+        title: `${name} — 激发观察`,
+        body: `${resolved.p4.label || `正在观察「${label}」`}。没异常可点「下一项」；有便血/湿疹/腹泻请记异常。`,
+      })
+    } else if (dates.p4?.start === today) {
+      out.push({
+        type: 'allergy_phase_p4',
+        title: `${name} — 转奶提醒`,
+        body: '进入激发阶段：请在转奶页添加要试的食物，一次一类、观察三天。',
+      })
+    }
+  }
+
+  return out
+}
+
 /** P4：观察满 3 天 → 排除该类并进入下一类；未满则 +1 天 */
-export function advanceP4State(plan, { exclude = false } = {}) {
+export function advanceP4State(plan, { exclude = false, pass = false } = {}) {
   const foods = parseFoodList(plan.p4_foods_json)
   if (!foods.length) {
     return { error: '请先添加食物', done: false }
@@ -349,9 +418,27 @@ export function advanceP4State(plan, { exclude = false } = {}) {
     return { error: '请先添加下一种食物', done: false }
   }
 
-  if (exclude || day >= 3) {
+  if (exclude) {
     const name = foods[foodIndex]
     if (name && !avoided.includes(name)) avoided.push(name)
+    if (foodIndex >= foods.length - 1) {
+      return {
+        p4_food_index: foodIndex,
+        p4_day: 3,
+        p4_subphase: 'done',
+        avoided_foods_json: JSON.stringify(avoided),
+        done: true,
+      }
+    }
+    return {
+      p4_food_index: foodIndex + 1,
+      p4_day: 1,
+      p4_subphase: 'observe',
+      avoided_foods_json: JSON.stringify(avoided),
+      done: false,
+    }
+  }
+  if (pass || day >= 3) {
     if (foodIndex >= foods.length - 1) {
       return {
         p4_food_index: foodIndex,
