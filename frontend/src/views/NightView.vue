@@ -3,11 +3,10 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { showSuccessToast } from 'vant'
 import { useAuthStore } from '../stores/auth'
-import { recordsApi, vaccinesApi } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import { useFamilySync } from '../composables/useFamilySync'
+import { useHomeSnapshot } from '../composables/useHomeSnapshot'
 import { getFeedingGuidance } from '../data/guidance'
-import { listActiveVaccineWatches } from '../data/vaccines'
 import MomentCard from '../components/MomentCard.vue'
 import FeedingForm from '../components/FeedingForm.vue'
 import DiaperForm from '../components/DiaperForm.vue'
@@ -20,72 +19,34 @@ const { status, setLastFeeding } = useFeedingStatus()
 const showFeeding = ref(false)
 const showDiaper = ref(false)
 const showSpit = ref(false)
-const loading = ref(true)
-const overview = ref({})
-const activeSleep = ref(null)
-const alerts = ref([])
-const vaccineWatches = ref([])
-const homeEtag = ref('')
-let lastVaccineFetchAt = 0
-const VACCINE_CACHE_MS = 5 * 60 * 1000
+
+const {
+  loading,
+  loadError,
+  overview,
+  alerts,
+  activeSleep,
+  vaccineWatches,
+  loadSnapshot,
+  clearEtag,
+} = useHomeSnapshot({ setLastFeeding })
 
 const feedingGuide = ref(getFeedingGuidance(0))
 
-async function loadSnapshot({ silent = false, force = false } = {}) {
-  if (!silent) loading.value = true
-  try {
-    auth.refreshAgeDays()
-    feedingGuide.value = getFeedingGuidance(auth.daysSinceBirth)
-
-    const headers = {}
-    if (silent && !force && homeEtag.value) {
-      headers['If-None-Match'] = homeEtag.value
-    }
-    const needVaccines = force || !silent || Date.now() - lastVaccineFetchAt > VACCINE_CACHE_MS
-    const homeReq = recordsApi.getHome(undefined, { headers })
-    const vaxReq = needVaccines
-      ? vaccinesApi
-          .get()
-          .then((res) => ({ ok: true, data: res.data }))
-          .catch(() => ({ ok: false }))
-      : Promise.resolve(null)
-
-    const [homeRes, vaxOutcome] = await Promise.all([homeReq, vaxReq])
-    if (homeRes.status === 304) {
-      if (vaxOutcome?.ok) {
-        lastVaccineFetchAt = Date.now()
-        vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
-      }
-      return
-    }
-
-    const etag = homeRes.headers?.etag || homeRes.headers?.ETag
-    if (etag) homeEtag.value = etag
-
-    const data = homeRes.data
-    setLastFeeding(data.lastFeeding)
-    overview.value = data.overview || {}
-    activeSleep.value = data.activeSleep
-    alerts.value = data.alerts || []
-    if (vaxOutcome?.ok) {
-      lastVaccineFetchAt = Date.now()
-      vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
-    }
-  } catch {
-    /* ignore */
-  } finally {
-    loading.value = false
-  }
+async function refresh({ silent = false, force = false } = {}) {
+  auth.refreshAgeDays()
+  feedingGuide.value = getFeedingGuidance(auth.daysSinceBirth)
+  await loadSnapshot({ silent, force })
 }
 
 const formOpen = computed(() => showFeeding.value || showDiaper.value || showSpit.value)
 
-useFamilySync(() => loadSnapshot({ silent: true }), { intervalMs: 45000, paused: formOpen })
+useFamilySync(() => refresh({ silent: true }), { intervalMs: 45000, paused: formOpen })
 
 function onNightSaved() {
-  homeEtag.value = ''
+  clearEtag()
   showSuccessToast('已记录')
-  loadSnapshot({ force: true })
+  refresh({ force: true })
 }
 
 function goHome() {
@@ -97,7 +58,7 @@ function goTimeline() {
   router.push({ name: 'timeline' })
 }
 
-onMounted(() => loadSnapshot({ force: true }))
+onMounted(() => refresh({ force: true }))
 </script>
 
 <template>
@@ -109,6 +70,10 @@ onMounted(() => loadSnapshot({ force: true }))
         <div class="simple-header__meta">{{ auth.memberRole }} · 第 {{ auth.daysSinceBirth }} 天</div>
       </div>
     </header>
+
+    <div v-if="loadError && !loading" class="px-4 mb-2">
+      <p class="text-xs font-bold text-status-alert">暂时连不上服务器，显示可能不是最新</p>
+    </div>
 
     <div v-if="!loading" class="px-4 mb-3">
       <MomentCard

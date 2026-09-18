@@ -23,6 +23,7 @@ jobs:
       - name: Run verify scripts
         working-directory: backend
         run: |
+          node scripts/verify-shared-parity.mjs
           node scripts/verify-breast-estimate.mjs
           node scripts/verify-sleep-estimate.mjs
           node scripts/verify-medicine-today.mjs

@@ -5,14 +5,13 @@ import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast, showConfirmDialog } from 'vant'
 import { useAuthStore } from '../stores/auth'
 import {
-  recordsApi,
   awakeApi,
   settingsApi,
   checkApiHealth,
-  vaccinesApi,
 } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import { useFamilySync } from '../composables/useFamilySync'
+import { useHomeSnapshot } from '../composables/useHomeSnapshot'
 import MomentCard from '../components/MomentCard.vue'
 import QuickActionButtons from '../components/QuickActionButtons.vue'
 import TodayTimeline from '../components/TodayTimeline.vue'
@@ -27,7 +26,6 @@ import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import MedicineTodayCard from '../components/MedicineTodayCard.vue'
 import { getFeedingGuidance } from '../data/guidance'
-import { listActiveVaccineWatches } from '../data/vaccines'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -35,17 +33,7 @@ const homeResetSignal = inject('homeResetSignal', ref(0))
 const appScrollEl = inject('appScrollEl', ref(null))
 const { status, setLastFeeding } = useFeedingStatus()
 const pullDisabled = ref(false)
-const overview = ref({
-  feedingTotalMl: 0,
-  poopCount: 0,
-  sleepMinutes: 0,
-  estimatedSleepMinutes: null,
-  lastTemp: null,
-})
-const timeline = ref([])
 const viewDate = ref(dayjs().format('YYYY-MM-DD'))
-const alerts = ref([])
-const activeSleep = ref(null)
 const showFeedingForm = ref(false)
 const showDiaperForm = ref(false)
 const showSleepForm = ref(false)
@@ -55,62 +43,27 @@ const showPumpForm = ref(false)
 const showMedicineForm = ref(false)
 const showSettings = ref(false)
 const editRecord = ref(null)
-const loading = ref(true)
 const apiOffline = ref(false)
-const medRefreshKey = ref(0)
 const markingAwake = ref(false)
 const pulling = ref(false)
-const vaccineWatches = ref([])
-const homeEtag = ref('')
-let lastVaccineFetchAt = 0
-const VACCINE_CACHE_MS = 5 * 60 * 1000
 
-async function loadData({ silent = false, force = false } = {}) {
-  try {
-    const day = viewDate.value
-    const headers = {}
-    if (silent && !force && homeEtag.value) {
-      headers['If-None-Match'] = homeEtag.value
-    }
+const {
+  loading,
+  overview,
+  timeline,
+  alerts,
+  activeSleep,
+  vaccineWatches,
+  medRefreshKey,
+  loadSnapshot,
+  clearEtag,
+} = useHomeSnapshot({
+  setLastFeeding,
+  getDate: () => viewDate.value,
+})
 
-    const needVaccines = force || !silent || Date.now() - lastVaccineFetchAt > VACCINE_CACHE_MS
-    const homeReq = recordsApi.getHome(day, { headers })
-    const vaxReq = needVaccines
-      ? vaccinesApi
-          .get()
-          .then((res) => ({ ok: true, data: res.data }))
-          .catch(() => ({ ok: false }))
-      : Promise.resolve(null)
-
-    const [homeRes, vaxOutcome] = await Promise.all([homeReq, vaxReq])
-
-    if (homeRes.status === 304) {
-      if (vaxOutcome?.ok) {
-        lastVaccineFetchAt = Date.now()
-        vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
-      }
-      return
-    }
-
-    const etag = homeRes.headers?.etag || homeRes.headers?.ETag
-    if (etag) homeEtag.value = etag
-
-    const data = homeRes.data
-    setLastFeeding(data.lastFeeding)
-    overview.value = data.overview
-    timeline.value = data.timeline
-    activeSleep.value = data.activeSleep
-    alerts.value = data.alerts || []
-    medRefreshKey.value++
-    if (vaxOutcome?.ok) {
-      lastVaccineFetchAt = Date.now()
-      vaccineWatches.value = listActiveVaccineWatches(vaxOutcome.data.records || {})
-    }
-  } catch (err) {
-    console.error(err)
-  } finally {
-    loading.value = false
-  }
+async function loadData(opts = {}) {
+  return loadSnapshot({ bumpMed: true, ...opts })
 }
 
 async function onPullRefresh() {
@@ -131,7 +84,7 @@ function syncPullDisabled() {
 function onRecordSaved(record) {
   const ts = record?.timestamp || record?.start_time
   const d = ts ? dayjs(ts).format('YYYY-MM-DD') : null
-  homeEtag.value = ''
+  clearEtag()
   if (d && d !== viewDate.value) {
     viewDate.value = d // watch(viewDate) → loadData
   } else {
@@ -237,7 +190,7 @@ watch(homeResetSignal, () => {
 })
 
 watch(viewDate, () => {
-  homeEtag.value = ''
+  clearEtag()
   loadData({ force: true })
 })
 

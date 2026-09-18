@@ -1,32 +1,12 @@
 import dayjs from 'dayjs'
 
-/** 无生日时最多回溯天数 */
-export const BACKFILL_FALLBACK_DAYS = 90
-
-/**
- * 补录可选时间范围：生日（若有）或近 90 天 00:00 → 当前时刻（不可未来）。
- * @param {string|Date|null|undefined} birthDate
- * @param {dayjs.ConfigType} [now]
- */
-export function recordTimestampBounds(birthDate, now = dayjs()) {
-  const end = dayjs(now)
-  let start = end.subtract(BACKFILL_FALLBACK_DAYS, 'day').startOf('day')
-  if (birthDate) {
-    const birth = dayjs(birthDate).startOf('day')
-    if (birth.isValid() && birth.isAfter(start)) start = birth
-  }
-  return { min: start.toDate(), max: end.toDate(), minDayjs: start, maxDayjs: end }
-}
-
-/** 夹到合法区间内 */
-export function clampRecordTimestamp(value, birthDate, now = dayjs()) {
-  const { minDayjs, maxDayjs } = recordTimestampBounds(birthDate, now)
-  let t = dayjs(value)
-  if (!t.isValid()) t = maxDayjs
-  if (t.isBefore(minDayjs)) return minDayjs.toDate()
-  if (t.isAfter(maxDayjs)) return maxDayjs.toDate()
-  return t.toDate()
-}
+export {
+  BACKFILL_FALLBACK_DAYS,
+  FUTURE_GRACE_MINUTES,
+  parseAndValidateRecordTimestamp,
+  recordTimestampBounds,
+  clampRecordTimestamp,
+} from '@baby-shared/recordTimestamp.js'
 
 export function formatRecordTimestamp(value) {
   const t = dayjs(value)

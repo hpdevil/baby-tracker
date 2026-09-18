@@ -4,6 +4,8 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# 与 vite alias @baby-shared → ../backend/shared 对齐
+COPY backend/shared /app/backend/shared
 RUN npm run build
 
 # ── Stage 2: 生产运行 ──
