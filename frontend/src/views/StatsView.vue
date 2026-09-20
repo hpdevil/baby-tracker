@@ -38,6 +38,8 @@ const {
   feedingTypeChart,
   feedingTypeStackOptions,
   feedingLegend,
+  sleepLineOptions,
+  pumpingLineOptions,
   feedingIntervalChart,
   feedingIntervalOptions,
   avgIntervalHours,
@@ -135,7 +137,8 @@ const {
             <div>
               <h3 class="stat-card__title">喂奶量趋势</h3>
               <p class="stat-card__ref">
-                第{{ ageDays }}天建议 {{ feedingGuide.dailyMlMin }}-{{ feedingGuide.dailyMlMax }}ml/天 · {{ feedingGuide.feedsPerDay }} · {{ feedingGuide.perFeed }}
+                第{{ ageDays }}天当前建议 {{ feedingGuide.dailyMlMin }}-{{ feedingGuide.dailyMlMax }}ml/天 · {{ feedingGuide.feedsPerDay }} · {{ feedingGuide.perFeed }}
+                （图中参考线随当日日龄变化）
               </p>
               <p class="text-xs font-bold mt-1" :class="feedingAssess.level === 'warn' ? 'text-status-warn' : 'text-btn-milk-text'">
                 {{ feedingAssess.text }}
@@ -169,8 +172,7 @@ const {
             <div>
               <h3 class="stat-card__title">喂奶间隔</h3>
               <p class="stat-card__ref">
-                实线日均 · 虚线当日最长 · 建议 {{ feedingIntervals.reference?.interval || feedingGuide.interval }}
-                （最长常含夜觉）
+                实线日均 · 虚线当日最长 · 建议带随日龄变化（最长常含夜觉）
               </p>
               <p
                 class="text-xs font-bold mt-1"
@@ -219,7 +221,7 @@ const {
           <h3 class="stat-card__title">泵奶合计</h3>
           <p class="stat-card__ref">每日泵出总量（ml）</p>
           <div class="stat-card__chart">
-            <Line :data="pumpingChart" :options="feedingLegend" />
+            <Line :data="pumpingChart" :options="pumpingLineOptions" />
           </div>
         </div>
 
@@ -272,10 +274,10 @@ const {
         <div class="stat-card">
           <h3 class="stat-card__title">睡眠时长</h3>
           <p class="stat-card__ref">
-            第{{ ageDays }}天参考 {{ sleepGuide.totalHours }}/天 · 实线为估算（清醒倒算）· 虚线为手记
+            当前建议 {{ sleepGuide.totalHours }}/天 · 图中参考线随当日日龄变化 · 实线估算 · 虚线手记
           </p>
           <div class="stat-card__chart">
-            <Line :data="sleepChart" :options="feedingLegend" />
+            <Line :data="sleepChart" :options="sleepLineOptions" />
           </div>
         </div>
 

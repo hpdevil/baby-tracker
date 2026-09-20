@@ -1,4 +1,5 @@
 import { ref, onMounted, computed, watch } from 'vue'
+import dayjs from 'dayjs'
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -179,7 +180,58 @@ export function useStatsPage() {
   })
 
   function bandDataset(label, data, color, dash = [6, 4]) {
-    return { label, data, borderColor: color, borderDash: dash, pointRadius: 0, fill: false, borderWidth: 1.5 }
+    return { label, data, borderColor: color, borderDash: dash, pointRadius: 0, fill: false, borderWidth: 1.25 }
+  }
+
+  /** 天数多时缩小圆点，靠悬停读数；触控热区保持够大 */
+  function lineMarkStyle(count, { secondary = false } = {}) {
+    const n = Number(count) || 0
+    if (n <= 10) {
+      return {
+        pointRadius: secondary ? 2.5 : 3,
+        pointHoverRadius: 5,
+        pointHitRadius: 10,
+        borderWidth: secondary ? 1.5 : 2.25,
+      }
+    }
+    if (n <= 31) {
+      return {
+        pointRadius: secondary ? 1.25 : 1.75,
+        pointHoverRadius: 4.5,
+        pointHitRadius: 12,
+        borderWidth: secondary ? 1.25 : 2,
+      }
+    }
+    return {
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      pointHitRadius: 14,
+      borderWidth: secondary ? 1.25 : 1.75,
+    }
+  }
+
+  function ageDaysOn(ymd) {
+    const birth = auth.birthDate
+    if (!birth || !ymd) return ageDays.value
+    const a = dayjs(String(ymd).slice(0, 10)).startOf('day')
+    const b = dayjs(birth).startOf('day')
+    if (!a.isValid() || !b.isValid()) return ageDays.value
+    return Math.max(0, a.diff(b, 'day'))
+  }
+
+  function feedingRefOn(ymd) {
+    return getFeedingGuidance(ageDaysOn(ymd))
+  }
+
+  function sleepRefOn(ymd) {
+    return getSleepGuidance(ageDaysOn(ymd))
+  }
+
+  function whoBandOn(ymd, kind) {
+    const table = growth.value.reference?.[kind] || []
+    if (!table.length) return null
+    const month = Math.min(6, Math.max(0, Math.round(ageDaysOn(ymd) / 30.44)))
+    return table.find((row) => row.month === month) || table[table.length - 1]
   }
 
   const commonOptions = computed(() => ({
@@ -197,29 +249,70 @@ export function useStatsPage() {
       },
     },
     scales: {
-      x: { grid: { display: false }, ticks: { color: chartColors.value.tick, font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
-      y: { grid: { color: chartColors.value.grid }, ticks: { color: chartColors.value.tick, font: { size: 10 } }, beginAtZero: true },
+      x: {
+        grid: { display: false },
+        ticks: {
+          color: chartColors.value.tick,
+          font: { size: 10 },
+          maxRotation: 0,
+          autoSkip: true,
+          maxTicksLimit: 8,
+        },
+      },
+      y: {
+        grid: { color: chartColors.value.grid },
+        ticks: { color: chartColors.value.tick, font: { size: 10 } },
+        beginAtZero: true,
+      },
     },
   }))
 
+  function axisOptionsForCount(count) {
+    const n = Number(count) || 0
+    const limit = n <= 14 ? Math.max(n, 4) : n <= 45 ? 10 : 8
+    return {
+      ...commonOptions.value,
+      scales: {
+        ...commonOptions.value.scales,
+        x: {
+          ...commonOptions.value.scales.x,
+          ticks: {
+            ...commonOptions.value.scales.x.ticks,
+            maxTicksLimit: limit,
+          },
+        },
+      },
+    }
+  }
+
   const feedingChart = computed(() => {
-    const ref = feeding.value.reference || feedingGuide.value
-    const labels = feeding.value.data.map((d) => d.label)
+    const rows = feeding.value.data
+    const labels = rows.map((d) => d.label)
+    const n = labels.length
+    const mark = lineMarkStyle(n)
     return {
       labels,
       datasets: [
-        bandDataset('参考上限', labels.map(() => ref.dailyMlMax || ref.maxMlPerDay), chartColors.value.ref),
-        bandDataset('参考下限', labels.map(() => ref.dailyMlMin || ref.minMlPerDay), chartColors.value.ref, [3, 3]),
+        bandDataset(
+          '参考上限',
+          rows.map((d) => feedingRefOn(d.date).dailyMlMax),
+          chartColors.value.ref
+        ),
+        bandDataset(
+          '参考下限',
+          rows.map((d) => feedingRefOn(d.date).dailyMlMin),
+          chartColors.value.ref,
+          [3, 3]
+        ),
         {
           label: '实际喂奶 ml',
-          data: feeding.value.data.map((d) => d.totalMl),
+          data: rows.map((d) => d.totalMl),
           borderColor: chartColors.value.milk,
           backgroundColor: chartColors.value.milkFill,
           fill: true,
-          tension: 0.35,
-          pointRadius: 4,
+          tension: 0.3,
           pointBackgroundColor: chartColors.value.milk,
-          borderWidth: 2.5,
+          ...mark,
         },
       ],
     }
@@ -264,7 +357,29 @@ export function useStatsPage() {
   }))
 
   const feedingLegend = computed(() => ({
-    ...commonOptions.value,
+    ...axisOptionsForCount(feeding.value.data.length),
+    plugins: {
+      ...commonOptions.value.plugins,
+      legend: {
+        display: true,
+        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
+      },
+    },
+  }))
+
+  const sleepLineOptions = computed(() => ({
+    ...axisOptionsForCount(sleep.value.data.length),
+    plugins: {
+      ...commonOptions.value.plugins,
+      legend: {
+        display: true,
+        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
+      },
+    },
+  }))
+
+  const pumpingLineOptions = computed(() => ({
+    ...axisOptionsForCount(pumping.value.data.length),
     plugins: {
       ...commonOptions.value.plugins,
       legend: {
@@ -275,49 +390,60 @@ export function useStatsPage() {
   }))
 
   const feedingIntervalChart = computed(() => {
-    const ref = feedingIntervals.value.reference || {}
-    const labels = feedingIntervals.value.data.map((d) => d.label)
-    const minH = ref.intervalMinHours ?? 2.5
-    const maxH = ref.intervalMaxHours ?? 3.5
+    const rows = feedingIntervals.value.data
+    const labels = rows.map((d) => d.label)
+    const n = labels.length
     const accent = chartColors.value.pee
     return {
       labels,
       datasets: [
-        bandDataset('建议上限', labels.map(() => maxH), chartColors.value.ref),
-        bandDataset('建议下限', labels.map(() => minH), chartColors.value.ref, [3, 3]),
+        bandDataset(
+          '建议上限',
+          rows.map((d) => feedingRefOn(d.date).intervalMaxHours),
+          chartColors.value.ref
+        ),
+        bandDataset(
+          '建议下限',
+          rows.map((d) => feedingRefOn(d.date).intervalMinHours),
+          chartColors.value.ref,
+          [3, 3]
+        ),
         {
           label: '日均间隔',
-          data: feedingIntervals.value.data.map((d) => d.avgHours),
+          data: rows.map((d) => d.avgHours),
           borderColor: chartColors.value.milk,
           backgroundColor: chartColors.value.milkFill,
           fill: false,
-          tension: 0.35,
-          pointRadius: 4,
+          tension: 0.3,
           pointBackgroundColor: chartColors.value.milk,
-          borderWidth: 2.5,
-          spanGaps: false,
+          ...lineMarkStyle(n),
         },
         {
           label: '当日最长',
-          data: feedingIntervals.value.data.map((d) => d.maxHours),
+          data: rows.map((d) => d.maxHours),
           borderColor: accent,
           backgroundColor: 'transparent',
           fill: false,
-          tension: 0.35,
-          pointRadius: 3,
+          tension: 0.3,
           pointBackgroundColor: accent,
-          borderWidth: 1.5,
           borderDash: [4, 3],
-          spanGaps: false,
+          ...lineMarkStyle(n, { secondary: true }),
         },
       ],
     }
   })
 
   const feedingIntervalOptions = computed(() => ({
-    ...feedingLegend.value,
+    ...axisOptionsForCount(feedingIntervals.value.data.length),
+    plugins: {
+      ...commonOptions.value.plugins,
+      legend: {
+        display: true,
+        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
+      },
+    },
     scales: {
-      ...commonOptions.value.scales,
+      ...axisOptionsForCount(feedingIntervals.value.data.length).scales,
       y: {
         ...commonOptions.value.scales.y,
         beginAtZero: true,
@@ -364,37 +490,43 @@ export function useStatsPage() {
   })
 
   const sleepChart = computed(() => {
-    const ref = sleep.value.reference || sleepGuide.value
-    const labels = sleep.value.data.map((d) => d.label)
-    const min = ref.minMinutes || ref.dailyMin
-    const max = ref.maxMinutes || ref.dailyMax
+    const rows = sleep.value.data
+    const labels = rows.map((d) => d.label)
+    const n = labels.length
     return {
       labels,
       datasets: [
-        bandDataset('参考上限', labels.map(() => max), chartColors.value.ref),
-        bandDataset('参考下限', labels.map(() => min), chartColors.value.ref, [3, 3]),
+        bandDataset(
+          '参考上限',
+          rows.map((d) => sleepRefOn(d.date).dailyMax),
+          chartColors.value.ref
+        ),
+        bandDataset(
+          '参考下限',
+          rows.map((d) => sleepRefOn(d.date).dailyMin),
+          chartColors.value.ref,
+          [3, 3]
+        ),
         {
           label: '估算睡眠(分)',
-          data: sleep.value.data.map((d) => d.estimatedMinutes),
+          data: rows.map((d) => d.estimatedMinutes),
           borderColor: chartColors.value.sleep,
           backgroundColor: chartColors.value.sleepFill,
           fill: true,
-          tension: 0.35,
-          pointRadius: 4,
-          borderWidth: 2.5,
+          tension: 0.3,
           spanGaps: true,
+          ...lineMarkStyle(n),
         },
         {
           label: '手记睡眠(分)',
-          data: sleep.value.data.map((d) => d.minutes || null),
+          data: rows.map((d) => d.minutes || null),
           borderColor: chartColors.value.pee,
           backgroundColor: 'transparent',
           fill: false,
-          tension: 0.35,
-          pointRadius: 3,
-          borderWidth: 1.5,
+          tension: 0.3,
           borderDash: [4, 3],
           spanGaps: true,
+          ...lineMarkStyle(n, { secondary: true }),
         },
       ],
     }
@@ -426,6 +558,7 @@ export function useStatsPage() {
 
   const pumpingChart = computed(() => {
     const labels = pumping.value.data.map((d) => d.label)
+    const n = labels.length
     return {
       labels,
       datasets: [{
@@ -434,9 +567,8 @@ export function useStatsPage() {
         borderColor: chartColors.value.pump,
         backgroundColor: chartColors.value.pumpFill,
         fill: true,
-        tension: 0.35,
-        pointRadius: 4,
-        borderWidth: 2.5,
+        tension: 0.3,
+        ...lineMarkStyle(n),
       }],
     }
   })
@@ -486,6 +618,7 @@ export function useStatsPage() {
 
   const spitChart = computed(() => {
     const labels = spit.value.data.map((d) => d.label)
+    const n = labels.length
     return {
       labels,
       datasets: [
@@ -495,11 +628,10 @@ export function useStatsPage() {
           borderColor: chartColors.value.spit,
           backgroundColor: chartColors.value.spitFill,
           fill: true,
-          tension: 0.35,
-          pointRadius: 4,
+          tension: 0.3,
           pointBackgroundColor: chartColors.value.spit,
-          borderWidth: 2.5,
           yAxisID: 'y',
+          ...lineMarkStyle(n),
         },
         {
           label: '次数',
@@ -507,29 +639,38 @@ export function useStatsPage() {
           borderColor: chartColors.value.spitCount,
           backgroundColor: 'transparent',
           fill: false,
-          tension: 0.35,
-          pointRadius: 3,
-          borderWidth: 1.5,
+          tension: 0.3,
           borderDash: [4, 3],
           yAxisID: 'y1',
+          ...lineMarkStyle(n, { secondary: true }),
         },
       ],
     }
   })
 
-  const spitChartOptions = computed(() => ({
-    ...feedingLegend.value,
-    scales: {
-      ...commonOptions.value.scales,
-      y: { ...commonOptions.value.scales.y, position: 'left' },
-      y1: {
-        ...commonOptions.value.scales.y,
-        position: 'right',
-        grid: { drawOnChartArea: false },
-        ticks: { ...commonOptions.value.scales.y.ticks, stepSize: 1 },
+  const spitChartOptions = computed(() => {
+    const base = axisOptionsForCount(spit.value.data.length)
+    return {
+      ...base,
+      plugins: {
+        ...base.plugins,
+        legend: {
+          display: true,
+          labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
+        },
       },
-    },
-  }))
+      scales: {
+        ...base.scales,
+        y: { ...base.scales.y, position: 'left' },
+        y1: {
+          ...base.scales.y,
+          position: 'right',
+          grid: { drawOnChartArea: false },
+          ticks: { ...base.scales.y.ticks, stepSize: 1 },
+        },
+      },
+    }
+  })
 
   const avgSpitMl = computed(() => {
     const d = spit.value.data.filter((x) => x.totalMl > 0)
@@ -579,6 +720,7 @@ export function useStatsPage() {
       .map((d) => ({ label: d.label, avg: saneTemp(d.avg) }))
       .filter((d) => d.avg != null)
     const labels = rows.map((d) => d.label)
+    const n = labels.length
     return {
       labels,
       datasets: [
@@ -591,8 +733,7 @@ export function useStatsPage() {
           backgroundColor: 'transparent',
           spanGaps: true,
           tension: 0.3,
-          pointRadius: 5,
-          borderWidth: 2.5,
+          ...lineMarkStyle(n),
         },
       ],
     }
@@ -601,12 +742,13 @@ export function useStatsPage() {
   const tempChartOptions = computed(() => {
     const vals = tempChart.value.datasets.flatMap((ds) => ds.data)
     const y = scaleOptions(vals, 0.15, TEMP_REF.normalMin, TEMP_REF.fever)
+    const base = axisOptionsForCount(tempChart.value.labels.length)
     return {
-      ...commonOptions.value,
+      ...base,
       scales: {
-        ...commonOptions.value.scales,
+        ...base.scales,
         y: {
-          ...commonOptions.value.scales.y,
+          ...base.scales.y,
           ...y,
         },
       },
@@ -615,69 +757,73 @@ export function useStatsPage() {
 
   const growthWeightChart = computed(() => {
     const series = (growth.value.series || [])
-      .map((d) => ({ label: d.label, weight: saneWeight(d.weight) }))
+      .map((d) => ({ date: d.date, label: d.label, weight: saneWeight(d.weight) }))
       .filter((d) => d.weight != null)
-    const band = growth.value.reference?.currentWeight
     const labels = series.map((d) => d.label)
+    const n = labels.length
+    const bands = series.map((d) => whoBandOn(d.date, 'weight'))
+    const hasBand = bands.some(Boolean)
     const datasets = []
-    if (band && labels.length) {
-      datasets.push(bandDataset(`WHO P97 (${band.month}月)`, labels.map(() => band.p97), chartColors.value.ref))
+    if (hasBand && labels.length) {
+      datasets.push(bandDataset('WHO P97', bands.map((b) => b?.p97 ?? null), chartColors.value.ref))
       datasets.push({
-        label: `WHO P50 (${band.month}月)`,
-        data: labels.map(() => band.p50),
+        label: 'WHO P50',
+        data: bands.map((b) => b?.p50 ?? null),
         borderColor: chartColors.value.ref,
         pointRadius: 0,
         fill: false,
-        borderWidth: 2,
+        borderWidth: 1.5,
+        spanGaps: true,
       })
-      datasets.push(bandDataset(`WHO P3 (${band.month}月)`, labels.map(() => band.p3), chartColors.value.ref, [3, 3]))
+      datasets.push(bandDataset('WHO P3', bands.map((b) => b?.p3 ?? null), chartColors.value.ref, [3, 3]))
     }
     datasets.push({
       label: '宝宝体重 kg',
       data: series.map((d) => d.weight),
       borderColor: chartColors.value.milk,
       backgroundColor: chartColors.value.milk,
-      pointRadius: 6,
-      borderWidth: 2.5,
       spanGaps: true,
       tension: 0.25,
+      ...lineMarkStyle(n),
     })
     return { labels, datasets }
   })
 
   const growthHeightChart = computed(() => {
     const series = (growth.value.series || [])
-      .map((d) => ({ label: d.label, height: saneHeight(d.height) }))
+      .map((d) => ({ date: d.date, label: d.label, height: saneHeight(d.height) }))
       .filter((d) => d.height != null)
-    const band = growth.value.reference?.currentHeight
     const labels = series.map((d) => d.label)
+    const n = labels.length
+    const bands = series.map((d) => whoBandOn(d.date, 'height'))
+    const hasBand = bands.some(Boolean)
     const datasets = []
-    if (band && labels.length) {
-      datasets.push(bandDataset(`WHO P97 (${band.month}月)`, labels.map(() => band.p97), chartColors.value.ref))
+    if (hasBand && labels.length) {
+      datasets.push(bandDataset('WHO P97', bands.map((b) => b?.p97 ?? null), chartColors.value.ref))
       datasets.push({
-        label: `WHO P50 (${band.month}月)`,
-        data: labels.map(() => band.p50),
+        label: 'WHO P50',
+        data: bands.map((b) => b?.p50 ?? null),
         borderColor: chartColors.value.ref,
         pointRadius: 0,
         fill: false,
-        borderWidth: 2,
+        borderWidth: 1.5,
+        spanGaps: true,
       })
-      datasets.push(bandDataset(`WHO P3 (${band.month}月)`, labels.map(() => band.p3), chartColors.value.ref, [3, 3]))
+      datasets.push(bandDataset('WHO P3', bands.map((b) => b?.p3 ?? null), chartColors.value.ref, [3, 3]))
     }
     datasets.push({
       label: '宝宝身长 cm',
       data: series.map((d) => d.height),
       borderColor: chartColors.value.diaper,
-      pointRadius: 6,
-      borderWidth: 2.5,
       spanGaps: true,
       tension: 0.25,
+      ...lineMarkStyle(n),
     })
     return { labels, datasets }
   })
 
   const growthLegendOptions = computed(() => ({
-    ...commonOptions.value,
+    ...axisOptionsForCount((growth.value.series || []).length),
     plugins: {
       ...commonOptions.value.plugins,
       legend: {
@@ -893,6 +1039,8 @@ export function useStatsPage() {
     feedingTypeChart,
     feedingTypeStackOptions,
     feedingLegend,
+    sleepLineOptions,
+    pumpingLineOptions,
     feedingIntervalChart,
     feedingIntervalOptions,
     avgIntervalHours,
