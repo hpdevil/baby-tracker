@@ -183,30 +183,13 @@ export function useStatsPage() {
     return { label, data, borderColor: color, borderDash: dash, pointRadius: 0, fill: false, borderWidth: 1.25 }
   }
 
-  /** 天数多时缩小圆点，靠悬停读数；触控热区保持够大 */
-  function lineMarkStyle(count, { secondary = false } = {}) {
-    const n = Number(count) || 0
-    if (n <= 10) {
-      return {
-        pointRadius: secondary ? 2.5 : 3,
-        pointHoverRadius: 5,
-        pointHitRadius: 10,
-        borderWidth: secondary ? 1.5 : 2.25,
-      }
-    }
-    if (n <= 31) {
-      return {
-        pointRadius: secondary ? 1.25 : 1.75,
-        pointHoverRadius: 4.5,
-        pointHitRadius: 12,
-        borderWidth: secondary ? 1.25 : 2,
-      }
-    }
+  /** 折线不画点，靠悬停热区读数，天数多时也不挤 */
+  function lineMarkStyle(_count, { secondary = false } = {}) {
     return {
       pointRadius: 0,
       pointHoverRadius: 4,
       pointHitRadius: 14,
-      borderWidth: secondary ? 1.25 : 1.75,
+      borderWidth: secondary ? 1.35 : 2,
     }
   }
 
