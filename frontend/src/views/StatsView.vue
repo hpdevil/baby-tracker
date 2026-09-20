@@ -172,7 +172,7 @@ const {
             <div>
               <h3 class="stat-card__title">喂奶间隔</h3>
               <p class="stat-card__ref">
-                实线日均 · 虚线当日最长 · 建议带随日龄变化（最长常含夜觉）
+                实线日均（不含过夜）· 虚线当日最长 · 超过 12 小时当漏记排除
               </p>
               <p
                 class="text-xs font-bold mt-1"
@@ -193,13 +193,13 @@ const {
             <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
               <div class="text-[10px] font-semibold text-muted">最短</div>
               <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
-                {{ feedingIntervals.summary.minHours }} h
+                {{ feedingIntervals.summary.minHours != null ? feedingIntervals.summary.minHours + ' h' : '—' }}
               </div>
             </div>
             <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
               <div class="text-[10px] font-semibold text-muted">最长</div>
               <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
-                {{ feedingIntervals.summary.maxHours }} h
+                {{ feedingIntervals.summary.maxHours != null ? feedingIntervals.summary.maxHours + ' h' : '—' }}
               </div>
             </div>
             <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">

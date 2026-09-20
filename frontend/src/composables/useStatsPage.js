@@ -445,30 +445,39 @@ export function useStatsPage() {
   const intervalAssess = computed(() => {
     const sum = feedingIntervals.value.summary
     const ref = feedingIntervals.value.reference || {}
-    if (!sum) return { level: 'ok', text: '区间内间隔样本不足，多记几顿喂奶后再看。' }
+    if (!sum || (sum.intervalCount === 0 && !sum.excludedLongCount)) {
+      return { level: 'ok', text: '区间内间隔样本不足，多记几顿喂奶后再看。' }
+    }
     const maxH = ref.intervalMaxHours ?? 3.5
     const minH = ref.intervalMinHours ?? 2.5
+    const excluded = sum.excludedLongCount > 0 ? `已排除 ${sum.excludedLongCount} 段超长漏记。` : ''
+    if (sum.avgHours == null) {
+      return {
+        level: 'ok',
+        text: `${excluded || '暂无可用日均样本。'}最长 ${sum.maxHours ?? '—'} 小时（≤12h）。`,
+      }
+    }
     if (sum.maxHours >= 6) {
       return {
         level: 'warn',
-        text: `最长 ${sum.maxHours} 小时，多半含夜觉；日均 ${sum.avgHours} 小时。`,
+        text: `最长 ${sum.maxHours} 小时，多为夜觉；日均 ${sum.avgHours} 小时（不含过夜）。${excluded}`,
       }
     }
     if (sum.avgHours > maxH + 0.4) {
       return {
         level: 'warn',
-        text: `日均 ${sum.avgHours} 小时，偏疏于建议 ${ref.interval || `${minH}-${maxH}小时`}。`,
+        text: `日均 ${sum.avgHours} 小时，偏疏于建议 ${ref.interval || `${minH}-${maxH}小时`}。${excluded}`,
       }
     }
     if (sum.avgHours < minH - 0.3) {
       return {
         level: 'ok',
-        text: `日均 ${sum.avgHours} 小时，偏密；建议约 ${ref.interval || `${minH}-${maxH}小时`}。`,
+        text: `日均 ${sum.avgHours} 小时，偏密；建议约 ${ref.interval || `${minH}-${maxH}小时`}。${excluded}`,
       }
     }
     return {
       level: 'ok',
-      text: `日均 ${sum.avgHours} 小时，落在建议 ${ref.interval || `${minH}-${maxH}小时`} 附近。`,
+      text: `日均 ${sum.avgHours} 小时，落在建议 ${ref.interval || `${minH}-${maxH}小时`} 附近。${excluded}`,
     }
   })
 
