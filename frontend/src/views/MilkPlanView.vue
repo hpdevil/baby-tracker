@@ -130,17 +130,6 @@ async function loadPlan() {
   }
 }
 
-async function toggleNotify() {
-  try {
-    const next = !(plan.value?.notifyEnabled !== false)
-    const { data } = await allergyPlanApi.update({ notifyEnabled: next })
-    bundle.value = data
-    showSuccessToast(next ? '已开启转奶提醒' : '已关闭转奶提醒')
-  } catch (err) {
-    showFailToast(err.message || '设置失败')
-  }
-}
-
 async function activate() {
   try {
     await showConfirmDialog({
@@ -429,7 +418,7 @@ onMounted(async () => {
           <p>第一、三阶段可记便血、湿疹加重、腹泻，可写说明、传照片。</p>
           <p>第三阶段展开后，选哪一天，填母乳顿数，毫升选填，点「记下这天的量」。同一天再记会覆盖。</p>
           <p>激发阶段自己填食物。没异常点「下一项」；有便血、湿疹或腹泻，点红色「有异常」，会记下并跳过这类。</p>
-          <p>早上约 8 点会按阶段推 Bark（进入新阶段、该加顿、激发观察日）。可在计划页关掉提醒。</p>
+          <p>早上约 8 点会按阶段推 Bark（进入新阶段、该加顿、激发观察日）。可在设置 → Bark 通知里开关。</p>
           <p>只是家里备忘，不能代替医生。</p>
         </div>
       </section>
@@ -454,19 +443,14 @@ onMounted(async () => {
       </section>
 
       <template v-else>
-        <div class="flex items-center justify-between gap-2 px-1">
+          <div class="flex items-center justify-between gap-2 px-1">
           <div class="min-w-0">
             <div class="text-[11px] font-bold text-muted">计划自 {{ plan?.planStart }} 起</div>
             <div class="text-sm font-extrabold text-cocoa mt-0.5">{{ today?.headline }}</div>
           </div>
-          <div class="flex flex-col items-end gap-1 shrink-0">
-            <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showStartEdit = true">
-              改开始日
-            </button>
-            <button type="button" class="text-[11px] font-bold text-muted" @click="toggleNotify">
-              提醒 {{ plan?.notifyEnabled === false ? '关' : '开' }}
-            </button>
-          </div>
+          <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="showStartEdit = true">
+            改开始日
+          </button>
         </div>
 
         <p v-if="today?.paused && today?.phaseKey === 'p3'" class="card px-4 py-3 text-xs font-bold text-status-warn">

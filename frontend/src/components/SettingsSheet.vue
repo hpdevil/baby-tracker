@@ -11,6 +11,14 @@ const emit = defineEmits(['update:show'])
 const auth = useAuthStore()
 const router = useRouter()
 const notifyNewRecord = ref(false)
+const notifyMilkPlan = ref(true)
+const milkPlanNotifyAvailable = ref(false)
+const feedingThresholds = ref({
+  breast_milk: 3.5,
+  formula: 4,
+  pumped_milk: 4,
+  hydrolyzed_formula: 4,
+})
 const simpleModeDefault = ref(false)
 const gender = ref('boy')
 const barkConfigured = ref(true)
@@ -36,6 +44,9 @@ watch(() => props.show, async (v) => {
   try {
     const { data } = await settingsApi.get()
     notifyNewRecord.value = !!data.notifyNewRecord
+    notifyMilkPlan.value = data.notifyMilkPlan !== false
+    milkPlanNotifyAvailable.value = !!data.milkPlanNotifyAvailable
+    if (data.feedingThresholds) feedingThresholds.value = data.feedingThresholds
     simpleModeDefault.value = !!data.simpleModeDefault
     gender.value = data.gender === 'girl' ? 'girl' : 'boy'
     barkConfigured.value = data.barkConfigured !== false
@@ -44,6 +55,8 @@ watch(() => props.show, async (v) => {
     if (data.gender) auth.setGender(gender.value)
   } catch {
     notifyNewRecord.value = false
+    notifyMilkPlan.value = true
+    milkPlanNotifyAvailable.value = false
     simpleModeDefault.value = false
     gender.value = auth.gender
     barkConfigured.value = true
@@ -59,6 +72,25 @@ async function toggleNotify() {
     const { data } = await settingsApi.update({ notifyNewRecord: next })
     notifyNewRecord.value = !!data.notifyNewRecord
     showSuccessToast(next ? '已开启新记录推送' : '已关闭新记录推送')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleMilkPlanNotify() {
+  if (!milkPlanNotifyAvailable.value) {
+    showFailToast('请先在转奶页启用计划')
+    return
+  }
+  saving.value = true
+  try {
+    const next = !notifyMilkPlan.value
+    const { data } = await settingsApi.update({ notifyMilkPlan: next })
+    notifyMilkPlan.value = data.notifyMilkPlan !== false
+    milkPlanNotifyAvailable.value = !!data.milkPlanNotifyAvailable
+    showSuccessToast(next ? '已开启转奶提醒' : '已关闭转奶提醒')
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -260,50 +292,84 @@ async function logout() {
           </van-button>
         </div>
 
-        <div class="card p-4 mb-3">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-cocoa">新记录推送到手机</div>
-              <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
-                默认关闭。喂奶超时提醒始终开启。建议新生儿期只开超时提醒，避免每条尿布都推送。
-              </p>
-            </div>
-            <button
-              type="button"
-              class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
-              :class="{ 'btn-chip--active': notifyNewRecord }"
-              :disabled="saving"
-              @click="toggleNotify"
-            >
-              {{ notifyNewRecord ? '已开' : '已关' }}
-            </button>
-          </div>
-        </div>
-
-        <div class="card p-4 mb-3">
-          <div class="text-sm font-bold text-cocoa mb-1">Bark 推送</div>
+        <div class="card p-4 mb-5">
+          <div class="text-sm font-bold text-cocoa mb-1">Bark 通知</div>
           <p v-if="!barkConfigured" class="text-xs font-medium text-status-alert mb-3 leading-relaxed">
             服务器未配置 BARK_DEVICE_KEYS。请检查 /opt/baby-tracker/.env 后重启容器。
           </p>
           <p v-else class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            喂奶超时始终推送；新记录需上方开关打开。可点下方按钮测一条。
+            推送到 iPhone Bark。喂奶超时与用药计划始终开；其余可单独开关。
           </p>
+
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-cocoa">喂奶超时</div>
+                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                  始终开启。距上次喂奶超过：母乳亲喂 {{ feedingThresholds.breast_milk }} 小时；奶粉 / 瓶喂 / 深度水解 {{ feedingThresholds.formula }} 小时。每天最多提醒 1 次。
+                </p>
+              </div>
+              <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>
+            </div>
+
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-cocoa">用药计划</div>
+                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                  始终开启。计划时间过点未打卡会推送。
+                </p>
+              </div>
+              <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>
+            </div>
+
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-cocoa">转奶提醒</div>
+                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                  {{ milkPlanNotifyAvailable ? '每天约 8:05：进入新阶段、该加顿、激发观察日。' : '先在转奶页启用计划后可开关。' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                :class="{ 'btn-chip--active': notifyMilkPlan && milkPlanNotifyAvailable }"
+                :disabled="saving || !milkPlanNotifyAvailable"
+                @click="toggleMilkPlanNotify"
+              >
+                {{ !milkPlanNotifyAvailable ? '未启用' : notifyMilkPlan ? '已开' : '已关' }}
+              </button>
+            </div>
+
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-cocoa">新记录</div>
+                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                  默认关。打开后每次记喂奶、尿布等都会推一条，容易刷屏。
+                </p>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                :class="{ 'btn-chip--active': notifyNewRecord }"
+                :disabled="saving"
+                @click="toggleNotify"
+              >
+                {{ notifyNewRecord ? '已开' : '已关' }}
+              </button>
+            </div>
+          </div>
+
           <van-button
             block
             round
             size="small"
-            class="!h-10 !font-bold"
+            class="!h-10 !font-bold !mt-4"
             :loading="testing"
             :disabled="!barkConfigured"
             @click="sendTestNotify"
           >
             发送测试通知
           </van-button>
-        </div>
-
-        <div class="card p-4 mb-5">
-          <div class="text-sm font-bold text-cocoa mb-1">喂奶超时提醒</div>
-          <p class="text-xs font-medium text-muted leading-relaxed">始终开启（Bark），按母乳/奶粉间隔自动推送。</p>
         </div>
 
         <van-button block round class="!h-12 !font-bold !text-status-alert !border-status-alert/30" @click="logout">

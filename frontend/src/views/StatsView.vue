@@ -12,6 +12,7 @@ const {
   calendarDefaultDate,
   feeding,
   feedingTypes,
+  feedingIntervals,
   growth,
   loading,
   chartsLoading,
@@ -37,6 +38,10 @@ const {
   feedingTypeChart,
   feedingTypeStackOptions,
   feedingLegend,
+  feedingIntervalChart,
+  feedingIntervalOptions,
+  avgIntervalHours,
+  intervalAssess,
   sleepChart,
   diaperPeeChart,
   diaperPoopChart,
@@ -156,6 +161,54 @@ const {
           </div>
           <div class="stat-card__chart">
             <Bar :data="feedingTypeChart" :options="feedingTypeStackOptions" />
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="stat-card__title">喂奶间隔</h3>
+              <p class="stat-card__ref">
+                实线日均 · 虚线当日最长 · 建议 {{ feedingIntervals.reference?.interval || feedingGuide.interval }}
+                （最长常含夜觉）
+              </p>
+              <p
+                class="text-xs font-bold mt-1"
+                :class="intervalAssess.level === 'warn' ? 'text-status-warn' : 'text-btn-milk-text'"
+              >
+                {{ intervalAssess.text }}
+              </p>
+            </div>
+            <div v-if="avgIntervalHours != null" class="text-right shrink-0">
+              <div class="text-lg font-bold text-btn-milk-text tabular-nums">{{ avgIntervalHours }}</div>
+              <div class="text-[10px] font-semibold text-muted">区间均 h</div>
+            </div>
+          </div>
+          <div
+            v-if="feedingIntervals.summary"
+            class="grid grid-cols-3 gap-2 mt-3 mb-1"
+          >
+            <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
+              <div class="text-[10px] font-semibold text-muted">最短</div>
+              <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
+                {{ feedingIntervals.summary.minHours }} h
+              </div>
+            </div>
+            <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
+              <div class="text-[10px] font-semibold text-muted">最长</div>
+              <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
+                {{ feedingIntervals.summary.maxHours }} h
+              </div>
+            </div>
+            <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
+              <div class="text-[10px] font-semibold text-muted">日均顿数</div>
+              <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
+                {{ feedingIntervals.summary.avgFeedsPerDay }}
+              </div>
+            </div>
+          </div>
+          <div class="stat-card__chart">
+            <Line :data="feedingIntervalChart" :options="feedingIntervalOptions" />
           </div>
         </div>
 

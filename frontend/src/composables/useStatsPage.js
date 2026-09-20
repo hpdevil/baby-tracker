@@ -43,6 +43,7 @@ export function useStatsPage() {
   const calendarDefaultDate = ref([new Date(), new Date()])
   const feeding = ref({ data: [], reference: null })
   const feedingTypes = ref({ data: [], totals: {} })
+  const feedingIntervals = ref({ data: [], summary: null, reference: null })
   const diaper = ref({ data: [] })
   const sleep = ref({ data: [], reference: null })
   const spit = ref({ data: [] })
@@ -272,6 +273,95 @@ export function useStatsPage() {
       },
     },
   }))
+
+  const feedingIntervalChart = computed(() => {
+    const ref = feedingIntervals.value.reference || {}
+    const labels = feedingIntervals.value.data.map((d) => d.label)
+    const minH = ref.intervalMinHours ?? 2.5
+    const maxH = ref.intervalMaxHours ?? 3.5
+    const accent = chartColors.value.pee
+    return {
+      labels,
+      datasets: [
+        bandDataset('建议上限', labels.map(() => maxH), chartColors.value.ref),
+        bandDataset('建议下限', labels.map(() => minH), chartColors.value.ref, [3, 3]),
+        {
+          label: '日均间隔',
+          data: feedingIntervals.value.data.map((d) => d.avgHours),
+          borderColor: chartColors.value.milk,
+          backgroundColor: chartColors.value.milkFill,
+          fill: false,
+          tension: 0.35,
+          pointRadius: 4,
+          pointBackgroundColor: chartColors.value.milk,
+          borderWidth: 2.5,
+          spanGaps: false,
+        },
+        {
+          label: '当日最长',
+          data: feedingIntervals.value.data.map((d) => d.maxHours),
+          borderColor: accent,
+          backgroundColor: 'transparent',
+          fill: false,
+          tension: 0.35,
+          pointRadius: 3,
+          pointBackgroundColor: accent,
+          borderWidth: 1.5,
+          borderDash: [4, 3],
+          spanGaps: false,
+        },
+      ],
+    }
+  })
+
+  const feedingIntervalOptions = computed(() => ({
+    ...feedingLegend.value,
+    scales: {
+      ...commonOptions.value.scales,
+      y: {
+        ...commonOptions.value.scales.y,
+        beginAtZero: true,
+        title: {
+          display: true,
+          text: '小时',
+          color: chartColors.value.tick,
+          font: { size: 10 },
+        },
+      },
+    },
+  }))
+
+  const avgIntervalHours = computed(() => feedingIntervals.value.summary?.avgHours ?? null)
+
+  const intervalAssess = computed(() => {
+    const sum = feedingIntervals.value.summary
+    const ref = feedingIntervals.value.reference || {}
+    if (!sum) return { level: 'ok', text: '区间内间隔样本不足，多记几顿喂奶后再看。' }
+    const maxH = ref.intervalMaxHours ?? 3.5
+    const minH = ref.intervalMinHours ?? 2.5
+    if (sum.maxHours >= 6) {
+      return {
+        level: 'warn',
+        text: `最长 ${sum.maxHours} 小时，多半含夜觉；日均 ${sum.avgHours} 小时。`,
+      }
+    }
+    if (sum.avgHours > maxH + 0.4) {
+      return {
+        level: 'warn',
+        text: `日均 ${sum.avgHours} 小时，偏疏于建议 ${ref.interval || `${minH}-${maxH}小时`}。`,
+      }
+    }
+    if (sum.avgHours < minH - 0.3) {
+      return {
+        level: 'ok',
+        text: `日均 ${sum.avgHours} 小时，偏密；建议约 ${ref.interval || `${minH}-${maxH}小时`}。`,
+      }
+    }
+    return {
+      level: 'ok',
+      text: `日均 ${sum.avgHours} 小时，落在建议 ${ref.interval || `${minH}-${maxH}小时`} 附近。`,
+    }
+  })
 
   const sleepChart = computed(() => {
     const ref = sleep.value.reference || sleepGuide.value
@@ -634,9 +724,10 @@ export function useStatsPage() {
     auth.refreshAgeDays()
     try {
       const params = statsParams.value
-      const [f, ft] = await Promise.all([
+      const [f, ft, fi] = await Promise.all([
         statsApi.feeding(params),
         statsApi.feedingTypes(params),
+        statsApi.feedingIntervals(params),
       ])
       feeding.value = {
         data: trimLeading(f.data.data, (d) => !(d.totalMl > 0)),
@@ -648,6 +739,11 @@ export function useStatsPage() {
           return !Object.values(by).some((x) => (x?.totalMl || 0) > 0)
         }),
         totals: ft.data.totals,
+      }
+      feedingIntervals.value = {
+        data: trimLeading(fi.data.data || [], (d) => d.avgHours == null && d.maxHours == null),
+        summary: fi.data.summary || null,
+        reference: fi.data.reference || null,
       }
     } catch (err) {
       console.error(err)
@@ -760,6 +856,7 @@ export function useStatsPage() {
     calendarDefaultDate,
     feeding,
     feedingTypes,
+    feedingIntervals,
     diaper,
     sleep,
     spit,
@@ -796,6 +893,10 @@ export function useStatsPage() {
     feedingTypeChart,
     feedingTypeStackOptions,
     feedingLegend,
+    feedingIntervalChart,
+    feedingIntervalOptions,
+    avgIntervalHours,
+    intervalAssess,
     sleepChart,
     diaperPeeChart,
     diaperPoopChart,

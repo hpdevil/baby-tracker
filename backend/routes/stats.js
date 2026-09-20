@@ -10,6 +10,7 @@ import {
 } from '../lib/reference.js'
 import { estimateSleepMinutes, estimateSleepSeries } from '../services/sleepEstimate.js'
 import { feedingVolumeMl } from '../lib/breastMilkEstimate.js'
+import { buildFeedingIntervalSeries } from '../shared/feedingIntervals.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -90,6 +91,41 @@ router.get('/feeding', (req, res) => {
   }))
 
   res.json({ days, ageDays: age, data, reference: ref })
+})
+
+router.get('/feeding-intervals', (req, res) => {
+  const labels = resolveLabels(req)
+  const startDate = labels[0]
+  const endDate = labels[labels.length - 1]
+  const age = ageDays(req.family.birth_date)
+  const ref = getFeedingRef(age)
+
+  const rows = db
+    .prepare(
+      `SELECT timestamp FROM feeding_records
+       WHERE family_id = ?
+         AND date(timestamp) >= date(?, '-1 day')
+         AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
+    )
+    .all(req.family.id, startDate, endDate)
+
+  const { data, summary } = buildFeedingIntervalSeries(
+    rows.map((r) => r.timestamp),
+    labels
+  )
+
+  res.json({
+    days: labels.length,
+    ageDays: age,
+    data,
+    summary,
+    reference: {
+      interval: ref.interval,
+      intervalMinHours: ref.intervalMinHours,
+      intervalMaxHours: ref.intervalMaxHours,
+    },
+  })
 })
 
 router.get('/feeding-types', (req, res) => {

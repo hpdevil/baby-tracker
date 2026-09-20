@@ -4,6 +4,7 @@ import { authMiddleware } from '../middleware/auth.js'
 import { normalizeGender } from '../lib/reference.js'
 import { generateQuickToken } from '../lib/quickToken.js'
 import { sendNotification } from '../services/notification.js'
+import { FEEDING_THRESHOLDS } from '../lib/feedingTypes.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -13,10 +14,26 @@ function barkConfigured() {
   return keys.split(',').map((k) => k.trim()).filter(Boolean).length > 0
 }
 
+function milkPlanNotify(familyId) {
+  const row = db.prepare('SELECT notify_enabled, active FROM allergy_plans WHERE family_id = ?').get(familyId)
+  if (!row) return { available: false, enabled: true }
+  return { available: true, enabled: row.notify_enabled !== 0 }
+}
+
 function familySettings(family) {
+  const milk = milkPlanNotify(family.id)
   return {
     notifyNewRecord: !!family.notify_new_record,
     notifyFeedingOverdue: true,
+    notifyMedicinePlan: true,
+    notifyMilkPlan: milk.enabled,
+    milkPlanNotifyAvailable: milk.available,
+    feedingThresholds: {
+      breast_milk: FEEDING_THRESHOLDS.breast_milk,
+      formula: FEEDING_THRESHOLDS.formula,
+      pumped_milk: FEEDING_THRESHOLDS.pumped_milk,
+      hydrolyzed_formula: FEEDING_THRESHOLDS.hydrolyzed_formula,
+    },
     simpleModeDefault: !!family.night_auto,
     gender: normalizeGender(family.gender),
     babyName: family.baby_name,
@@ -45,6 +62,15 @@ router.patch('/', (req, res) => {
       req.body.notifyNewRecord ? 1 : 0,
       req.family.id
     )
+  }
+
+  if (typeof req.body.notifyMilkPlan === 'boolean') {
+    const plan = db.prepare('SELECT id FROM allergy_plans WHERE family_id = ?').get(req.family.id)
+    if (plan) {
+      db.prepare(
+        `UPDATE allergy_plans SET notify_enabled = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+      ).run(req.body.notifyMilkPlan ? 1 : 0, plan.id)
+    }
   }
 
   if (typeof req.body.simpleModeDefault === 'boolean') {

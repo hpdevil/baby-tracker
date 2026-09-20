@@ -56,10 +56,48 @@ export function getGrowthReference(gender) {
 
 /** 每日配方奶总量参考 ml/kg/天（AAP/WHO 弹性按需，约 120-150） */
 export function getFeedingRef(ageDays) {
-  if (ageDays <= 7) return { minMlPerDay: 400, maxMlPerDay: 600, feedsPerDay: '8-12次', perFeed: '30-60ml/次', interval: '2-3小时' }
-  if (ageDays <= 28) return { minMlPerDay: 500, maxMlPerDay: 750, feedsPerDay: '6-10次', perFeed: '90-120ml/次', interval: '2.5-3.5小时' }
-  if (ageDays <= 90) return { minMlPerDay: 600, maxMlPerDay: 900, feedsPerDay: '6-8次', perFeed: '120-150ml/次', interval: '2.5-4小时' }
-  return { minMlPerDay: 700, maxMlPerDay: 1000, feedsPerDay: '5-7次', perFeed: '150-180ml/次', interval: '3-4小时' }
+  if (ageDays <= 7) {
+    return {
+      minMlPerDay: 400,
+      maxMlPerDay: 600,
+      feedsPerDay: '8-12次',
+      perFeed: '30-60ml/次',
+      interval: '2-3小时',
+      intervalMinHours: 2,
+      intervalMaxHours: 3,
+    }
+  }
+  if (ageDays <= 28) {
+    return {
+      minMlPerDay: 500,
+      maxMlPerDay: 750,
+      feedsPerDay: '6-10次',
+      perFeed: '90-120ml/次',
+      interval: '2.5-3.5小时',
+      intervalMinHours: 2.5,
+      intervalMaxHours: 3.5,
+    }
+  }
+  if (ageDays <= 90) {
+    return {
+      minMlPerDay: 600,
+      maxMlPerDay: 900,
+      feedsPerDay: '6-8次',
+      perFeed: '120-150ml/次',
+      interval: '2.5-4小时',
+      intervalMinHours: 2.5,
+      intervalMaxHours: 4,
+    }
+  }
+  return {
+    minMlPerDay: 700,
+    maxMlPerDay: 1000,
+    feedsPerDay: '5-7次',
+    perFeed: '150-180ml/次',
+    interval: '3-4小时',
+    intervalMinHours: 3,
+    intervalMaxHours: 4,
+  }
 }
 
 /** ml/kg/天参考带（奶量与性别无关） */

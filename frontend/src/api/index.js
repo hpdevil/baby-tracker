@@ -239,6 +239,8 @@ export const vaccinesApi = {
 export const statsApi = {
   feeding: (params) => api.get('/stats/feeding', { params: normalizeStatsParams(params) }),
   feedingTypes: (params) => api.get('/stats/feeding-types', { params: normalizeStatsParams(params) }),
+  feedingIntervals: (params) =>
+    api.get('/stats/feeding-intervals', { params: normalizeStatsParams(params) }),
   diaper: (params) => api.get('/stats/diaper', { params: normalizeStatsParams(params) }),
   sleep: (params) => api.get('/stats/sleep', { params: normalizeStatsParams(params) }),
   temperature: (params) => api.get('/stats/temperature', { params: normalizeStatsParams(params) }),
