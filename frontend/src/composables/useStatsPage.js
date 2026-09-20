@@ -454,13 +454,13 @@ export function useStatsPage() {
     if (sum.avgHours == null) {
       return {
         level: 'ok',
-        text: `${excluded || '暂无可用日均样本。'}最长 ${sum.maxHours ?? '—'} 小时（≤12h）。`,
+        text: `${excluded || '暂无可用日均样本。'}最长 ${sum.maxHours ?? '—'} 小时。`,
       }
     }
     if (sum.maxHours >= 6) {
       return {
         level: 'warn',
-        text: `最长 ${sum.maxHours} 小时，多为夜觉；日均 ${sum.avgHours} 小时（不含过夜）。${excluded}`,
+        text: `最长 ${sum.maxHours} 小时，多为夜觉或漏记边界；日均 ${sum.avgHours} 小时（不含过夜）。${excluded}`,
       }
     }
     if (sum.avgHours > maxH + 0.4) {

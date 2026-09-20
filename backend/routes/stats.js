@@ -112,7 +112,8 @@ router.get('/feeding-intervals', (req, res) => {
 
   const { data, summary } = buildFeedingIntervalSeries(
     rows.map((r) => r.timestamp),
-    labels
+    labels,
+    { birthDate: req.family.birth_date }
   )
 
   res.json({

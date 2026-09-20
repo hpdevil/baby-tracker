@@ -172,7 +172,7 @@ const {
             <div>
               <h3 class="stat-card__title">喂奶间隔</h3>
               <p class="stat-card__ref">
-                实线日均（不含过夜）· 虚线当日最长 · 超过 12 小时当漏记排除
+                实线日均（不含过夜）· 虚线当日最长 · 8 月底前 >6h 当漏记，9 月起 >12h（可含夜觉）
               </p>
               <p
                 class="text-xs font-bold mt-1"
