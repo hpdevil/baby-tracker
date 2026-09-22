@@ -39,10 +39,10 @@ onMounted(load)
 </script>
 
 <template>
-  <button type="button" class="card mx-4 md:mx-6 mt-3 px-4 py-3 text-left w-[calc(100%-2rem)] md:w-[calc(100%-3rem)]" @click="router.push({ name: 'milk-plan' })">
-    <div class="text-[11px] font-bold text-muted">转奶</div>
-    <div class="text-sm font-extrabold text-cocoa mt-0.5">{{ loading ? '…' : title }}</div>
-    <p class="text-xs font-semibold text-btn-milk-text mt-1 leading-snug line-clamp-2">
+  <button type="button" class="card milk-home-card px-4 py-3.5 text-left w-full" @click="router.push({ name: 'milk-plan' })">
+    <div class="milk-home-card__eyebrow">转奶</div>
+    <div class="milk-home-card__title">{{ loading ? '…' : title }}</div>
+    <p class="milk-home-card__body">
       {{ loading ? '' : headline }}
     </p>
   </button>

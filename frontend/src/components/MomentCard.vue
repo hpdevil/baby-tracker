@@ -283,14 +283,14 @@ const todaySideStats = computed(() => {
   const spitCount = Number(props.overview.spitCount) || 0
   const spitMl = Number(props.overview.spitTotalMl) || 0
   const items = []
-  if (pee > 0) items.push({ key: 'pee', label: '小便', value: `${pee}` })
-  if (poop > 0) items.push({ key: 'poop', label: '大便', value: `${poop}` })
+  if (pee > 0) items.push({ key: 'pee', label: '小便', value: String(pee) })
+  if (poop > 0) items.push({ key: 'poop', label: '大便', value: String(poop) })
   if (temp != null && temp !== '') items.push({ key: 'temp', label: '体温', value: `${temp}°` })
   if (spitCount > 0 || spitMl > 0) {
     items.push({
       key: 'spit',
       label: '吐奶',
-      value: spitMl > 0 ? `${spitMl}ml` : `${spitCount}`,
+      value: spitMl > 0 ? `${spitMl}ml` : `${spitCount}次`,
     })
   }
   return items
@@ -412,26 +412,31 @@ const isSimple = computed(() => props.variant === 'simple')
 
     <template v-else>
     <div class="moment-card__head">
-      <div class="moment-card__head-left">
+      <div class="moment-card__head-row">
         <span class="moment-card__label">此刻</span>
-        <span
-          v-if="signal?.text"
-          class="moment-card__signal moment-card__signal--inline"
-          :class="signal.level ? `moment-card__signal--${signal.level}` : ''"
+        <div
+          v-if="todaySideStats.length"
+          class="moment-card__side-stats"
+          aria-label="今日大小便体温吐奶"
         >
-          {{ signal.text }}
-        </span>
-      </div>
-      <div
-        v-if="todaySideStats.length"
-        class="moment-card__side-stats"
-        aria-label="今日大小便体温吐奶"
-      >
-        <div v-for="s in todaySideStats" :key="s.key" class="moment-card__side-stat">
-          <span class="moment-card__side-stat-label">{{ s.label }}</span>
-          <span class="moment-card__side-stat-value">{{ s.value }}</span>
+          <span
+            v-for="s in todaySideStats"
+            :key="s.key"
+            class="moment-card__side-stat"
+            :class="`moment-card__side-stat--${s.key}`"
+          >
+            <span class="moment-card__side-stat-label">{{ s.label }}</span>
+            <span class="moment-card__side-stat-value">{{ s.value }}</span>
+          </span>
         </div>
       </div>
+      <span
+        v-if="signal?.text"
+        class="moment-card__signal moment-card__signal--inline"
+        :class="signal.level ? `moment-card__signal--${signal.level}` : ''"
+      >
+        {{ signal.text }}
+      </span>
     </div>
 
     <div class="moment-card__hero">
