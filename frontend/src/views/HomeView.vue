@@ -25,7 +25,9 @@ import SettingsSheet from '../components/SettingsSheet.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import MedicineTodayCard from '../components/MedicineTodayCard.vue'
 import MilkPlanHomeCard from '../components/MilkPlanHomeCard.vue'
+import WhatsNewSheet from '../components/WhatsNewSheet.vue'
 import { getFeedingGuidance } from '../data/guidance'
+import whatsNew from '../../whats-new.json'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -42,9 +44,11 @@ const showTempForm = ref(false)
 const showPumpForm = ref(false)
 const showMedicineForm = ref(false)
 const showSettings = ref(false)
+const showWhatsNew = ref(false)
 const editRecord = ref(null)
 const apiOffline = ref(false)
 const pulling = ref(false)
+const appVersion = computed(() => (whatsNew.version ? `v${whatsNew.version}` : '版本'))
 
 const {
   loading,
@@ -241,7 +245,17 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="home-header__name">{{ auth.babyName }}</div>
-      <div class="home-header__meta">记录者 · {{ auth.memberRole }}</div>
+      <div class="home-header__meta-row">
+        <div class="home-header__meta">记录者 · {{ auth.memberRole }}</div>
+        <button
+          type="button"
+          class="home-header__version"
+          :aria-label="`当前版本 ${appVersion}，查看更新说明`"
+          @click="showWhatsNew = true"
+        >
+          {{ appVersion }}
+        </button>
+      </div>
     </header>
 
     <div class="home-body mt-3">
@@ -317,6 +331,7 @@ onBeforeUnmount(() => {
     <PumpForm v-model:show="showPumpForm" :edit-record="editRecord?.record_type === 'pumping' ? editRecord : null" @saved="onRecordSaved" />
     <MedicineForm v-model:show="showMedicineForm" :edit-record="editRecord?.record_type === 'medicine' ? editRecord : null" @saved="onRecordSaved" />
     <SettingsSheet v-model:show="showSettings" />
+    <WhatsNewSheet v-model:show="showWhatsNew" />
   </div>
 </template>
 

@@ -89,8 +89,14 @@ async function load(opts = {}) {
   }
 }
 
-function formatDay(date) {
-  return dayjs(date).format('YYYY年M月D日')
+function dayHead(date) {
+  const d = dayjs(date)
+  const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+  return {
+    day: d.date(),
+    month: `${d.month() + 1}月`,
+    weekday: `周${weekdays[d.day()]}`,
+  }
 }
 
 function existingCount(date) {
@@ -249,68 +255,75 @@ load()
 </script>
 
 <template>
-  <div class="timeline-page pb-24">
-    <header class="home-header">
-      <div class="home-header__badge">时光轴</div>
-      <div class="home-header__name">{{ auth.babyName }}</div>
-      <div class="home-header__meta">同一家庭可看 · 一天最多 2 张 · 可左右滑</div>
+  <div class="tl-page pb-24">
+    <header class="tl-hero">
+      <p class="tl-hero__eyebrow">成长相册</p>
+      <h1 class="tl-hero__title">{{ auth.babyName }}</h1>
+      <p class="tl-hero__sub">一天最多两张 · 全家可看可评</p>
     </header>
 
-    <div class="home-body mt-3">
-      <div v-if="monthOptions.length" class="px-4 mb-3 flex items-center gap-2">
-        <label class="text-xs font-bold text-muted shrink-0">按月查看</label>
-        <select
-          v-model="filterMonth"
-          class="flex-1 py-2 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
-        >
-          <option value="">最近</option>
-          <option v-for="m in monthOptions" :key="m" :value="m">{{ formatMonth(m) }}</option>
-        </select>
+    <div class="tl-body">
+      <div v-if="monthOptions.length" class="tl-filter">
+        <span class="tl-filter__label">月份</span>
+        <div class="tl-filter__control">
+          <select v-model="filterMonth" class="tl-filter__select" aria-label="按月查看">
+            <option value="">最近</option>
+            <option v-for="m in monthOptions" :key="m" :value="m">{{ formatMonth(m) }}</option>
+          </select>
+        </div>
       </div>
 
-      <p v-if="loading" class="text-center text-sm text-muted py-10">加载中…</p>
-      <p v-else-if="empty" class="text-center text-sm text-muted py-10 leading-relaxed px-6">
-        还没有照片。点右下角 +，从相册选图，会按拍摄日期自动排进时光轴。
-      </p>
-      <p v-else-if="filterMonth && !days.length" class="text-center text-sm text-muted py-10">
+      <p v-if="loading" class="tl-status">加载中…</p>
+      <div v-else-if="empty" class="tl-empty">
+        <p class="tl-empty__title">还没有照片</p>
+        <p class="tl-empty__text">点右下角添加，会按拍摄日期自动排进时光轴。</p>
+      </div>
+      <p v-else-if="filterMonth && !days.length" class="tl-status">
         {{ formatMonth(filterMonth) }} 还没有照片
       </p>
 
-      <div v-for="day in visibleDays" :key="day.date" class="timeline-day">
-        <div class="timeline-day__rail" />
-        <div class="timeline-day__dot" />
-        <div class="timeline-day__head">
-          <span class="font-bold text-cocoa">第 {{ day.dayNumber ?? '?' }} 天</span>
-          <span class="text-muted text-xs font-medium ml-2">{{ formatDay(day.date) }}</span>
-        </div>
-
-        <div class="timeline-card">
-          <div class="timeline-swipe-wrap">
-            <van-swipe :show-indicators="day.photos.length > 1" lazy-render>
-              <van-swipe-item v-for="photo in day.photos" :key="photo.id">
-                <div class="timeline-photo" @click="openPreview(photo)">
-                  <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
-                </div>
-              </van-swipe-item>
-            </van-swipe>
-            <span v-if="day.photos.length > 1" class="timeline-swipe-hint">左右滑</span>
-          </div>
-          <div class="timeline-card__bar">
-            <button type="button" class="timeline-heart" :class="{ 'is-on': day.liked }" @click="toggleLike(day)">
-              {{ day.liked ? '♥' : '♡' }}
-              <span>{{ day.likeCount || 0 }}</span>
-            </button>
-            <div class="flex items-center gap-3">
-              <button type="button" class="timeline-comment-btn" @click="openComments(day)">
-                评论 {{ day.comments?.length || 0 }}
-              </button>
+      <article v-for="day in visibleDays" :key="day.date" class="tl-day">
+        <header class="tl-day__head">
+          <div class="tl-day__date">
+            <span class="tl-day__num">{{ dayHead(day.date).day }}</span>
+            <div class="tl-day__meta">
+              <span class="tl-day__month">{{ dayHead(day.date).month }} · {{ dayHead(day.date).weekday }}</span>
+              <span class="tl-day__age">出生第 {{ day.dayNumber ?? '?' }} 天</span>
             </div>
           </div>
-        </div>
-      </div>
+        </header>
 
-      <div v-if="showExpandMore" class="px-4 pb-2">
-        <button type="button" class="timeline-expand" @click="expandOlderDays">
+        <div class="tl-card">
+          <div class="tl-card__media">
+            <van-swipe :show-indicators="day.photos.length > 1" lazy-render>
+              <van-swipe-item v-for="photo in day.photos" :key="photo.id">
+                <button type="button" class="tl-photo" @click="openPreview(photo)">
+                  <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
+                </button>
+              </van-swipe-item>
+            </van-swipe>
+            <span v-if="day.photos.length > 1" class="tl-card__hint">左右滑</span>
+          </div>
+          <div class="tl-card__bar">
+            <button
+              type="button"
+              class="tl-action"
+              :class="{ 'is-on': day.liked }"
+              @click="toggleLike(day)"
+            >
+              <span class="tl-action__icon">{{ day.liked ? '♥' : '♡' }}</span>
+              <span>{{ day.likeCount || 0 }}</span>
+            </button>
+            <button type="button" class="tl-action" @click="openComments(day)">
+              评论
+              <span class="tl-action__count">{{ day.comments?.length || 0 }}</span>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <div v-if="showExpandMore" class="tl-more-wrap">
+        <button type="button" class="tl-more" @click="expandOlderDays">
           <template v-if="hiddenDayCount > 0">展开更早 · 还有 {{ hiddenDayCount }} 天</template>
           <template v-else>加载更早的照片</template>
         </button>
@@ -326,7 +339,7 @@ load()
       @change="onFiles"
     />
 
-    <button type="button" class="timeline-fab" :disabled="uploading" @click="pickFiles">
+    <button type="button" class="tl-fab" :disabled="uploading" aria-label="添加照片" @click="pickFiles">
       {{ uploading ? '…' : '+' }}
     </button>
 
@@ -428,171 +441,236 @@ load()
 </template>
 
 <style scoped>
-.timeline-day {
-  position: relative;
-  padding-left: 1.35rem;
-  margin-bottom: 1.5rem;
+.tl-page { min-height: 100%; }
+.tl-hero {
+  padding: 1.5rem 1.25rem 1.15rem;
+  border-radius: 0 0 1.75rem 1.75rem;
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--app-btn-sleep) 35%, transparent), transparent 55%),
+    linear-gradient(160deg, var(--app-tea) 0%, color-mix(in srgb, var(--app-tea-dark) 55%, var(--app-tea)) 100%);
 }
-.timeline-day__rail {
-  position: absolute;
-  left: 0.35rem;
-  top: 0.7rem;
-  bottom: -1.5rem;
-  width: 2px;
-  background: var(--app-border);
+.tl-hero__eyebrow {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: color-mix(in srgb, var(--app-cocoa) 55%, transparent);
 }
-.timeline-day:last-of-type .timeline-day__rail {
-  bottom: 0.5rem;
+.tl-hero__title {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 7vw, 2.125rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--app-cocoa);
+  line-height: 1.1;
 }
-.timeline-day__dot {
-  position: absolute;
-  left: 0.1rem;
-  top: 0.45rem;
-  width: 0.7rem;
-  height: 0.7rem;
+.tl-hero__sub {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--app-cocoa) 58%, transparent);
+}
+.tl-body { padding: 1rem 1rem 0; }
+.tl-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.1rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.85rem;
   border-radius: 999px;
-  background: #c4a574;
-  border: 2px solid var(--app-bg);
+  background: color-mix(in srgb, var(--app-surface) 92%, var(--app-tea));
+  border: 1px solid color-mix(in srgb, var(--app-border) 85%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--app-shadow) 35%, transparent);
 }
-.timeline-day__head {
-  margin-bottom: 0.6rem;
+.tl-filter__label {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--app-muted);
+  flex-shrink: 0;
 }
-.timeline-card {
-  background: var(--app-surface);
-  border-radius: 1.1rem;
+.tl-filter__control { flex: 1; min-width: 0; }
+.tl-filter__select {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--app-cocoa);
+  padding: 0.35rem 0.35rem 0.35rem 0;
+  outline: none;
+}
+.tl-status {
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--app-muted);
+  padding: 2.5rem 1rem;
+}
+.tl-empty {
+  text-align: center;
+  padding: 2.75rem 1.5rem;
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-tea));
+  border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+}
+.tl-empty__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--app-cocoa);
+}
+.tl-empty__text {
+  margin: 0.45rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--app-muted);
+  line-height: 1.5;
+}
+.tl-day { margin-bottom: 1.65rem; }
+.tl-day__head { margin-bottom: 0.65rem; padding: 0 0.15rem; }
+.tl-day__date { display: flex; align-items: flex-end; gap: 0.55rem; }
+.tl-day__num {
+  font-family: var(--font-display);
+  font-size: 2.35rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.85;
+  color: var(--app-cocoa);
+  font-variant-numeric: tabular-nums;
+}
+.tl-day__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding-bottom: 0.12rem;
+}
+.tl-day__month {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--app-cocoa-secondary);
+  letter-spacing: 0.02em;
+}
+.tl-day__age {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--app-muted);
+}
+.tl-card {
+  border-radius: 1.35rem;
   overflow: hidden;
-  border: 1px solid var(--app-border);
-  box-shadow: 0 4px 16px var(--app-shadow);
+  background: var(--app-surface);
+  border: 1px solid color-mix(in srgb, var(--app-border) 88%, transparent);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--app-surface) 80%, transparent),
+    0 10px 28px color-mix(in srgb, var(--app-shadow) 55%, transparent);
 }
-.timeline-swipe-wrap {
+.tl-card__media {
   position: relative;
+  background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
 }
-.timeline-swipe-wrap :deep(.van-swipe__indicators) {
-  bottom: 0.75rem;
+.tl-card__media :deep(.van-swipe__indicators) {
+  bottom: 0.7rem;
   right: 0.75rem;
   left: auto;
   transform: none;
 }
-.timeline-swipe-wrap :deep(.van-swipe__indicator) {
-  width: 0.4rem;
-  height: 0.4rem;
-  background: rgba(255, 255, 255, 0.55);
+.tl-card__media :deep(.van-swipe__indicator) {
+  width: 0.35rem;
+  height: 0.35rem;
+  background: rgba(255, 255, 255, 0.5);
   opacity: 1;
 }
-.timeline-swipe-wrap :deep(.van-swipe__indicator--active) {
-  background: #fff;
-  width: 0.85rem;
+.tl-card__media :deep(.van-swipe__indicator--active) {
+  width: 0.75rem;
   border-radius: 999px;
+  background: #fff;
 }
-.timeline-swipe-hint {
+.tl-card__hint {
   position: absolute;
   left: 0.7rem;
   top: 0.7rem;
   z-index: 2;
   pointer-events: none;
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.95);
-  background: rgba(26, 24, 22, 0.5);
-  padding: 0.22rem 0.5rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(26, 24, 22, 0.42);
+  padding: 0.2rem 0.45rem;
   border-radius: 999px;
+  backdrop-filter: blur(6px);
 }
-.timeline-photo {
-  height: 16.5rem;
-  background: var(--app-tea);
-  position: relative;
-}
-.timeline-expand {
+.tl-photo {
+  display: block;
   width: 100%;
-  margin-top: 0.25rem;
-  padding: 0.85rem 1rem;
-  border-radius: 1rem;
-  font-size: 0.8125rem;
-  font-weight: 800;
-  color: var(--app-btn-milk-text);
-  background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
-  border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+  height: 17.5rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
 }
-.timeline-card__bar {
+.tl-photo :deep(.photo-blob-img),
+.tl-photo :deep(img) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tl-card__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.65rem 0.9rem 0.8rem;
+  gap: 0.75rem;
+  padding: 0.7rem 0.95rem 0.8rem;
 }
-.timeline-heart {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--app-muted);
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.timeline-heart span {
-  font-size: 0.8rem;
-}
-.timeline-heart.is-on {
-  color: #c45c5c;
-}
-.timeline-comment-btn {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--app-cocoa-secondary);
-}
-.timeline-quick {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-.timeline-quick__phrases,
-.timeline-quick__emojis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.timeline-quick__phrase {
-  min-height: 2.4rem;
-  padding: 0.45rem 0.95rem;
-  border-radius: 999px;
-  border: 1px solid var(--app-border);
-  background: var(--app-surface);
-  color: var(--app-cocoa);
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-.timeline-quick__emoji {
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 0.85rem;
-  border: 1px solid var(--app-border);
-  background: var(--app-surface);
-  font-size: 1.35rem;
-  line-height: 1;
+.tl-action {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.3rem;
+  min-height: 1.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-muted);
+  background: transparent;
+  border: none;
+  letter-spacing: 0.02em;
 }
-.timeline-quick__phrase:disabled,
-.timeline-quick__emoji:disabled {
-  opacity: 0.55;
+.tl-action__icon { font-size: 0.95rem; line-height: 1; }
+.tl-action.is-on { color: var(--app-btn-diaper-text, #a86543); }
+.tl-action__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--app-cocoa-secondary);
 }
-.timeline-fab {
+.tl-more-wrap { padding: 0.25rem 0 0.5rem; }
+.tl-more {
+  width: 100%;
+  min-height: 2.6rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--app-cocoa);
+  background: color-mix(in srgb, var(--app-tea) 50%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--app-border) 85%, transparent);
+}
+.tl-fab {
   position: fixed;
   right: max(1.1rem, calc((100vw - var(--app-shell-max)) / 2 + 1.1rem));
   bottom: 5.4rem;
-  width: 3.4rem;
-  height: 3.4rem;
+  width: 3.35rem;
+  height: 3.35rem;
   border-radius: 999px;
   background: var(--app-cocoa);
   color: var(--app-on-primary);
-  font-size: 1.7rem;
+  font-size: 1.65rem;
   line-height: 1;
   font-weight: 600;
-  box-shadow: 0 8px 20px var(--app-shadow);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--app-shadow) 80%, transparent);
   z-index: 20;
+  border: none;
 }
-.timeline-fab:disabled {
-  opacity: 0.6;
-}
+.tl-fab:disabled { opacity: 0.6; }
 .timeline-preview {
   width: 100%;
   height: 100%;
@@ -709,4 +787,34 @@ load()
   color: var(--app-cocoa-secondary);
   line-height: 1.45;
 }
+.timeline-quick__phrases,
+.timeline-quick__emojis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.timeline-quick__emojis { margin-top: 0.45rem; }
+.timeline-quick__phrase {
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-btn-milk-text);
+  background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
+  border: 1px solid var(--app-border);
+}
+.timeline-quick__emoji {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  font-size: 1.35rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.timeline-quick__phrase:disabled,
+.timeline-quick__emoji:disabled { opacity: 0.55; }
 </style>

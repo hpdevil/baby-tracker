@@ -325,8 +325,36 @@ html, body {
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
+.home-header__meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.2rem;
+}
 .home-header__meta {
   font-size: 0.6875rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--app-cocoa) 55%, transparent);
+  letter-spacing: 0.04em;
+}
+.home-header__version {
+  flex-shrink: 0;
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--app-cocoa) 62%, transparent);
+  padding: 0.18rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-cocoa) 18%, transparent);
+  background: color-mix(in srgb, var(--app-surface) 45%, transparent);
+  line-height: 1;
+}
+.home-header__version:active {
+  color: var(--app-cocoa);
+  background: color-mix(in srgb, var(--app-surface) 70%, transparent);
+}
+.home-header__badge {
   font-weight: 600;
   color: var(--app-cocoa-secondary);
   margin-top: 0.2rem;

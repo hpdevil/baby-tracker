@@ -1,30 +1,15 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import WhatsNewSheet from './WhatsNewSheet.vue'
 
 const STORAGE_KEY = 'baby_tracker_build_id'
 const PENDING_KEY = 'baby_tracker_pending_whats_new'
 
 const showBanner = ref(false)
 const showNotes = ref(false)
+const notesPayload = ref(null)
 const remoteBuildId = ref('')
 const remotePayload = ref(null)
-const notesTitle = ref('更新说明')
-const notesVersion = ref('')
-const notesItems = ref([])
-
-function applyNotesPayload(payload) {
-  if (!payload || !Array.isArray(payload.items) || !payload.items.length) return false
-  notesTitle.value = String(payload.title || '更新说明')
-  notesVersion.value = payload.version ? String(payload.version) : ''
-  notesItems.value = payload.items.map((x) => String(x)).filter(Boolean)
-  return notesItems.value.length > 0
-}
-
-function openNotesFrom(payload) {
-  if (!applyNotesPayload(payload)) return false
-  showNotes.value = true
-  return true
-}
 
 function consumePendingNotes() {
   try {
@@ -32,7 +17,10 @@ function consumePendingNotes() {
     if (!raw) return false
     localStorage.removeItem(PENDING_KEY)
     const data = JSON.parse(raw)
-    return openNotesFrom(data)
+    if (!Array.isArray(data?.items) || !data.items.length) return false
+    notesPayload.value = data
+    showNotes.value = true
+    return true
   } catch {
     try {
       localStorage.removeItem(PENDING_KEY)
@@ -109,10 +97,6 @@ function dismissBanner() {
   }
 }
 
-function closeNotes() {
-  showNotes.value = false
-}
-
 onMounted(() => {
   check()
   document.addEventListener('visibilitychange', () => {
@@ -130,25 +114,7 @@ onMounted(() => {
     </div>
   </div>
 
-  <van-popup
-    :show="showNotes"
-    round
-    position="center"
-    :style="{ width: '86%', maxWidth: '22rem' }"
-    :z-index="3000"
-    @update:show="(v) => { if (!v) closeNotes() }"
-  >
-    <div class="app-whats-new">
-      <h3 class="app-whats-new__title">
-        {{ notesTitle }}
-        <span v-if="notesVersion" class="app-whats-new__ver">v{{ notesVersion }}</span>
-      </h3>
-      <ul class="app-whats-new__list">
-        <li v-for="(line, i) in notesItems" :key="i">{{ line }}</li>
-      </ul>
-      <button type="button" class="app-whats-new__ok" @click="closeNotes">知道了</button>
-    </div>
-  </van-popup>
+  <WhatsNewSheet v-model:show="showNotes" :payload="notesPayload" />
 </template>
 
 <style scoped>
@@ -189,44 +155,5 @@ onMounted(() => {
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--app-muted);
-}
-.app-whats-new {
-  padding: 1.25rem 1.15rem 1rem;
-}
-.app-whats-new__title {
-  margin: 0 0 0.85rem;
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: var(--app-cocoa);
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-}
-.app-whats-new__ver {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--app-muted);
-}
-.app-whats-new__list {
-  margin: 0 0 1.1rem;
-  padding-left: 1.1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-.app-whats-new__list li {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--app-cocoa-secondary);
-  line-height: 1.45;
-}
-.app-whats-new__ok {
-  width: 100%;
-  min-height: 2.75rem;
-  border-radius: 999px;
-  font-size: 0.9375rem;
-  font-weight: 800;
-  color: var(--app-on-primary);
-  background: var(--app-cocoa);
 }
 </style>
