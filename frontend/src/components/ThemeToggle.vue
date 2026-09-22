@@ -10,6 +10,7 @@ const theme = useThemeStore()
 
 const label = computed(() => {
   if (theme.mode === 'dark') return '夜间'
+  if (theme.mode === 'black') return '黑金'
   if (theme.mode === 'light') return '日间'
   return '自动'
 })
@@ -34,6 +35,6 @@ const label = computed(() => {
   background: var(--app-surface);
 }
 .theme-toggle:not(.home-header__chip):active {
-  filter: brightness(0.94);
+  filter: brightness(0.96);
 }
 </style>

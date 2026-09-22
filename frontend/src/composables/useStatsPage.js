@@ -217,6 +217,29 @@ export function useStatsPage() {
   })
 
   const chartColors = computed(() => {
+    if (theme.isBlack) {
+      return {
+        milk: '#E8D48B',
+        milkFill: 'rgba(232, 212, 139, 0.14)',
+        sleep: '#A8B8D0',
+        sleepFill: 'rgba(168, 184, 208, 0.12)',
+        diaper: '#E0C8A0',
+        diaperFill: 'rgba(224, 200, 160, 0.18)',
+        pee: '#7EB6FF',
+        peeFill: 'rgba(126, 182, 255, 0.2)',
+        pump: '#D4A0E8',
+        pumpFill: 'rgba(212, 160, 232, 0.14)',
+        spit: '#E0B8C4',
+        spitFill: 'rgba(224, 184, 196, 0.16)',
+        spitCount: '#FF8A7A',
+        temp: '#FF9F7A',
+        ref: 'rgba(232, 212, 139, 0.28)',
+        tick: '#8E8E93',
+        grid: '#2C2C2E',
+        fever: '#FF453A',
+        normal: '#30D158',
+      }
+    }
     const dark = theme.isDark
     return {
       milk: dark ? '#8EC4B8' : '#1F6B5C',
@@ -286,7 +309,7 @@ export function useStatsPage() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: theme.isDark ? '#262320' : '#3D2E22',
+        backgroundColor: theme.isBlack ? '#1C1C1E' : theme.isDark ? '#262320' : '#3D2E22',
         titleFont: { size: 11 },
         bodyFont: { size: 11 },
         padding: 10,
@@ -363,13 +386,24 @@ export function useStatsPage() {
     }
   })
 
-  const feedingTypeColors = computed(() => ({
-    breast_milk: theme.isDark ? '#8EC4B8' : '#1F6B5C',
-    formula: theme.isDark ? '#E8B090' : '#8B4518',
-    pumped_milk: theme.isDark ? '#CE93D8' : '#6A1B9A',
-    hydrolyzed_hk: theme.isDark ? '#90CAF9' : '#1565C0',
-    hydrolyzed_cn: theme.isDark ? '#EF9A9A' : '#C62828',
-  }))
+  const feedingTypeColors = computed(() => {
+    if (theme.isBlack) {
+      return {
+        breast_milk: '#E8D48B',
+        formula: '#E0C8A0',
+        pumped_milk: '#D4A0E8',
+        hydrolyzed_hk: '#7EB6FF',
+        hydrolyzed_cn: '#FF6B5C',
+      }
+    }
+    return {
+      breast_milk: theme.isDark ? '#8EC4B8' : '#1F6B5C',
+      formula: theme.isDark ? '#E8B090' : '#8B4518',
+      pumped_milk: theme.isDark ? '#CE93D8' : '#6A1B9A',
+      hydrolyzed_hk: theme.isDark ? '#90CAF9' : '#1565C0',
+      hydrolyzed_cn: theme.isDark ? '#EF9A9A' : '#C62828',
+    }
+  })
 
   const feedingTypeChart = computed(() => {
     const labels = feedingTypes.value.data.map((d) => d.label)
@@ -618,8 +652,8 @@ export function useStatsPage() {
 
   const pumpingSideChart = computed(() => {
     const labels = pumping.value.data.map((d) => d.label)
-    const leftColor = theme.isDark ? '#CE93D8' : '#6A1B9A'
-    const rightColor = theme.isDark ? '#80CBC4' : '#00796B'
+    const leftColor = theme.isBlack ? '#D4A0E8' : theme.isDark ? '#CE93D8' : '#6A1B9A'
+    const rightColor = theme.isBlack ? '#80CBC4' : theme.isDark ? '#80CBC4' : '#00796B'
     return {
       labels,
       datasets: [
