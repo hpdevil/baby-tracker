@@ -1979,15 +1979,16 @@ button {
 :root.theme-black .home-header::after {
   content: '';
   position: absolute;
-  left: 12%;
-  right: 8%;
+  left: 8%;
+  right: 6%;
   bottom: 0;
   height: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--app-accent-red) 10%,
-    color-mix(in srgb, var(--app-accent-red) 70%, transparent) 70%,
+    var(--app-accent-red) 4%,
+    var(--app-accent-red) 58%,
+    color-mix(in srgb, var(--app-accent-red) 35%, transparent) 82%,
     transparent 100%
   );
   pointer-events: none;
@@ -2048,26 +2049,29 @@ button {
   content: '';
   position: absolute;
   top: 0;
-  left: 1.15rem;
-  right: 1.15rem;
-  height: 1px;
+  /* 避开圆角，但跨度约卡片 3/4～4/5 */
+  left: 0.85rem;
+  right: 12%;
+  height: 1.5px;
   border-radius: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--module-accent) 6%,
-    var(--module-accent) 78%,
+    var(--module-accent) 3%,
+    var(--module-accent) 62%,
+    color-mix(in srgb, var(--module-accent) 40%, transparent) 86%,
     transparent 100%
   );
-  opacity: 0.92;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--module-accent) 28%, transparent);
+  opacity: 0.95;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--module-accent) 26%, transparent);
   pointer-events: none;
   z-index: 2;
 }
 /* 此刻暗金顶线略亮一点 */
 :root.theme-black .moment-card::before {
+  right: 10%;
   opacity: 1;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 32%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--app-accent-gold) 30%, transparent);
 }
 
 :root.theme-black .moment-card__feed-fill {
