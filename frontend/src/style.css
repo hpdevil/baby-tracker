@@ -1969,29 +1969,86 @@ button {
     linear-gradient(0deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.4)) !important;
 }
 
-/* 黑金：顶栏、模块描边、暗金标签、底栏暗金描边选中 */
+/* ========== 黑金主题：周长描边 + 光晕 + 动效（对齐车机总览质感） ========== */
+@keyframes black-accent-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    filter: brightness(0.92);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.35);
+  }
+}
+@keyframes black-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes black-gloss-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  45%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+@keyframes black-soc-blink {
+  0%,
+  100% {
+    opacity: 1;
+    text-shadow: 0 0 8px color-mix(in srgb, var(--app-accent-red) 25%, transparent);
+  }
+  50% {
+    opacity: 0.55;
+    text-shadow: 0 0 18px color-mix(in srgb, var(--app-accent-red) 55%, transparent);
+  }
+}
+@keyframes black-reminder-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--app-accent-red) 45%, transparent),
+      0 0 12px color-mix(in srgb, var(--app-accent-red) 18%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--app-accent-red) 70%, transparent),
+      0 0 22px color-mix(in srgb, var(--app-accent-red) 32%, transparent);
+  }
+}
+
 :root.theme-black .home-header {
   background: #000000;
   border-radius: 0 0 1.25rem 1.25rem;
   box-shadow: none;
   position: relative;
+  animation: black-card-rise 0.5s ease-out both;
 }
 :root.theme-black .home-header::after {
   content: '';
   position: absolute;
-  left: 8%;
-  right: 6%;
+  left: 6%;
+  right: 10%;
   bottom: 0;
-  height: 1px;
+  height: 1.5px;
   background: linear-gradient(
     90deg,
     transparent 0%,
     var(--app-accent-red) 4%,
-    var(--app-accent-red) 58%,
-    color-mix(in srgb, var(--app-accent-red) 35%, transparent) 82%,
+    var(--app-accent-red) 62%,
+    color-mix(in srgb, var(--app-accent-red) 30%, transparent) 88%,
     transparent 100%
   );
   pointer-events: none;
+  animation: black-accent-breathe 3.4s ease-in-out infinite;
 }
 :root.theme-black .home-header__chip,
 :root.theme-black .home-header__meta,
@@ -2008,27 +2065,6 @@ button {
   border-color: color-mix(in srgb, var(--app-accent-gold) 35%, transparent);
 }
 
-/* 卡片基底：无整圈描边抢戏，只靠顶线 */
-:root.theme-black .moment-card,
-:root.theme-black .card,
-:root.theme-black .stat-card,
-:root.theme-black .med-today,
-:root.theme-black .timeline-list,
-:root.theme-black .stats-hl {
-  position: relative;
-  overflow: hidden;
-  background: #1c1c1e;
-  border: 1px solid #222224;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-}
-:root.theme-black .moment-card--sleep,
-:root.theme-black .moment-card--warn,
-:root.theme-black .moment-card--alert {
-  background: #1c1c1e;
-  border-color: #222224;
-}
-
-/* 顶线：从圆角内侧起笔，拉长；此刻=暗金，其它模块=红 */
 :root.theme-black .moment-card {
   --module-accent: var(--app-accent-gold);
 }
@@ -2040,6 +2076,80 @@ button {
 :root.theme-black .milk-home-card {
   --module-accent: var(--app-accent-red);
 }
+
+/*
+ * 周长描边约 58%（一多半）：conic 从左上沿顶→右→下，暗金/红 + 外光晕
+ * 再叠一条顶部细线做呼吸
+ */
+:root.theme-black .moment-card,
+:root.theme-black .card,
+:root.theme-black .stat-card,
+:root.theme-black .med-today,
+:root.theme-black .timeline-list,
+:root.theme-black .stats-hl {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1.5px solid transparent;
+  border-radius: 1.35rem;
+  background:
+    linear-gradient(#1c1c1e, #1c1c1e) padding-box,
+    conic-gradient(
+      from 200deg,
+      var(--module-accent) 0deg,
+      var(--module-accent) 210deg,
+      transparent 220deg,
+      transparent 360deg
+    )
+      border-box;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--module-accent) 12%, transparent),
+    0 0 28px color-mix(in srgb, var(--module-accent) 14%, transparent),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  animation: black-card-rise 0.55s ease-out both;
+}
+:root.theme-black .moment-card--sleep,
+:root.theme-black .moment-card--warn,
+:root.theme-black .moment-card--alert {
+  background:
+    linear-gradient(#1c1c1e, #1c1c1e) padding-box,
+    conic-gradient(
+      from 200deg,
+      var(--module-accent) 0deg,
+      var(--module-accent) 210deg,
+      transparent 220deg,
+      transparent 360deg
+    )
+      border-box;
+}
+:root.theme-black .stats-hl {
+  border-radius: 1rem;
+}
+:root.theme-black .home-body > .moment-card {
+  animation-delay: 0.04s;
+}
+:root.theme-black .home-body > .med-today {
+  animation-delay: 0.1s;
+}
+:root.theme-black .home-body > .milk-home-card,
+:root.theme-black .home-body > .card.milk-home-card {
+  animation-delay: 0.14s;
+}
+:root.theme-black .home-body > .space-y-3,
+:root.theme-black .home-body > div.space-y-3 {
+  animation: black-card-rise 0.55s ease-out 0.18s both;
+}
+:root.theme-black .stat-card:nth-child(1) {
+  animation-delay: 0.05s;
+}
+:root.theme-black .stat-card:nth-child(2) {
+  animation-delay: 0.09s;
+}
+:root.theme-black .stat-card:nth-child(3) {
+  animation-delay: 0.13s;
+}
+
+/* 顶部细线：呼吸 */
 :root.theme-black .moment-card::before,
 :root.theme-black .card::before,
 :root.theme-black .stat-card::before,
@@ -2049,46 +2159,84 @@ button {
   content: '';
   position: absolute;
   top: 0;
-  /* 避开圆角，但跨度约卡片 3/4～4/5 */
-  left: 0.85rem;
-  right: 12%;
+  left: 8%;
+  right: 14%;
   height: 1.5px;
   border-radius: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--module-accent) 3%,
-    var(--module-accent) 62%,
-    color-mix(in srgb, var(--module-accent) 40%, transparent) 86%,
+    var(--module-accent) 4%,
+    var(--module-accent) 68%,
     transparent 100%
   );
-  opacity: 0.95;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--module-accent) 26%, transparent);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
+  animation: black-accent-breathe 3.2s ease-in-out infinite;
 }
-/* 此刻暗金顶线略亮一点 */
 :root.theme-black .moment-card::before {
-  right: 10%;
-  opacity: 1;
-  box-shadow: 0 0 14px color-mix(in srgb, var(--app-accent-gold) 30%, transparent);
+  right: 12%;
+  animation-duration: 2.8s;
 }
 
+/* 进度条光泽扫过（≈ SOC / 充电条） */
+:root.theme-black .moment-card__feed-fill,
+:root.theme-black .moment-card__sleep-fill {
+  position: relative;
+  overflow: hidden;
+}
 :root.theme-black .moment-card__feed-fill {
-  background: linear-gradient(90deg, #4a3a18 0%, #c9a86a 48%, #e8d48b 100%);
+  background: linear-gradient(90deg, #4a3a18 0%, #c9a86a 42%, #f0e0a8 72%, #c9a86a 100%);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 35%, transparent);
+}
+:root.theme-black .moment-card__sleep-fill {
+  background: linear-gradient(90deg, #3a4558 0%, #9aa8bc 55%, #c5d0e0 100%);
+  box-shadow: 0 0 10px color-mix(in srgb, #9aa8bc 28%, transparent);
+}
+:root.theme-black .moment-card__feed-fill::after,
+:root.theme-black .moment-card__sleep-fill::after {
+  content: '';
+  position: absolute;
+  inset: -20% -40%;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0.08) 55%,
+    transparent 65%
+  );
+  animation: black-gloss-sweep 2.8s ease-in-out infinite;
+  pointer-events: none;
 }
 :root.theme-black .moment-card__feed-now {
   background: #ffffff;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.65);
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.65),
+    0 0 10px rgba(255, 255, 255, 0.35);
+  z-index: 2;
 }
 :root.theme-black .moment-card__feed-track,
 :root.theme-black .moment-card__sleep-track {
   background: #2a2a2c;
   border-color: #3a3a3c;
 }
-:root.theme-black .moment-card__sleep-fill {
-  background: linear-gradient(90deg, #3a4558 0%, #9aa8bc 100%);
+
+/* 总览大数字更亮 */
+:root.theme-black .moment-card__hero-value,
+:root.theme-black .moment-card__today-num,
+:root.theme-black .moment-card__sleep-num {
+  color: #ffffff;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--module-accent) 22%, transparent);
 }
+/* 低电量感：告警 / 偏慢时轻闪 */
+:root.theme-black .moment-card--alert .moment-card__hero-value,
+:root.theme-black .moment-card__feed-pace--behind .moment-card__today-num,
+:root.theme-black .moment-card__sleep-pace--behind .moment-card__sleep-num {
+  animation: black-soc-blink 1.7s ease-in-out infinite;
+  color: #ffb4ae;
+}
+
 :root.theme-black .moment-card__label,
 :root.theme-black .moment-card__metric-label,
 :root.theme-black .moment-card__today-caption,
@@ -2113,22 +2261,34 @@ button {
   border-color: #323234;
   box-shadow: none;
 }
+
+/* 充电提醒条 ≈ 状态条描边光效 */
 :root.theme-black .moment-card__signal--ok {
   background: color-mix(in srgb, var(--app-status-safe-bg) 80%, #1c1c1e);
-  border-color: color-mix(in srgb, var(--app-status-safe) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--app-status-safe) 35%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--app-status-safe) 16%, transparent);
+}
+:root.theme-black .moment-card__signal--warn,
+:root.theme-black .moment-card__signal--alert {
+  border: 1px solid transparent;
+  animation: black-reminder-glow 2.2s ease-in-out infinite;
 }
 :root.theme-black .moment-card__signal--warn {
   background: color-mix(in srgb, var(--app-status-warn-bg) 80%, #1c1c1e);
-  border-color: color-mix(in srgb, var(--app-status-warn) 30%, transparent);
+  color: var(--app-status-warn);
 }
 :root.theme-black .moment-card__signal--alert {
   background: color-mix(in srgb, var(--app-status-alert-bg) 85%, #1c1c1e);
-  border-color: color-mix(in srgb, var(--app-status-alert) 35%, transparent);
+  color: #ff8a80;
 }
 :root.theme-black .moment-card__signal--neutral {
   background: #242426;
   color: var(--app-accent-gold);
-  border-color: #323234;
+  border: 1px solid #323234;
+}
+:root.theme-black .moment-card__signal--inline.moment-card__signal--warn,
+:root.theme-black .moment-card__signal--inline.moment-card__signal--alert {
+  animation: black-reminder-glow 2.2s ease-in-out infinite;
 }
 
 :root.theme-black .quick-actions__btn {
@@ -2180,7 +2340,9 @@ button {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--app-accent-gold) 55%, transparent);
   background: color-mix(in srgb, var(--app-accent-gold) 10%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-accent-gold) 8%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--app-accent-gold) 8%, transparent),
+    0 0 14px color-mix(in srgb, var(--app-accent-gold) 18%, transparent);
 }
 :root.theme-black .van-tabbar-item:not(.van-tabbar-item--active) .van-tabbar-item__text {
   border: 1px solid transparent;
@@ -2206,4 +2368,56 @@ button {
   color: var(--app-accent-gold-bright);
   background: color-mix(in srgb, var(--app-accent-gold) 14%, #1c1c1e);
   border-color: color-mix(in srgb, var(--app-accent-gold) 40%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 12%, transparent);
+}
+
+/* 统计健康数字更亮；卡片边框光 */
+:root.theme-black .stats-hl .text-base,
+:root.theme-black .stats-hl .tabular-nums {
+  color: #ffffff !important;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--app-accent-red) 28%, transparent);
+  font-weight: 800;
+}
+:root.theme-black .stat-card__title {
+  letter-spacing: 0.06em;
+}
+:root.theme-black .stat-badge {
+  color: var(--app-accent-gold-bright);
+  border-color: color-mix(in srgb, var(--app-accent-gold) 40%, transparent);
+  background: color-mix(in srgb, var(--app-accent-gold) 12%, #1c1c1e);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 15%, transparent);
+}
+:root.theme-black .stat-card__chart,
+:root.theme-black .stat-card__chart--tall {
+  border-radius: 0.75rem;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-accent-red) 22%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.theme-black .home-header,
+  :root.theme-black .moment-card,
+  :root.theme-black .card,
+  :root.theme-black .stat-card,
+  :root.theme-black .med-today,
+  :root.theme-black .timeline-list,
+  :root.theme-black .stats-hl,
+  :root.theme-black .home-body > div.space-y-3 {
+    animation: none !important;
+  }
+  :root.theme-black .home-header::after,
+  :root.theme-black .moment-card::before,
+  :root.theme-black .card::before,
+  :root.theme-black .stat-card::before,
+  :root.theme-black .med-today::before,
+  :root.theme-black .timeline-list::before,
+  :root.theme-black .stats-hl::before,
+  :root.theme-black .moment-card__feed-fill::after,
+  :root.theme-black .moment-card__sleep-fill::after,
+  :root.theme-black .moment-card--alert .moment-card__hero-value,
+  :root.theme-black .moment-card__feed-pace--behind .moment-card__today-num,
+  :root.theme-black .moment-card__sleep-pace--behind .moment-card__sleep-num,
+  :root.theme-black .moment-card__signal--warn,
+  :root.theme-black .moment-card__signal--alert {
+    animation: none !important;
+  }
 }
