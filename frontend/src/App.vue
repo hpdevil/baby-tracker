@@ -23,7 +23,7 @@ onMounted(() => {
   color: var(--app-muted) !important;
 }
 .van-tabbar-item--active {
-  color: var(--app-cocoa) !important;
+  color: var(--app-tab-active, var(--app-cocoa)) !important;
 }
 .van-tabbar-item__text {
   font-weight: 700 !important;
