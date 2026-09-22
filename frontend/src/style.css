@@ -1992,12 +1992,24 @@ button {
   }
 }
 @keyframes black-gloss-sweep {
-  0% {
-    transform: translateX(-120%);
+  0%,
+  18% {
+    transform: translateX(-130%);
   }
-  45%,
+  58% {
+    transform: translateX(130%);
+  }
   100% {
     transform: translateX(130%);
+  }
+}
+@keyframes black-ring-breathe {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 1;
   }
 }
 @keyframes black-soc-blink {
@@ -2078,8 +2090,8 @@ button {
 }
 
 /*
- * 周长描边约 58%（一多半）：conic 从左上沿顶→右→下，暗金/红 + 外光晕
- * 再叠一条顶部细线做呼吸
+ * 周长描边：左侧中段起 → 顶侧尾段止（约上半圈），两端渐变，整体呼吸
+ * 用 ::after + mask 画环，便于单独做呼吸而不影响卡片进场
  */
 :root.theme-black .moment-card,
 :root.theme-black .card,
@@ -2090,37 +2102,53 @@ button {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border: 1.5px solid transparent;
+  border: 1px solid #222224;
   border-radius: 1.35rem;
-  background:
-    linear-gradient(#1c1c1e, #1c1c1e) padding-box,
-    conic-gradient(
-      from 200deg,
-      var(--module-accent) 0deg,
-      var(--module-accent) 210deg,
-      transparent 220deg,
-      transparent 360deg
-    )
-      border-box;
+  background: #1c1c1e;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--module-accent) 12%, transparent),
-    0 0 28px color-mix(in srgb, var(--module-accent) 14%, transparent),
+    0 0 24px color-mix(in srgb, var(--module-accent) 12%, transparent),
     0 12px 32px rgba(0, 0, 0, 0.45);
   animation: black-card-rise 0.55s ease-out both;
 }
 :root.theme-black .moment-card--sleep,
 :root.theme-black .moment-card--warn,
 :root.theme-black .moment-card--alert {
-  background:
-    linear-gradient(#1c1c1e, #1c1c1e) padding-box,
-    conic-gradient(
-      from 200deg,
-      var(--module-accent) 0deg,
-      var(--module-accent) 210deg,
-      transparent 220deg,
-      transparent 360deg
-    )
-      border-box;
+  background: #1c1c1e;
+  border-color: #222224;
+}
+:root.theme-black .moment-card::after,
+:root.theme-black .card::after,
+:root.theme-black .stat-card::after,
+:root.theme-black .med-today::after,
+:root.theme-black .timeline-list::after,
+:root.theme-black .stats-hl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 2;
+  /* 0°=顶；顺时针：顶尾段收束 → 空隙 → 左侧中段淡入 → 沿左上到顶 */
+  background: conic-gradient(
+    from 0deg,
+    var(--module-accent) 0deg,
+    var(--module-accent) 30deg,
+    color-mix(in srgb, var(--module-accent) 55%, transparent) 40deg,
+    transparent 52deg,
+    transparent 248deg,
+    color-mix(in srgb, var(--module-accent) 45%, transparent) 260deg,
+    var(--module-accent) 272deg,
+    var(--module-accent) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: black-ring-breathe 3.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--module-accent) 45%, transparent));
 }
 :root.theme-black .stats-hl {
   border-radius: 1rem;
@@ -2149,7 +2177,7 @@ button {
   animation-delay: 0.13s;
 }
 
-/* 顶部细线：呼吸 */
+/* 顶部细线：与周长同色，轻微呼吸 */
 :root.theme-black .moment-card::before,
 :root.theme-black .card::before,
 :root.theme-black .stat-card::before,
@@ -2159,24 +2187,23 @@ button {
   content: '';
   position: absolute;
   top: 0;
-  left: 8%;
-  right: 14%;
+  left: 10%;
+  right: 18%;
   height: 1.5px;
   border-radius: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--module-accent) 4%,
-    var(--module-accent) 68%,
+    var(--module-accent) 8%,
+    var(--module-accent) 72%,
     transparent 100%
   );
   pointer-events: none;
   z-index: 3;
-  animation: black-accent-breathe 3.2s ease-in-out infinite;
+  animation: black-accent-breathe 3.6s ease-in-out infinite;
 }
 :root.theme-black .moment-card::before {
-  right: 12%;
-  animation-duration: 2.8s;
+  right: 16%;
 }
 
 /* 进度条光泽扫过（≈ SOC / 充电条） */
@@ -2206,7 +2233,7 @@ button {
     rgba(255, 255, 255, 0.08) 55%,
     transparent 65%
   );
-  animation: black-gloss-sweep 2.8s ease-in-out infinite;
+  animation: black-gloss-sweep 6.5s ease-in-out infinite;
   pointer-events: none;
 }
 :root.theme-black .moment-card__feed-now {
@@ -2411,6 +2438,12 @@ button {
   :root.theme-black .med-today::before,
   :root.theme-black .timeline-list::before,
   :root.theme-black .stats-hl::before,
+  :root.theme-black .moment-card::after,
+  :root.theme-black .card::after,
+  :root.theme-black .stat-card::after,
+  :root.theme-black .med-today::after,
+  :root.theme-black .timeline-list::after,
+  :root.theme-black .stats-hl::after,
   :root.theme-black .moment-card__feed-fill::after,
   :root.theme-black .moment-card__sleep-fill::after,
   :root.theme-black .moment-card--alert .moment-card__hero-value,
@@ -2420,4 +2453,11 @@ button {
   :root.theme-black .moment-card__signal--alert {
     animation: none !important;
   }
-}
+  :root.theme-black .moment-card::after,
+  :root.theme-black .card::after,
+  :root.theme-black .stat-card::after,
+  :root.theme-black .med-today::after,
+  :root.theme-black .timeline-list::after,
+  :root.theme-black .stats-hl::after {
+    opacity: 0.85 !important;
+  }
