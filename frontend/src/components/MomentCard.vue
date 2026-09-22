@@ -524,8 +524,6 @@ const isSimple = computed(() => props.variant === 'simple')
           补记碎觉
         </button>
       </div>
-
-      </div>
     </div>
 
     <div v-if="activeVaxWatches.length" class="moment-card__vax" @click.stop>

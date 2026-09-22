@@ -11,8 +11,7 @@ function emitVersionPlugin() {
   return {
     name: 'emit-version-json',
     apply: 'build',
-    closeBundle() {
-      const out = path.join(__dirname, 'dist', 'version.json')
+    generateBundle() {
       const buildId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       let whatsNew = {}
       try {
@@ -27,7 +26,11 @@ function emitVersionPlugin() {
         title: whatsNew.title || '更新说明',
         items: Array.isArray(whatsNew.items) ? whatsNew.items : [],
       }
-      fs.writeFileSync(out, `${JSON.stringify(payload)}\n`)
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: `${JSON.stringify(payload)}\n`,
+      })
     },
   }
 }
