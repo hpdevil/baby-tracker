@@ -11,6 +11,7 @@ const theme = useThemeStore()
 const label = computed(() => {
   if (theme.mode === 'dark') return '夜间'
   if (theme.mode === 'black') return '黑金'
+  if (theme.mode === 'dora') return '叮当'
   if (theme.mode === 'light') return '日间'
   return '自动'
 })

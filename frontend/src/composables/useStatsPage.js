@@ -240,6 +240,29 @@ export function useStatsPage() {
         normal: '#30D158',
       }
     }
+    if (theme.isDora) {
+      return {
+        milk: '#03ADF0',
+        milkFill: 'rgba(3, 173, 240, 0.14)',
+        sleep: '#5A9EC8',
+        sleepFill: 'rgba(90, 158, 200, 0.14)',
+        diaper: '#FED037',
+        diaperFill: 'rgba(254, 208, 55, 0.2)',
+        pee: '#2B9FE8',
+        peeFill: 'rgba(43, 159, 232, 0.2)',
+        pump: '#098476',
+        pumpFill: 'rgba(9, 132, 118, 0.14)',
+        spit: '#F8AAC0',
+        spitFill: 'rgba(248, 170, 192, 0.2)',
+        spitCount: '#E61737',
+        temp: '#E61737',
+        ref: 'rgba(1, 111, 173, 0.28)',
+        tick: '#5A7A8A',
+        grid: '#C8E4F4',
+        fever: '#E61737',
+        normal: '#098476',
+      }
+    }
     const dark = theme.isDark
     return {
       milk: dark ? '#8EC4B8' : '#1F6B5C',
@@ -309,7 +332,13 @@ export function useStatsPage() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: theme.isBlack ? '#1C1C1E' : theme.isDark ? '#262320' : '#3D2E22',
+        backgroundColor: theme.isBlack
+          ? '#1C1C1E'
+          : theme.isDora
+            ? '#016FAD'
+            : theme.isDark
+              ? '#262320'
+              : '#3D2E22',
         titleFont: { size: 11 },
         bodyFont: { size: 11 },
         padding: 10,
@@ -394,6 +423,15 @@ export function useStatsPage() {
         pumped_milk: '#D4A0E8',
         hydrolyzed_hk: '#7EB6FF',
         hydrolyzed_cn: '#FF6B5C',
+      }
+    }
+    if (theme.isDora) {
+      return {
+        breast_milk: '#03ADF0',
+        formula: '#FED037',
+        pumped_milk: '#098476',
+        hydrolyzed_hk: '#2B9FE8',
+        hydrolyzed_cn: '#E61737',
       }
     }
     return {
@@ -652,8 +690,20 @@ export function useStatsPage() {
 
   const pumpingSideChart = computed(() => {
     const labels = pumping.value.data.map((d) => d.label)
-    const leftColor = theme.isBlack ? '#D4A0E8' : theme.isDark ? '#CE93D8' : '#6A1B9A'
-    const rightColor = theme.isBlack ? '#80CBC4' : theme.isDark ? '#80CBC4' : '#00796B'
+    const leftColor = theme.isBlack
+      ? '#D4A0E8'
+      : theme.isDora
+        ? '#03ADF0'
+        : theme.isDark
+          ? '#CE93D8'
+          : '#6A1B9A'
+    const rightColor = theme.isBlack
+      ? '#80CBC4'
+      : theme.isDora
+        ? '#FED037'
+        : theme.isDark
+          ? '#80CBC4'
+          : '#00796B'
     return {
       labels,
       datasets: [

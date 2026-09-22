@@ -269,14 +269,26 @@ const {
                 class="h-full"
                 :style="{
                   width: `${pumpingSideTotals.leftPct || 0}%`,
-                  background: theme.isBlack ? '#D4A0E8' : theme.isDark ? '#CE93D8' : '#6A1B9A',
+                  background: theme.isBlack
+                    ? '#D4A0E8'
+                    : theme.isDora
+                      ? '#03ADF0'
+                      : theme.isDark
+                        ? '#CE93D8'
+                        : '#6A1B9A',
                 }"
               />
               <div
                 class="h-full"
                 :style="{
                   width: `${pumpingSideTotals.rightPct || 0}%`,
-                  background: theme.isBlack ? '#80CBC4' : theme.isDark ? '#80CBC4' : '#00796B',
+                  background: theme.isBlack
+                    ? '#80CBC4'
+                    : theme.isDora
+                      ? '#FED037'
+                      : theme.isDark
+                        ? '#80CBC4'
+                        : '#00796B',
                 }"
               />
             </div>

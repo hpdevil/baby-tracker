@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
 const STORAGE_KEY = 'baby_tracker_theme'
-/** @typedef {'light' | 'dark' | 'black' | 'auto'} ThemeMode */
+/** @typedef {'light' | 'dark' | 'black' | 'dora' | 'auto'} ThemeMode */
 
 function getSystemDark() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -15,12 +15,14 @@ function getSystemDark() {
 function applyTheme(mode, isDark) {
   const root = document.documentElement
   const isBlack = mode === 'black'
-  root.classList.toggle('dark', isDark && !isBlack)
+  const isDora = mode === 'dora'
+  root.classList.toggle('dark', isDark && !isBlack && !isDora)
   root.classList.toggle('theme-black', isBlack)
+  root.classList.toggle('theme-dora', isDora)
   root.dataset.theme = mode
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
-    meta.content = isBlack ? '#000000' : isDark ? '#1A1816' : '#FDFBF7'
+    meta.content = isBlack ? '#000000' : isDora ? '#E8F6FC' : isDark ? '#1A1816' : '#FDFBF7'
   }
 }
 
@@ -29,10 +31,11 @@ export const useThemeStore = defineStore('theme', () => {
   const mode = ref('auto')
 
   const isBlack = computed(() => mode.value === 'black')
+  const isDora = computed(() => mode.value === 'dora')
 
   const isDark = computed(() => {
     if (mode.value === 'dark' || mode.value === 'black') return true
-    if (mode.value === 'light') return false
+    if (mode.value === 'light' || mode.value === 'dora') return false
     return getSystemDark()
   })
 
@@ -43,7 +46,13 @@ export const useThemeStore = defineStore('theme', () => {
   function load() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
-      if (saved === 'light' || saved === 'dark' || saved === 'black' || saved === 'auto') {
+      if (
+        saved === 'light' ||
+        saved === 'dark' ||
+        saved === 'black' ||
+        saved === 'dora' ||
+        saved === 'auto'
+      ) {
         mode.value = saved
       }
     } catch {
@@ -64,10 +73,10 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function cycle() {
-    const order = /** @type {ThemeMode[]} */ (['light', 'dark', 'black', 'auto'])
+    const order = /** @type {ThemeMode[]} */ (['light', 'dark', 'black', 'dora', 'auto'])
     const idx = order.indexOf(mode.value)
     setMode(order[(idx + 1) % order.length])
   }
 
-  return { mode, isDark, isBlack, load, setMode, cycle, sync }
+  return { mode, isDark, isBlack, isDora, load, setMode, cycle, sync }
 })

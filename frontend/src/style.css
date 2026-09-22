@@ -184,6 +184,64 @@
   --app-tab-active: #E8D48B;
 }
 
+/* 叮当：哆啦蓝白浅色系（平涂、明亮，与黑金互不干扰） */
+:root.theme-dora {
+  --app-bg: #E8F6FC;
+  --app-surface: #FFFFFF;
+  --app-tea: #B8E8FA;
+  --app-tea-dark: #7EC8EC;
+  --app-cocoa: #1A2A3A;
+  --app-cocoa-secondary: #016FAD;
+  --app-muted: #5A7A8A;
+  --app-border: #A8D4E8;
+
+  --app-primary: #03ADF0;
+  --app-on-primary: #FFFFFF;
+
+  --app-btn-milk: #C8ECFA;
+  --app-btn-milk-text: #016FAD;
+  --app-btn-milk-active: #A8DCF0;
+
+  --app-btn-diaper: #FFE8B0;
+  --app-btn-diaper-text: #8A6200;
+  --app-btn-diaper-active: #F5D888;
+
+  --app-btn-sleep: #D0E8F8;
+  --app-btn-sleep-text: #1A5A8A;
+  --app-btn-sleep-active: #B0D4EC;
+
+  --app-btn-temp: #FFD0D8;
+  --app-btn-temp-text: #C62840;
+  --app-btn-temp-active: #F0B0BC;
+
+  --app-btn-pump: #D8F0E8;
+  --app-btn-pump-text: #098476;
+  --app-btn-pump-active: #B8E0D0;
+
+  --app-btn-med: #F8D8E8;
+  --app-btn-med-text: #A04070;
+  --app-btn-med-active: #E8C0D8;
+
+  --app-btn-spit: #F8D0E0;
+  --app-btn-spit-text: #B05070;
+  --app-btn-spit-active: #E8B8C8;
+
+  --app-tone-pee: #FFF0C8;
+  --app-tone-pee-text: #8A6200;
+  --app-tone-poop: #FFE0A0;
+  --app-tone-poop-text: #7A4A10;
+
+  --app-status-safe: #098476;
+  --app-status-safe-bg: #D0F0E8;
+  --app-status-warn: #C98A00;
+  --app-status-warn-bg: #FFF0C0;
+  --app-status-alert: #E61737;
+  --app-status-alert-bg: #FFD0D8;
+
+  --app-shadow: rgba(1, 111, 173, 0.12);
+  --app-tab-active: #03ADF0;
+}
+
 @theme {
   --color-warm: var(--app-bg);
   --color-surface: var(--app-surface);
@@ -1860,6 +1918,12 @@ button {
   --van-toast-loading-icon-color: #e8d48b;
 }
 
+:root.theme-dora {
+  --van-toast-background: rgba(1, 111, 173, 0.94);
+  --van-toast-text-color: #ffffff;
+  --van-toast-loading-icon-color: #ffffff;
+}
+
 .van-toast {
   background: var(--van-toast-background) !important;
   color: var(--van-toast-text-color) !important;
@@ -2461,4 +2525,197 @@ button {
   :root.theme-black .stats-hl::after {
     opacity: 0.85 !important;
   }
+}
+
+/* ========== 叮当主题：平涂蓝白 + 粗圆角描边（无黑金动效） ========== */
+:root.theme-dora .home-header {
+  background: linear-gradient(160deg, #7ec8ec 0%, #b8e8fa 45%, #e8f6fc 100%);
+  border-radius: 0 0 1.5rem 1.5rem;
+  box-shadow: none;
+}
+:root.theme-dora .home-header__age-num,
+:root.theme-dora .home-header__name {
+  color: #016fad;
+}
+:root.theme-dora .home-header__chip--accent {
+  color: #016fad;
+  border-bottom-color: color-mix(in srgb, #016fad 40%, transparent);
+}
+:root.theme-dora .home-header__version {
+  color: #016fad;
+  border-color: color-mix(in srgb, #03adf0 45%, transparent);
+  background: color-mix(in srgb, #ffffff 70%, transparent);
+}
+
+:root.theme-dora .moment-card,
+:root.theme-dora .card,
+:root.theme-dora .stat-card,
+:root.theme-dora .med-today,
+:root.theme-dora .timeline-list,
+:root.theme-dora .stats-hl,
+:root.theme-dora .milk-home-card {
+  background: #ffffff;
+  border: 2px solid #8ec8e8;
+  border-radius: 1.5rem;
+  box-shadow: 0 4px 0 color-mix(in srgb, #03adf0 18%, transparent);
+}
+:root.theme-dora .moment-card--sleep,
+:root.theme-dora .moment-card--warn,
+:root.theme-dora .moment-card--alert {
+  background: #ffffff;
+}
+:root.theme-dora .moment-card--warn {
+  border-color: #f0c060;
+  box-shadow: 0 4px 0 color-mix(in srgb, #fed037 35%, transparent);
+}
+:root.theme-dora .moment-card--alert {
+  border-color: #f08090;
+  box-shadow: 0 4px 0 color-mix(in srgb, #e61737 22%, transparent);
+}
+:root.theme-dora .moment-card--sleep {
+  border-color: #90c8e8;
+  background: #f4fbfe;
+}
+
+:root.theme-dora .moment-card__label,
+:root.theme-dora .section-title,
+:root.theme-dora .stat-card__title,
+:root.theme-dora .med-today__title,
+:root.theme-dora .milk-home-card__eyebrow {
+  color: #016fad;
+  letter-spacing: 0.08em;
+}
+:root.theme-dora .moment-card__hero-value {
+  color: #016fad;
+}
+:root.theme-dora .moment-card__today-num {
+  color: #03adf0;
+}
+:root.theme-dora .moment-card__sleep-num {
+  color: #1a5a8a;
+}
+:root.theme-dora .moment-card__metric {
+  background: #eef8fc;
+  border: 2px solid #c8e4f4;
+  border-radius: 1.1rem;
+}
+:root.theme-dora .moment-card__feed-fill {
+  background: #03adf0;
+}
+:root.theme-dora .moment-card__sleep-fill {
+  background: #7eb8d8;
+}
+:root.theme-dora .moment-card__feed-track,
+:root.theme-dora .moment-card__sleep-track {
+  background: #d8eef8;
+  border-color: #b8dcec;
+}
+:root.theme-dora .moment-card__signal--ok {
+  background: #d0f0e8;
+  color: #098476;
+  border: 2px solid color-mix(in srgb, #098476 25%, transparent);
+}
+:root.theme-dora .moment-card__signal--warn {
+  background: #fff0c0;
+  color: #c98a00;
+  border: 2px solid color-mix(in srgb, #fed037 55%, transparent);
+}
+:root.theme-dora .moment-card__signal--alert {
+  background: #ffd0d8;
+  color: #e61737;
+  border: 2px solid color-mix(in srgb, #e61737 30%, transparent);
+}
+:root.theme-dora .moment-card__signal--neutral {
+  background: #e8f6fc;
+  color: #016fad;
+  border: 2px solid #c8e4f4;
+}
+
+:root.theme-dora .quick-actions__btn {
+  border: 2px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+  border-radius: 1.35rem;
+  box-shadow: 0 3px 0 color-mix(in srgb, #03adf0 12%, transparent);
+}
+
+:root.theme-dora .van-tabbar,
+:root.theme-dora .app-shell .app-tabbar.van-tabbar {
+  background: #ffffff !important;
+  border-top: 2px solid #c8e4f4 !important;
+  backdrop-filter: none !important;
+}
+:root.theme-dora .van-tabbar-item {
+  color: #5a7a8a !important;
+}
+:root.theme-dora .van-tabbar-item--active {
+  color: #03adf0 !important;
+}
+:root.theme-dora .van-tabbar-item--active .van-tabbar-item__text {
+  color: #03adf0 !important;
+  font-weight: 800 !important;
+}
+
+:root.theme-dora .stats-range__seg {
+  background: #dff2fa;
+  border-color: #b8dcec;
+}
+:root.theme-dora .stats-range__btn.is-on,
+:root.theme-dora .stats-range__custom.is-on {
+  color: #ffffff;
+  background: #03adf0;
+  border-color: #016fad;
+}
+:root.theme-dora .stat-badge {
+  color: #016fad;
+  background: #dff2fa;
+  border: 2px solid #a8d4e8;
+}
+:root.theme-dora .type-dot--feeding {
+  background: #03adf0;
+}
+:root.theme-dora .timeline-item__title {
+  color: #016fad;
+}
+:root.theme-dora .timeline-item--soft {
+  background: #f4fbfe;
+  border-color: #c8e4f4;
+}
+
+:root.theme-dora .btn-action--milk,
+:root.theme-dora .btn-action--diaper,
+:root.theme-dora .btn-action--sleep,
+:root.theme-dora .btn-action--temp,
+:root.theme-dora .btn-action--pump,
+:root.theme-dora .btn-action--med,
+:root.theme-dora .btn-action--spit {
+  border-width: 2px;
+  border-style: solid;
+  border-color: color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 1.35rem;
+  box-shadow: 0 3px 0 color-mix(in srgb, #03adf0 10%, transparent);
+}
+
+:root.theme-dora .van-picker,
+:root.theme-dora .van-picker__toolbar,
+:root.theme-dora .van-popup--bottom {
+  background: #ffffff !important;
+}
+:root.theme-dora .van-picker__confirm {
+  color: #03adf0 !important;
+  font-weight: 800 !important;
+}
+:root.theme-dora .van-picker__title {
+  color: #016fad !important;
+}
+:root.theme-dora .van-picker-column__item--selected {
+  color: #016fad !important;
+  font-weight: 800 !important;
+}
+
+:root.theme-dora .stats-hl .text-base,
+:root.theme-dora .stats-hl .tabular-nums {
+  color: #016fad;
+}
+:root.theme-dora .home-header__chip--theme {
+  color: #016fad;
+  border-bottom-color: color-mix(in srgb, #03adf0 45%, transparent);
 }
