@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import { useFamilySync } from '../composables/useFamilySync'
 import { useHomeSnapshot } from '../composables/useHomeSnapshot'
+import { useSleepQuick } from '../composables/useSleepQuick'
 import { getFeedingGuidance } from '../data/guidance'
 import MomentCard from '../components/MomentCard.vue'
 import FeedingForm from '../components/FeedingForm.vue'
@@ -39,9 +40,30 @@ async function refresh({ silent = false, force = false } = {}) {
   await loadSnapshot({ silent, force })
 }
 
+const {
+  busy: sleepBusy,
+  pendingUndo,
+  onSleepOrAwake,
+} = useSleepQuick({
+  getActiveSleep: () => activeSleep.value,
+  reload: () => refresh({ force: true }),
+})
+
+const sleepCanUndo = computed(() => !!pendingUndo.value)
+
+const sleepTileLabel = computed(() => {
+  if (sleepCanUndo.value) return '撤销'
+  return activeSleep.value ? '醒了' : '睡觉'
+})
+
+const sleepTileHint = computed(() => {
+  if (sleepCanUndo.value) return '刚才点错了？点这里撤销'
+  return activeSleep.value ? '结束这段睡眠并记清醒' : '一键开始睡觉计时'
+})
+
 const formOpen = computed(() => showFeeding.value || showDiaper.value || showSpit.value)
 
-useFamilySync(() => refresh({ silent: true }), { intervalMs: 45000, paused: formOpen })
+useFamilySync(() => refresh({ silent: true }), { paused: formOpen })
 
 function onNightSaved() {
   clearEtag()
@@ -85,17 +107,27 @@ onMounted(() => refresh({ force: true }))
         :alerts="alerts"
         :vaccine-watches="vaccineWatches"
       />
+      <p v-if="activeSleep" class="simple-sleep-hint">正在睡觉 · 点下方「醒了」结束</p>
     </div>
     <van-loading v-else class="flex justify-center py-6" />
 
     <div class="simple-actions flex-1">
       <button type="button" class="simple-tile btn-action btn-action--milk" @click="showFeeding = true">
         <span class="simple-tile__label">喂奶</span>
-        <span class="simple-tile__hint">亲喂 / 奶粉 / 瓶喂</span>
+        <span class="simple-tile__hint">亲喂 / 奶粉 / 瓶喂（更多里可水解）</span>
       </button>
       <button type="button" class="simple-tile btn-action btn-action--diaper" @click="showDiaper = true">
         <span class="simple-tile__label">尿布</span>
         <span class="simple-tile__hint">小便 / 大便</span>
+      </button>
+      <button
+        type="button"
+        class="simple-tile btn-action btn-action--sleep"
+        :disabled="sleepBusy"
+        @click="onSleepOrAwake"
+      >
+        <span class="simple-tile__label">{{ sleepTileLabel }}</span>
+        <span class="simple-tile__hint">{{ sleepTileHint }}</span>
       </button>
       <button type="button" class="simple-tile btn-action btn-action--spit" @click="showSpit = true">
         <span class="simple-tile__label">吐奶</span>
@@ -112,7 +144,7 @@ onMounted(() => refresh({ force: true }))
       </button>
     </div>
 
-    <FeedingForm v-model:show="showFeeding" @saved="onNightSaved" />
+    <FeedingForm v-model:show="showFeeding" simple @saved="onNightSaved" />
     <DiaperForm v-model:show="showDiaper" @saved="onNightSaved" />
     <SpitForm v-model:show="showSpit" @saved="onNightSaved" />
   </div>
@@ -141,6 +173,13 @@ onMounted(() => refresh({ force: true }))
   font-weight: 600;
   color: var(--app-cocoa-secondary);
 }
+.simple-sleep-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--app-btn-sleep-text);
+  text-align: center;
+}
 .simple-actions {
   display: flex;
   flex-direction: column;
@@ -157,6 +196,9 @@ onMounted(() => refresh({ force: true }))
   padding: 1.25rem 1.35rem;
   text-align: left;
   box-shadow: 0 2px 14px var(--app-shadow);
+}
+.simple-tile:disabled {
+  opacity: 0.65;
 }
 .simple-tile__label {
   font-size: 2rem;

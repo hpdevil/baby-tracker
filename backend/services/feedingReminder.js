@@ -3,6 +3,9 @@ import db from '../db/database.js'
 import { notifyFeedingOverdue } from './notification.js'
 import { feedingThresholdHours } from '../lib/feedingTypes.js'
 
+/** 同一段超时内，至少隔这么久才再推一次（覆盖白天响过、夜里仍超时） */
+const OVERDUE_COOLDOWN_HOURS = 4
+
 function getLastFeeding(familyId) {
   return db
     .prepare(
@@ -13,23 +16,42 @@ function getLastFeeding(familyId) {
     .get(familyId)
 }
 
-function alreadyNotifiedToday(familyId, type, threshold) {
+function lastOverdueNotice(familyId, threshold) {
+  return db
+    .prepare(
+      `SELECT id, sent_at, sent_date FROM notification_log
+       WHERE family_id = ? AND type = ? AND threshold_hours = ?
+       ORDER BY datetime(sent_at) DESC, id DESC LIMIT 1`
+    )
+    .get(familyId, 'feeding_overdue', threshold)
+}
+
+function recentlyNotified(familyId, threshold) {
+  const row = lastOverdueNotice(familyId, threshold)
+  if (!row?.sent_at) return false
+  const sent = dayjs(String(row.sent_at).replace(' ', 'T'))
+  if (!sent.isValid()) return false
+  return dayjs().diff(sent, 'minute') < OVERDUE_COOLDOWN_HOURS * 60
+}
+
+function logNotification(familyId, threshold) {
   const today = dayjs().format('YYYY-MM-DD')
-  const row = db
+  const now = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  const existing = db
     .prepare(
       `SELECT id FROM notification_log
        WHERE family_id = ? AND type = ? AND threshold_hours = ? AND sent_date = ?`
     )
-    .get(familyId, type, threshold, today)
-  return !!row
-}
+    .get(familyId, 'feeding_overdue', threshold, today)
 
-function logNotification(familyId, type, threshold) {
-  const today = dayjs().format('YYYY-MM-DD')
-  db.prepare(
-    `INSERT OR IGNORE INTO notification_log (family_id, type, threshold_hours, sent_date)
-     VALUES (?, ?, ?, ?)`
-  ).run(familyId, type, threshold, today)
+  if (existing) {
+    db.prepare(`UPDATE notification_log SET sent_at = ? WHERE id = ?`).run(now, existing.id)
+  } else {
+    db.prepare(
+      `INSERT INTO notification_log (family_id, type, threshold_hours, sent_date, sent_at)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(familyId, 'feeding_overdue', threshold, today, now)
+  }
 }
 
 export function checkFeedingReminder(familyId, babyName) {
@@ -43,11 +65,11 @@ export function checkFeedingReminder(familyId, babyName) {
     return { overdue: false, deltaHours, threshold, lastType: last.type }
   }
 
-  if (alreadyNotifiedToday(familyId, 'feeding_overdue', threshold)) {
-    return { overdue: true, deltaHours, threshold, notified: false, reason: 'already_sent_today' }
+  if (recentlyNotified(familyId, threshold)) {
+    return { overdue: true, deltaHours, threshold, notified: false, reason: 'cooldown' }
   }
 
-  logNotification(familyId, 'feeding_overdue', threshold)
+  logNotification(familyId, threshold)
   notifyFeedingOverdue(deltaHours, babyName).catch((err) =>
     console.error('[喂奶提醒] 推送异常:', err.message)
   )

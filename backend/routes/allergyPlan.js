@@ -21,6 +21,10 @@ import {
   parseFoodList,
   ALLERGY_PLAN_DISCLAIMER,
 } from '../shared/allergyPlan.js'
+import {
+  buildBreastDaysFromFeedings,
+  mergeBreastDays,
+} from '../shared/breastDayFromFeeding.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -73,7 +77,7 @@ function todayBundle(familyId, family) {
       foods: parseFoodList(row?.p4_foods_json),
       symptoms: SYMPTOM_KEYS,
       symptomLogs: [],
-      breastDays: [],
+      breastDays: listBreastDays(familyId, family),
     }
   }
   const planLike = {
@@ -98,7 +102,7 @@ function todayBundle(familyId, family) {
     foods: parseFoodList(row.p4_foods_json),
     symptoms: SYMPTOM_KEYS,
     symptomLogs: listSymptomLogs(familyId, 40),
-    breastDays: listBreastDays(familyId),
+    breastDays: listBreastDays(familyId, family),
   }
 }
 
@@ -129,7 +133,7 @@ function listSymptomLogs(familyId, limit = 40) {
   })
 }
 
-function listBreastDays(familyId) {
+function listManualBreastDayEvents(familyId) {
   const rows = db
     .prepare(
       `SELECT * FROM allergy_plan_events
@@ -148,13 +152,27 @@ function listBreastDays(familyId) {
     const date = String(payload.date || r.at || '').slice(0, 10)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || byDate.has(date)) continue
     byDate.set(date, {
-      id: r.id,
       date,
       feeds: Number(payload.feeds) || 0,
       ml: payload.ml == null || payload.ml === '' ? null : Number(payload.ml),
     })
   }
-  return [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : -1))
+  return [...byDate.values()]
+}
+
+/** 亲喂记录优先；无亲喂的日子才用旧手动 breast_day */
+function listBreastDays(familyId, family) {
+  const since = dayjs().subtract(120, 'day').format('YYYY-MM-DD')
+  const feedRows = db
+    .prepare(
+      `SELECT timestamp, type, amount, duration FROM feeding_records
+       WHERE family_id = ? AND type = 'breast_milk' AND date(timestamp) >= ?
+       ORDER BY timestamp DESC`
+    )
+    .all(familyId, since)
+  const fromFeeding = buildBreastDaysFromFeedings(feedRows, family?.birth_date)
+  const fromEvents = listManualBreastDayEvents(familyId)
+  return mergeBreastDays(fromFeeding, fromEvents)
 }
 
 function insertEvent(familyId, planId, memberId, kind, payload, at) {
@@ -176,6 +194,19 @@ router.post('/breast-day', (req, res) => {
   if (!row || !row.active) return res.status(404).json({ error: '尚未启用转奶计划' })
   const date = String(req.body?.date || '').slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: '请选择日期' })
+
+  const breastOnDay = db
+    .prepare(
+      `SELECT COUNT(*) AS c FROM feeding_records
+       WHERE family_id = ? AND type = 'breast_milk' AND date(timestamp) = ?`
+    )
+    .get(req.family.id, date)
+  if ((breastOnDay?.c || 0) > 0) {
+    return res.status(400).json({
+      error: '这天已有亲喂记录，母乳顿会自动汇总；请在首页改亲喂，无需手填',
+    })
+  }
+
   const feeds = Math.min(12, Math.max(0, parseInt(req.body?.feeds, 10) || 0))
   let ml = req.body?.ml
   if (ml === '' || ml == null) ml = null

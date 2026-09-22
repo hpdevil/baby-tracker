@@ -48,7 +48,7 @@ const props = defineProps({
   variant: { type: String, default: 'default' },
 })
 
-const emit = defineEmits(['end-sleep'])
+const emit = defineEmits(['end-sleep', 'open-sleep'])
 
 const auth = useAuthStore()
 const nowTick = ref(Date.now())
@@ -314,9 +314,7 @@ const isSimple = computed(() => props.variant === 'simple')
       'moment-card--warn': cardTone === 'warn',
       'moment-card--alert': cardTone === 'alert',
       'moment-card--simple': isSimple,
-      'moment-card--clickable': !isSimple && activeSleep,
     }"
-    @click="!isSimple && activeSleep && emit('end-sleep')"
   >
     <template v-if="isSimple">
       <div class="moment-card__head">
@@ -492,7 +490,14 @@ const isSimple = computed(() => props.variant === 'simple')
       </div>
     </div>
 
-    <div v-if="activeSleep" class="moment-card__action">点击结束睡眠</div>
+    <div v-if="activeSleep" class="moment-card__action-row" @click.stop>
+      <button type="button" class="moment-card__end-btn" @click="emit('end-sleep')">
+        醒了 · 结束睡眠
+      </button>
+      <button type="button" class="moment-card__sleep-detail" @click="emit('open-sleep')">
+        补录 / 睡姿
+      </button>
+    </div>
     </template>
   </div>
 </template>

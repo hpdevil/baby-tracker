@@ -9,6 +9,8 @@ import PhotoBlobImg from '../components/PhotoBlobImg.vue'
 
 const auth = useAuthStore()
 const days = ref([])
+const months = ref([])
+const truncated = ref(false)
 const loading = ref(true)
 const uploading = ref(false)
 const showComments = ref(false)
@@ -23,54 +25,63 @@ const previewPhoto = ref(null)
 /** 是否已展开全部有照片的天 */
 const daysExpanded = ref(false)
 const INITIAL_VISIBLE_DAYS = 10
+const DEFAULT_LIMIT_DAYS = 40
 
-const empty = computed(() => !loading.value && days.value.length === 0)
+const empty = computed(() => !loading.value && days.value.length === 0 && !filterMonth.value)
 
 const filterMonth = ref('')
 
-const monthOptions = computed(() => {
-  const set = new Set(days.value.map((d) => d.date.slice(0, 7)))
-  return [...set].sort().reverse()
-})
-
-const filteredDays = computed(() => {
-  if (!filterMonth.value) return days.value
-  return days.value.filter((d) => d.date.startsWith(filterMonth.value))
-})
+const monthOptions = computed(() => months.value)
 
 const visibleDays = computed(() => {
-  const list = filteredDays.value
+  const list = days.value
   if (daysExpanded.value || list.length <= INITIAL_VISIBLE_DAYS) return list
   return list.slice(0, INITIAL_VISIBLE_DAYS)
 })
 
 const hiddenDayCount = computed(() =>
-  Math.max(0, filteredDays.value.length - INITIAL_VISIBLE_DAYS)
+  Math.max(0, days.value.length - INITIAL_VISIBLE_DAYS)
 )
 
-const showExpandMore = computed(
-  () => !daysExpanded.value && filteredDays.value.length > INITIAL_VISIBLE_DAYS
-)
+const showExpandMore = computed(() => {
+  if (daysExpanded.value) return false
+  if (days.value.length > INITIAL_VISIBLE_DAYS) return true
+  return truncated.value && !filterMonth.value
+})
 
 function formatMonth(ym) {
   const [y, mo] = ym.split('-')
   return `${y}年${Number(mo)}月`
 }
 
-function expandOlderDays() {
-  daysExpanded.value = true
+async function expandOlderDays() {
+  if (!daysExpanded.value && days.value.length > INITIAL_VISIBLE_DAYS) {
+    daysExpanded.value = true
+    return
+  }
+  if (truncated.value && !filterMonth.value) {
+    await load({ all: true })
+    daysExpanded.value = true
+  }
 }
 
 watch(filterMonth, () => {
   daysExpanded.value = false
+  load()
 })
 
-async function load() {
+async function load(opts = {}) {
   loading.value = true
   try {
-    const { data } = await photosApi.list()
+    const params = {}
+    if (filterMonth.value) params.month = filterMonth.value
+    else if (opts.all) params.all = 1
+    else params.limitDays = DEFAULT_LIMIT_DAYS
+    const { data } = await photosApi.list(params)
     days.value = data.days || []
-    daysExpanded.value = false
+    months.value = data.months || []
+    truncated.value = !!data.truncated
+    if (!opts.all) daysExpanded.value = false
   } catch (err) {
     showFailToast(err.message || '加载失败')
   } finally {
@@ -194,6 +205,11 @@ function sendQuick(text) {
 
 async function removeComment(c) {
   try {
+    await showConfirmDialog({ title: '删除这条评论？' })
+  } catch {
+    return
+  }
+  try {
     await photosApi.removeComment(c.id)
     if (commentDay.value) {
       commentDay.value.comments = commentDay.value.comments.filter((x) => x.id !== c.id)
@@ -203,18 +219,29 @@ async function removeComment(c) {
   }
 }
 
+async function removePreviewPhoto() {
+  const photo = previewPhoto.value
+  if (!photo) return
+  const day = days.value.find((d) => d.photos?.some((p) => p.id === photo.id))
+  if (!day) return
+  const ok = await removePhoto(day, photo)
+  if (ok) previewPhoto.value = null
+}
+
 async function removePhoto(day, photo) {
   try {
     await showConfirmDialog({ title: '删除这张照片？', message: '删除后不可恢复' })
   } catch {
-    return
+    return false
   }
   try {
     await photosApi.remove(photo.id)
     showSuccessToast('已删除')
     await load()
+    return true
   } catch (err) {
     showFailToast(err.message || '删除失败')
+    return false
   }
 }
 
@@ -230,13 +257,13 @@ load()
     </header>
 
     <div class="home-body mt-3">
-      <div v-if="days.length" class="px-4 mb-3 flex items-center gap-2">
+      <div v-if="monthOptions.length" class="px-4 mb-3 flex items-center gap-2">
         <label class="text-xs font-bold text-muted shrink-0">按月查看</label>
         <select
           v-model="filterMonth"
           class="flex-1 py-2 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
         >
-          <option value="">全部</option>
+          <option value="">最近</option>
           <option v-for="m in monthOptions" :key="m" :value="m">{{ formatMonth(m) }}</option>
         </select>
       </div>
@@ -245,7 +272,7 @@ load()
       <p v-else-if="empty" class="text-center text-sm text-muted py-10 leading-relaxed px-6">
         还没有照片。点右下角 +，从相册选图，会按拍摄日期自动排进时光轴。
       </p>
-      <p v-else-if="filterMonth && !filteredDays.length" class="text-center text-sm text-muted py-10">
+      <p v-else-if="filterMonth && !days.length" class="text-center text-sm text-muted py-10">
         {{ formatMonth(filterMonth) }} 还没有照片
       </p>
 
@@ -263,7 +290,6 @@ load()
               <van-swipe-item v-for="photo in day.photos" :key="photo.id">
                 <div class="timeline-photo" @click="openPreview(photo)">
                   <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
-                  <button type="button" class="timeline-del" @click.stop="removePhoto(day, photo)">删除</button>
                 </div>
               </van-swipe-item>
             </van-swipe>
@@ -285,7 +311,8 @@ load()
 
       <div v-if="showExpandMore" class="px-4 pb-2">
         <button type="button" class="timeline-expand" @click="expandOlderDays">
-          展开更早 · 还有 {{ hiddenDayCount }} 天
+          <template v-if="hiddenDayCount > 0">展开更早 · 还有 {{ hiddenDayCount }} 天</template>
+          <template v-else>加载更早的照片</template>
         </button>
       </div>
     </div>
@@ -310,14 +337,17 @@ load()
       @click="previewPhoto = null"
       @update:show="(v) => { if (!v) previewPhoto = null }"
     >
-      <div v-if="previewPhoto" class="timeline-preview">
+      <div v-if="previewPhoto" class="timeline-preview" @click.stop>
         <PhotoBlobImg
           :photo-id="previewPhoto.id"
           size="full"
           fit="contain"
           :alt="previewPhoto.caption || '时光'"
         />
-        <p class="timeline-preview__hint">点击空白处关闭</p>
+        <div class="timeline-preview__bar">
+          <button type="button" class="timeline-preview__del" @click="removePreviewPhoto">删除照片</button>
+          <button type="button" class="timeline-preview__close" @click="previewPhoto = null">关闭</button>
+        </div>
       </div>
     </van-popup>
 
@@ -464,17 +494,6 @@ load()
   background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
   border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
 }
-.timeline-del {
-  position: absolute;
-  right: 0.7rem;
-  top: 0.7rem;
-  background: rgba(26, 24, 22, 0.55);
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.28rem 0.55rem;
-  border-radius: 999px;
-}
 .timeline-card__bar {
   display: flex;
   align-items: center;
@@ -571,10 +590,28 @@ load()
   max-height: calc(100vh - 5.5rem);
   object-fit: contain;
 }
-.timeline-preview__hint {
-  margin-top: 0.85rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.65);
+.timeline-preview__bar {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+}
+.timeline-preview__del,
+.timeline-preview__close {
+  min-height: 2.6rem;
+  padding: 0.45rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.timeline-preview__del {
+  background: rgba(198, 40, 40, 0.85);
+  color: #fff;
+}
+.timeline-preview__close {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 </style>

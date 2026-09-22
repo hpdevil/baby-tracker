@@ -93,21 +93,65 @@ function cleanupEmptyDay(familyId, photoDate) {
 }
 
 router.get('/', (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT * FROM photos WHERE family_id = ? ORDER BY photo_date DESC, id DESC`
-    )
-    .all(req.family.id)
+  const familyId = req.family.id
+  const monthRaw = String(req.query.month || '').trim()
+  const month = /^\d{4}-\d{2}$/.test(monthRaw) ? monthRaw : ''
+  const all = String(req.query.all || '') === '1' || String(req.query.all || '') === 'true'
+  const limitRaw = Number(req.query.limitDays)
+  const limitDays = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(365, Math.floor(limitRaw)) : 40
 
-  const byDate = new Map()
-  for (const row of rows) {
-    if (!byDate.has(row.photo_date)) byDate.set(row.photo_date, [])
-    byDate.get(row.photo_date).push(serializePhoto(row))
+  const months = db
+    .prepare(
+      `SELECT DISTINCT substr(photo_date, 1, 7) AS m
+       FROM photos WHERE family_id = ?
+       ORDER BY m DESC`
+    )
+    .all(familyId)
+    .map((r) => r.m)
+
+  let dateList
+  let truncated = false
+  if (month) {
+    const start = `${month}-01`
+    const end = dayjs(start).add(1, 'month').format('YYYY-MM-DD')
+    dateList = db
+      .prepare(
+        `SELECT DISTINCT photo_date FROM photos
+         WHERE family_id = ? AND photo_date >= ? AND photo_date < ?
+         ORDER BY photo_date DESC`
+      )
+      .all(familyId, start, end)
+      .map((r) => r.photo_date)
+  } else if (all) {
+    dateList = db
+      .prepare(
+        `SELECT DISTINCT photo_date FROM photos WHERE family_id = ? ORDER BY photo_date DESC`
+      )
+      .all(familyId)
+      .map((r) => r.photo_date)
+  } else {
+    const capped = db
+      .prepare(
+        `SELECT DISTINCT photo_date FROM photos
+         WHERE family_id = ?
+         ORDER BY photo_date DESC
+         LIMIT ?`
+      )
+      .all(familyId, limitDays + 1)
+      .map((r) => r.photo_date)
+    truncated = capped.length > limitDays
+    dateList = truncated ? capped.slice(0, limitDays) : capped
   }
 
   const days = []
-  for (const [photoDate, photos] of byDate) {
-    const meta = loadDayMeta(req.family.id, photoDate, req.member.id)
+  for (const photoDate of dateList) {
+    const photos = db
+      .prepare(
+        `SELECT * FROM photos WHERE family_id = ? AND photo_date = ? ORDER BY id DESC`
+      )
+      .all(familyId, photoDate)
+      .map(serializePhoto)
+    const meta = loadDayMeta(familyId, photoDate, req.member.id)
     days.push({
       date: photoDate,
       dayNumber: dayNumber(req.family.birth_date, photoDate),
@@ -115,7 +159,14 @@ router.get('/', (req, res) => {
       ...meta,
     })
   }
-  res.json({ days, maxPerDay: MAX_PHOTOS_PER_DAY })
+
+  res.json({
+    days,
+    months,
+    maxPerDay: MAX_PHOTOS_PER_DAY,
+    truncated,
+    limitDays: month || all ? null : limitDays,
+  })
 })
 
 router.get('/:id/file', (req, res) => {

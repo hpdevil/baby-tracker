@@ -33,6 +33,7 @@ const {
   FEEDING_TYPE_KEYS,
   avgFeeding,
   feedingAssess,
+  rangeHighlights,
   commonOptions,
   feedingChart,
   feedingTypeChart,
@@ -104,10 +105,36 @@ const {
         自定义
       </button>
     </div>
-    <p class="px-4 md:px-6 mb-4 text-[11px] font-semibold text-muted">
+    <p class="px-4 md:px-6 mb-3 text-[11px] font-semibold text-muted">
       当前范围 · {{ rangeLabel }}
       <span v-if="rangeMode === 'preset'"> · 图表从有数据日起展示</span>
     </p>
+
+    <div
+      v-if="!loading && rangeHighlights.length"
+      class="px-4 md:px-6 mb-4 grid grid-cols-2 gap-2"
+    >
+      <div
+        v-for="c in rangeHighlights"
+        :key="c.key"
+        class="rounded-2xl border border-border-soft bg-surface px-3 py-2.5"
+      >
+        <div class="text-[10px] font-bold text-muted">{{ c.title }}</div>
+        <div
+          class="text-base font-extrabold tabular-nums mt-0.5"
+          :class="
+            c.level === 'warn' || c.level === 'alert'
+              ? 'text-status-warn'
+              : c.level === 'safe'
+                ? 'text-btn-milk-text'
+                : 'text-cocoa'
+          "
+        >
+          {{ c.value }}
+        </div>
+        <p class="text-[10px] font-semibold text-muted mt-1 leading-snug line-clamp-2">{{ c.hint }}</p>
+      </div>
+    </div>
 
     <van-calendar
       v-model:show="showCalendar"
@@ -172,7 +199,7 @@ const {
             <div>
               <h3 class="stat-card__title">喂奶间隔</h3>
               <p class="stat-card__ref">
-                实线日均（不含过夜）· 虚线当日最长 · 8 月底前 >6h 当漏记，9 月起 >12h（可含夜觉）
+                实线日均 · 虚线当日最长 · 过长间隔会当漏记排除
               </p>
               <p
                 class="text-xs font-bold mt-1"

@@ -61,6 +61,26 @@ router.post('/:id/end', (req, res) => {
   res.json(updated)
 })
 
+/** 误触撤销：把刚结束的睡眠重新打开（同家庭只能有一段进行中） */
+router.post('/:id/reopen', (req, res) => {
+  const record = db
+    .prepare('SELECT * FROM sleep_records WHERE id = ? AND family_id = ?')
+    .get(req.params.id, req.family.id)
+  if (!record) return res.status(404).json({ error: '记录不存在' })
+  if (!record.end_time) return res.status(400).json({ error: '这段睡眠还在计时中' })
+
+  const otherOpen = db
+    .prepare('SELECT id FROM sleep_records WHERE family_id = ? AND end_time IS NULL AND id != ?')
+    .get(req.family.id, record.id)
+  if (otherOpen) {
+    return res.status(400).json({ error: '已有进行中的睡眠，无法撤销' })
+  }
+
+  db.prepare('UPDATE sleep_records SET end_time = NULL, duration = NULL WHERE id = ?').run(record.id)
+  const updated = db.prepare('SELECT * FROM sleep_records WHERE id = ?').get(record.id)
+  res.json(updated)
+})
+
 router.post('/', (req, res) => {
   const { startTime, endTime, duration, position } = req.body
   if (!startTime || !endTime) {

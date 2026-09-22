@@ -58,6 +58,7 @@ const breastFeeds = ref(1)
 const breastMl = ref('')
 
 const breastDays = computed(() => bundle.value?.breastDays || [])
+const showManualBreast = ref(false)
 const p3Start = computed(() => (today.value?.cards || []).find((c) => c.key === 'p3')?.start || '')
 const breastHint = computed(() => {
   if (today.value?.p3?.held && breastDate.value === (today.value?.today || '')) return today.value.p3.label
@@ -181,7 +182,7 @@ async function saveBreastDay() {
       ml: breastMl.value === '' ? null : breastMl.value,
     })
     bundle.value = data
-    showSuccessToast('已记下这天的母乳')
+    showSuccessToast('已补记')
   } catch (err) {
     showFailToast(err.message || '保存失败')
   }
@@ -556,34 +557,51 @@ onMounted(async () => {
 
             <!-- P1 / P3 异常 -->
             <div v-if="card.key === 'p1' || card.key === 'p3'" class="mt-4 space-y-3">
-              <div v-if="card.key === 'p3' && canAct(card)" class="space-y-2">
-                <p class="milk-block__label">这天引入的母乳</p>
+              <div v-if="card.key === 'p3'" class="space-y-2">
+                <p class="milk-block__label">引入的母乳（按亲喂自动汇总）</p>
+                <p class="text-xs font-semibold text-muted leading-relaxed">
+                  在首页记「母乳亲喂」后这里会自动出顿数；毫升按时长估算（有填实测用量则用实测）。
+                </p>
                 <p v-if="breastHint" class="text-xs font-bold text-btn-milk-text">{{ breastHint }}</p>
-                <div class="grid grid-cols-[minmax(0,1fr)_4.2rem_5rem] gap-2">
-                  <label class="min-w-0">
-                    <span class="text-[11px] font-semibold text-muted">哪一天</span>
-                    <input v-model="breastDate" type="date" class="milk-date w-full" @change="fillBreastForm(breastDate)" />
-                  </label>
-                  <label>
-                    <span class="text-[11px] font-semibold text-muted">顿</span>
-                    <input v-model.number="breastFeeds" type="number" min="0" max="12" class="milk-num" />
-                  </label>
-                  <label>
-                    <span class="text-[11px] font-semibold text-muted">毫升</span>
-                    <input v-model="breastMl" type="number" min="0" placeholder="选填" class="milk-num" />
-                  </label>
-                </div>
-                <van-button size="small" round type="primary" class="!font-bold" @click="saveBreastDay">
-                  记下这天的量
-                </van-button>
+                <ul v-if="breastDays.length" class="space-y-1">
+                  <li v-for="d in breastDays" :key="d.date" class="text-xs font-semibold text-ink">
+                    {{ dayjs(d.date).format('M月D日') }} · {{ d.feeds }} 顿
+                    <span v-if="d.ml != null"> · {{ d.ml }} ml</span>
+                    <span v-if="d.estimated" class="text-muted">（估）</span>
+                    <span v-if="!d.fromFeeding" class="text-muted">（手记）</span>
+                    <span class="text-muted">{{ breastTargetMark(d.date, d.feeds) }}</span>
+                  </li>
+                </ul>
+                <p v-else class="text-xs font-semibold text-muted py-1">暂无亲喂记录</p>
+                <template v-if="canAct(card)">
+                  <button
+                    type="button"
+                    class="text-[11px] font-bold text-btn-milk-text underline"
+                    @click="showManualBreast = !showManualBreast"
+                  >
+                    {{ showManualBreast ? '收起补记' : '没有亲喂记录时补记一天' }}
+                  </button>
+                  <div v-if="showManualBreast" class="space-y-2 pt-1">
+                    <div class="grid grid-cols-[minmax(0,1fr)_4.2rem_5rem] gap-2">
+                      <label class="min-w-0">
+                        <span class="text-[11px] font-semibold text-muted">哪一天</span>
+                        <input v-model="breastDate" type="date" class="milk-date w-full" @change="fillBreastForm(breastDate)" />
+                      </label>
+                      <label>
+                        <span class="text-[11px] font-semibold text-muted">顿</span>
+                        <input v-model.number="breastFeeds" type="number" min="0" max="12" class="milk-num" />
+                      </label>
+                      <label>
+                        <span class="text-[11px] font-semibold text-muted">毫升</span>
+                        <input v-model="breastMl" type="number" min="0" placeholder="选填" class="milk-num" />
+                      </label>
+                    </div>
+                    <van-button size="small" round type="primary" class="!font-bold" @click="saveBreastDay">
+                      补记这天
+                    </van-button>
+                  </div>
+                </template>
               </div>
-              <ul v-if="card.key === 'p3' && breastDays.length" class="space-y-1">
-                <li v-for="d in breastDays" :key="d.date" class="text-xs font-semibold text-ink">
-                  {{ dayjs(d.date).format('M月D日') }} · {{ d.feeds }} 顿
-                  <span v-if="d.ml != null"> · {{ d.ml }} ml</span>
-                  <span class="text-muted">{{ breastTargetMark(d.date, d.feeds) }}</span>
-                </li>
-              </ul>
               <van-button
                 v-if="canAct(card)"
                 size="small"

@@ -9,6 +9,10 @@ defineProps({
 })
 
 const emit = defineEmits(['update:show', 'submit'])
+
+function close() {
+  emit('update:show', false)
+}
 </script>
 
 <template>
@@ -18,11 +22,15 @@ const emit = defineEmits(['update:show', 'submit'])
     round
     class="record-sheet-popup"
     :style="{ maxHeight: '90vh' }"
+    :z-index="2000"
     @update:show="emit('update:show', $event)"
   >
     <div class="record-sheet">
       <header class="record-sheet__header">
         <h2 class="record-sheet__title">{{ title }}</h2>
+        <button type="button" class="record-sheet__close" aria-label="关闭" @click="close">
+          关闭
+        </button>
       </header>
 
       <div class="record-sheet__body">

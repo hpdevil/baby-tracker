@@ -295,10 +295,10 @@ async function logout() {
         <div class="card p-4 mb-5">
           <div class="text-sm font-bold text-cocoa mb-1">Bark 通知</div>
           <p v-if="!barkConfigured" class="text-xs font-medium text-status-alert mb-3 leading-relaxed">
-            服务器未配置 BARK_DEVICE_KEYS。请检查 /opt/baby-tracker/.env 后重启容器。
+            推送还没接通。请让装 App、管服务器的家人检查一下通知设置。
           </p>
           <p v-else class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            推送到 iPhone Bark。喂奶超时与用药计划始终开；其余可单独开关。
+            推送到家人的 iPhone（Bark）。喂奶超时与用药提醒始终开着；下面两项可单独开关。
           </p>
 
           <div class="space-y-3">
@@ -306,7 +306,7 @@ async function logout() {
               <div class="min-w-0">
                 <div class="text-xs font-bold text-cocoa">喂奶超时</div>
                 <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
-                  始终开启。距上次喂奶超过：母乳亲喂 {{ feedingThresholds.breast_milk }} 小时；奶粉 / 瓶喂 / 深度水解 {{ feedingThresholds.formula }} 小时。每天最多提醒 1 次。
+                  超过约 {{ feedingThresholds.breast_milk }} 小时（亲喂）/ {{ feedingThresholds.formula }} 小时（奶粉等）提醒；仍超时约每 4 小时再提一次。
                 </p>
               </div>
               <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>

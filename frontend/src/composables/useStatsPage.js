@@ -19,6 +19,7 @@ import {
   getFeedingGuidance,
   getSleepGuidance,
   compareFeedingToday,
+  compareSleepToday,
   TEMP_REF,
 } from '../data/guidance'
 import { TYPE_LABELS, STATS_FEEDING_KEYS, STATS_FEEDING_LABELS } from '../lib/feedingTypes'
@@ -153,6 +154,69 @@ export function useStatsPage() {
   })
 
   const feedingAssess = computed(() => compareFeedingToday(avgFeeding.value, ageDays.value))
+
+  const avgSleepMinutes = computed(() => {
+    const d = (sleep.value.data || []).filter(
+      (x) => (x.estimatedMinutes || 0) > 0 || (x.minutes || 0) > 0
+    )
+    if (!d.length) return null
+    const sum = d.reduce((s, x) => s + (Number(x.estimatedMinutes) || Number(x.minutes) || 0), 0)
+    return Math.round(sum / d.length)
+  })
+
+  const sleepAssess = computed(() =>
+    compareSleepToday(avgSleepMinutes.value || 0, ageDays.value)
+  )
+
+  const avgPoopPerDay = computed(() => {
+    const d = (diaper.value.data || []).filter((x) => (x.poop || 0) > 0 || (x.total || 0) > 0)
+    if (!d.length) return null
+    return Math.round((d.reduce((s, x) => s + (Number(x.poop) || 0), 0) / d.length) * 10) / 10
+  })
+
+  /** 区间顶部「一句话」结论卡 */
+  const rangeHighlights = computed(() => {
+    const feedGuide = feedingGuide.value
+    const cards = []
+    cards.push({
+      key: 'feed',
+      title: '喂奶量',
+      value: avgFeeding.value ? `${avgFeeding.value} ml` : '—',
+      hint: (feedingAssess.value?.text || `参考 ${feedGuide.dailyMlMin}-${feedGuide.dailyMlMax}ml/天`).replace(
+        /今日/g,
+        '日均'
+      ),
+      level: feedingAssess.value?.level || 'neutral',
+    })
+    cards.push({
+      key: 'interval',
+      title: '喂奶间隔',
+      value: avgIntervalHours.value != null ? `${avgIntervalHours.value} h` : '—',
+      hint: intervalAssess.value?.text?.replace(/已排除[^。]*。?/g, '').trim() || '多记几顿后再看',
+      level: intervalAssess.value?.level === 'warn' ? 'warn' : 'ok',
+    })
+    const sleepHours =
+      avgSleepMinutes.value != null
+        ? `${Math.round((avgSleepMinutes.value / 60) * 10) / 10} h`
+        : '—'
+    cards.push({
+      key: 'sleep',
+      title: '睡眠',
+      value: sleepHours,
+      hint: (sleepAssess.value?.text || sleepGuide.value?.hint || '参考全天睡眠').replace(/今日/g, '日均'),
+      level: sleepAssess.value?.level || 'neutral',
+    })
+    if (avgPoopPerDay.value != null) {
+      cards.push({
+        key: 'poop',
+        title: '大便',
+        value: `${avgPoopPerDay.value} 次/天`,
+        hint: avgPoopPerDay.value < 0.5 ? '偏少，结合性状观察' : '按日均次数',
+        level: avgPoopPerDay.value < 0.5 ? 'warn' : 'ok',
+      })
+    }
+    return cards
+  })
 
   const chartColors = computed(() => {
     const dark = theme.isDark
@@ -460,7 +524,7 @@ export function useStatsPage() {
     if (sum.maxHours >= 6) {
       return {
         level: 'warn',
-        text: `最长 ${sum.maxHours} 小时，多为夜觉或漏记边界；日均 ${sum.avgHours} 小时（不含过夜）。${excluded}`,
+        text: `日均 ${sum.avgHours} 小时，多为夜觉或漏记边界附近；不含过夜拉长。${excluded}`,
       }
     }
     if (sum.avgHours > maxH + 0.4) {
@@ -857,91 +921,94 @@ export function useStatsPage() {
 
   async function loadCore() {
     loading.value = true
+    chartsLoading.value = true
     chartsReady.value = false
     loadError.value = ''
     auth.refreshAgeDays()
-    try {
-      const params = statsParams.value
-      const [f, ft, fi] = await Promise.all([
-        statsApi.feeding(params),
-        statsApi.feedingTypes(params),
-        statsApi.feedingIntervals(params),
-      ])
-      feeding.value = {
-        data: trimLeading(f.data.data, (d) => !(d.totalMl > 0)),
-        reference: f.data.reference,
-      }
-      feedingTypes.value = {
-        data: trimLeading(ft.data.data, (d) => {
-          const by = d.byType || {}
-          return !Object.values(by).some((x) => (x?.totalMl || 0) > 0)
-        }),
-        totals: ft.data.totals,
-      }
-      feedingIntervals.value = {
-        data: trimLeading(fi.data.data || [], (d) => d.avgHours == null && d.maxHours == null),
-        summary: fi.data.summary || null,
-        reference: fi.data.reference || null,
-      }
-    } catch (err) {
-      console.error(err)
-      loadError.value = err?.message || '统计加载失败，请下拉或稍后重试'
-    } finally {
-      loading.value = false
-    }
-    loadCharts()
-  }
+    const params = statsParams.value
 
-  async function loadCharts() {
-    chartsLoading.value = true
-    try {
-      const params = statsParams.value
-      const [d, s, t, p, g, sp] = await Promise.all([
-        statsApi.diaper(params),
-        statsApi.sleep(params),
-        statsApi.temperature(params),
-        statsApi.pumping(params),
-        statsApi.growth(params),
-        statsApi.spit(params),
-      ])
-      diaper.value = {
-        data: trimLeading(d.data.data, (row) => !(row.total > 0 || row.pee > 0 || row.poop > 0)),
-      }
-      sleep.value = {
-        data: trimLeading(
-          s.data.data,
-          (row) => !(row.estimatedMinutes > 0 || row.minutes > 0)
-        ),
-        reference: s.data.reference,
-      }
-      temperature.value = {
-        data: trimLeading(t.data.data, (row) => row.avg == null && row.max == null && !(row.count > 0)),
-        reference: t.data.reference,
-      }
-      pumping.value = {
-        data: trimLeading(p.data.data, (row) => !(row.totalMl > 0)),
-        totals: p.data.totals || null,
-      }
-      const growthData = g.data
-      growth.value = {
-        ...growthData,
-        series: trimLeading(
-          growthData.series || [],
-          (row) => row.weight == null && row.height == null
-        ),
-      }
-      spit.value = {
-        data: trimLeading(sp.data.data, (row) => !(row.count > 0 || row.totalMl > 0)),
-      }
-      chartsReady.value = true
-    } catch (err) {
-      console.error(err)
-      if (!loadError.value) {
-        loadError.value = err?.message || '部分图表加载失败'
-      }
-    } finally {
-      chartsLoading.value = false
-    }
+    const corePromise = Promise.all([
+      statsApi.feeding(params),
+      statsApi.feedingTypes(params),
+      statsApi.feedingIntervals(params),
+    ])
+      .then(([f, ft, fi]) => {
+        feeding.value = {
+          data: trimLeading(f.data.data, (d) => !(d.totalMl > 0)),
+          reference: f.data.reference,
+        }
+        feedingTypes.value = {
+          data: trimLeading(ft.data.data, (d) => {
+            const by = d.byType || {}
+            return !Object.values(by).some((x) => (x?.totalMl || 0) > 0)
+          }),
+          totals: ft.data.totals,
+        }
+        feedingIntervals.value = {
+          data: trimLeading(fi.data.data || [], (d) => d.avgHours == null && d.maxHours == null),
+          summary: fi.data.summary || null,
+          reference: fi.data.reference || null,
+        }
+      })
+      .catch((err) => {
+        console.error(err)
+        loadError.value = err?.message || '统计加载失败，请下拉或稍后重试'
+      })
+      .finally(() => {
+        loading.value = false
+      })
+
+    const chartsPromise = Promise.all([
+      statsApi.diaper(params),
+      statsApi.sleep(params),
+      statsApi.temperature(params),
+      statsApi.pumping(params),
+      statsApi.growth(params),
+      statsApi.spit(params),
+    ])
+      .then(([d, s, t, p, g, sp]) => {
+        diaper.value = {
+          data: trimLeading(d.data.data, (row) => !(row.total > 0 || row.pee > 0 || row.poop > 0)),
+        }
+        sleep.value = {
+          data: trimLeading(
+            s.data.data,
+            (row) => !(row.estimatedMinutes > 0 || row.minutes > 0)
+          ),
+          reference: s.data.reference,
+        }
+        temperature.value = {
+          data: trimLeading(t.data.data, (row) => row.avg == null && row.max == null && !(row.count > 0)),
+          reference: t.data.reference,
+        }
+        pumping.value = {
+          data: trimLeading(p.data.data, (row) => !(row.totalMl > 0)),
+          totals: p.data.totals || null,
+        }
+        const growthData = g.data
+        growth.value = {
+          ...growthData,
+          series: trimLeading(
+            growthData.series || [],
+            (row) => row.weight == null && row.height == null
+          ),
+        }
+        spit.value = {
+          data: trimLeading(sp.data.data, (row) => !(row.count > 0 || row.totalMl > 0)),
+        }
+        chartsReady.value = true
+      })
+      .catch((err) => {
+        console.error(err)
+        if (!loadError.value) {
+          loadError.value = err?.message || '部分图表加载失败'
+        }
+      })
+      .finally(() => {
+        chartsLoading.value = false
+      })
+
+    await Promise.all([corePromise, chartsPromise])
   }
 
   async function loadStats() {
@@ -1023,6 +1090,10 @@ export function useStatsPage() {
     FEEDING_TYPE_KEYS,
     avgFeeding,
     feedingAssess,
+    avgSleepMinutes,
+    sleepAssess,
+    avgPoopPerDay,
+    rangeHighlights,
     chartColors,
     bandDataset,
     commonOptions,
@@ -1059,7 +1130,6 @@ export function useStatsPage() {
     growthWeightOptions,
     growthHeightOptions,
     loadCore,
-    loadCharts,
     loadStats,
     saveGrowth,
     TYPE_LABELS,

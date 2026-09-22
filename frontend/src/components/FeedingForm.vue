@@ -40,8 +40,12 @@ const auth = useAuthStore()
 const props = defineProps({
   show: Boolean,
   editRecord: { type: Object, default: null },
+  /** 简易模式：默认上次类型 + 大号用量，深度水解收进「更多」 */
+  simple: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:show', 'saved'])
+
+const showAdvanced = ref(false)
 
 const form = ref({
   type: 'formula',
@@ -67,6 +71,19 @@ const isMixRegion = computed(() => isHydrolyzed.value && form.value.formulaRegio
 const showAmount = computed(() => !isBreast.value)
 const isEdit = computed(() => !!props.editRecord?.id)
 const mixCnPct = computed(() => 100 - (Number(form.value.formulaMixHkPct) || 0))
+const typeChoices = computed(() => {
+  const all = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
+  if (!props.simple || showAdvanced.value || isEdit.value) return all
+  if (form.value.type === 'hydrolyzed_formula') return all
+  return ['breast_milk', 'formula', 'pumped_milk']
+})
+const showHydroRegion = computed(
+  () => isHydrolyzed.value && (!props.simple || showAdvanced.value || isEdit.value)
+)
+const showBreastTimer = computed(
+  () => isBreast.value && (!props.simple || showAdvanced.value || isEdit.value)
+)
+const showDateTime = computed(() => !props.simple || showAdvanced.value || isEdit.value)
 
 const leftMinutes = computed(() => {
   const manual = Number(manualMinutes.value.left)
@@ -91,7 +108,12 @@ const breastEstimateMl = computed(() => {
   return estimateBreastMl(totalBreastMinutes.value, auth.daysSinceBirth)
 })
 
-watch(() => props.show, (v) => { if (v) resetForm() })
+watch(() => props.show, (v) => {
+  if (v) {
+    showAdvanced.value = false
+    resetForm()
+  }
+})
 
 function resetForm() {
   stopTimer()
@@ -307,7 +329,7 @@ onUnmounted(stopTimer)
       <label class="label-text record-sheet__label">喂奶类型</label>
       <div class="grid grid-cols-2 gap-2">
         <button
-          v-for="t in ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']"
+          v-for="t in typeChoices"
           :key="t"
           type="button"
           class="py-4 rounded-xl text-sm font-bold btn-chip min-h-14"
@@ -317,9 +339,17 @@ onUnmounted(stopTimer)
           {{ TYPE_LABELS[t] }}
         </button>
       </div>
+      <button
+        v-if="simple && !showAdvanced && !isEdit"
+        type="button"
+        class="mt-2 text-xs font-bold text-btn-milk-text underline"
+        @click="showAdvanced = true"
+      >
+        更多选项（深度水解 / 计时 / 改时间）
+      </button>
     </div>
 
-    <div v-if="isHydrolyzed" class="record-sheet__section">
+    <div v-if="showHydroRegion" class="record-sheet__section">
       <label class="label-text record-sheet__label">奶粉地区</label>
       <div class="flex gap-2">
         <button
@@ -351,7 +381,7 @@ onUnmounted(stopTimer)
       </div>
     </div>
 
-    <div v-if="isBreast" class="record-sheet__section">
+    <div v-if="showBreastTimer" class="record-sheet__section">
       <div class="flex gap-2 mb-3">
         <button
           type="button"
@@ -445,7 +475,26 @@ onUnmounted(stopTimer)
       </button>
     </div>
 
-    <div class="record-sheet__section">
+    <div v-else-if="isBreast && simple" class="record-sheet__section">
+      <label class="label-text record-sheet__label">亲喂大约几分钟</label>
+      <div class="flex gap-2 flex-wrap mb-2">
+        <button
+          v-for="m in [5, 10, 15, 20]"
+          :key="'simple-m-' + m"
+          type="button"
+          class="px-4 py-3 rounded-xl text-sm font-bold btn-chip min-h-12"
+          @click="setManualPreset('left', m)"
+        >
+          {{ m }} 分
+        </button>
+      </div>
+      <p v-if="totalBreastMinutes > 0" class="text-xs font-semibold text-btn-milk-text">
+        已记 {{ totalBreastMinutes }} 分钟
+        <span v-if="breastEstimateMl != null"> · 约 {{ breastEstimateMl }}ml</span>
+      </p>
+    </div>
+
+    <div v-if="showDateTime" class="record-sheet__section">
       <RecordDateTimeField v-model="form.timestamp" label="喂奶时间" />
     </div>
 

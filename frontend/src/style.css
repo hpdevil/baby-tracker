@@ -688,6 +688,31 @@ html, body {
   color: var(--app-btn-sleep-text);
   text-align: center;
 }
+.moment-card__action-row {
+  margin-top: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+.moment-card__end-btn {
+  min-height: 2.75rem;
+  border-radius: 0.9rem;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--app-btn-sleep-text);
+  background: color-mix(in srgb, var(--app-btn-sleep) 70%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--app-btn-sleep-text) 18%, transparent);
+}
+.moment-card__end-btn:active {
+  filter: brightness(0.96);
+}
+.moment-card__sleep-detail {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-muted);
+  padding: 0.25rem;
+}
 
 /* legacy moment-card classes kept for other views if any */
 .moment-card__primary {
@@ -1076,7 +1101,8 @@ html, body {
 }
 .record-sheet__header {
   flex-shrink: 0;
-  padding: 0.75rem 1rem 0.2rem;
+  position: relative;
+  padding: 0.75rem 3.25rem 0.2rem;
 }
 .record-sheet__title {
   margin: 0;
@@ -1084,6 +1110,17 @@ html, body {
   font-size: 1rem;
   font-weight: 800;
   color: var(--app-cocoa);
+}
+.record-sheet__close {
+  position: absolute;
+  right: 0.75rem;
+  top: 0.7rem;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--app-muted);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
 }
 .record-sheet__body {
   flex: 1 1 auto;

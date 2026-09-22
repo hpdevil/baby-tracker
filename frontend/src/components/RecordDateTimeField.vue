@@ -59,7 +59,14 @@ function onConfirm() {
       {{ display }}
     </button>
 
-    <van-popup v-model:show="showPicker" position="bottom" round>
+    <van-popup
+      v-model:show="showPicker"
+      position="bottom"
+      round
+      teleport="body"
+      :z-index="3200"
+      :lock-scroll="true"
+    >
       <van-picker-group
         title="选择日期时间"
         :tabs="['日期', '时间']"

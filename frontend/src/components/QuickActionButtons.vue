@@ -1,12 +1,31 @@
 <script setup>
-const emit = defineEmits(['feeding', 'diaper', 'spit', 'awake', 'temperature', 'pumping', 'medicine'])
+import { computed } from 'vue'
 
-const primary = [
+const props = defineProps({
+  activeSleep: { type: Object, default: null },
+  /** 短时可撤销时，主钮改成「撤销」 */
+  canUndo: { type: Boolean, default: false },
+  busy: { type: Boolean, default: false },
+})
+
+const emit = defineEmits(['feeding', 'diaper', 'spit', 'sleep-toggle', 'temperature', 'pumping', 'medicine'])
+
+const sleepLabel = computed(() => {
+  if (props.canUndo) return '撤销'
+  return props.activeSleep ? '醒了' : '睡觉'
+})
+
+const primary = computed(() => [
   { key: 'feeding', label: '喂奶', emit: 'feeding', class: 'btn-action--milk' },
   { key: 'diaper', label: '尿布', emit: 'diaper', class: 'btn-action--diaper' },
-  { key: 'awake', label: '醒了', emit: 'awake', class: 'btn-action--sleep' },
+  {
+    key: 'sleep',
+    label: sleepLabel.value,
+    emit: 'sleep-toggle',
+    class: 'btn-action--sleep',
+  },
   { key: 'pumping', label: '泵奶', emit: 'pumping', class: 'btn-action--pump' },
-]
+])
 
 const secondary = [
   { key: 'spit', label: '吐奶', emit: 'spit', class: 'btn-action--spit' },
@@ -15,6 +34,7 @@ const secondary = [
 ]
 
 function onAction(a) {
+  if (props.busy && a.emit === 'sleep-toggle') return
   emit(a.emit)
 }
 </script>
@@ -28,6 +48,7 @@ function onAction(a) {
         type="button"
         class="quick-actions__btn btn-action rounded-2xl"
         :class="a.class"
+        :disabled="busy && a.emit === 'sleep-toggle'"
         @click="onAction(a)"
       >
         <span class="quick-actions__label">{{ a.label }}</span>

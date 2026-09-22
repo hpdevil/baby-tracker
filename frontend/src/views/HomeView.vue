@@ -2,16 +2,15 @@
 import { ref, onMounted, onBeforeUnmount, inject, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
-import { showSuccessToast, showFailToast, showConfirmDialog } from 'vant'
 import { useAuthStore } from '../stores/auth'
 import {
-  awakeApi,
   settingsApi,
   checkApiHealth,
 } from '../api'
 import { useFeedingStatus } from '../composables/useFeedingStatus'
 import { useFamilySync } from '../composables/useFamilySync'
 import { useHomeSnapshot } from '../composables/useHomeSnapshot'
+import { useSleepQuick } from '../composables/useSleepQuick'
 import MomentCard from '../components/MomentCard.vue'
 import QuickActionButtons from '../components/QuickActionButtons.vue'
 import TodayTimeline from '../components/TodayTimeline.vue'
@@ -45,11 +44,11 @@ const showMedicineForm = ref(false)
 const showSettings = ref(false)
 const editRecord = ref(null)
 const apiOffline = ref(false)
-const markingAwake = ref(false)
 const pulling = ref(false)
 
 const {
   loading,
+  loadError,
   overview,
   timeline,
   alerts,
@@ -66,6 +65,18 @@ const {
 async function loadData(opts = {}) {
   return loadSnapshot({ bumpMed: true, ...opts })
 }
+
+const {
+  busy: sleepBusy,
+  pendingUndo,
+  onSleepOrAwake,
+  endSleepAndAwake,
+} = useSleepQuick({
+  getActiveSleep: () => activeSleep.value,
+  reload: () => loadData({ force: true }),
+})
+
+const sleepCanUndo = computed(() => !!pendingUndo.value)
 
 async function onPullRefresh() {
   pulling.value = true
@@ -109,30 +120,6 @@ function openCreate(type) {
   if (type === 'medicine') showMedicineForm.value = true
 }
 
-async function markAwake() {
-  if (markingAwake.value) return
-  try {
-    await showConfirmDialog({
-      title: '确认清醒',
-      message: '确认宝宝已清醒？',
-      confirmButtonText: '已清醒',
-      cancelButtonText: '取消',
-    })
-  } catch {
-    return
-  }
-  markingAwake.value = true
-  try {
-    await awakeApi.create()
-    showSuccessToast('已标记醒了')
-    await loadData({ force: true })
-  } catch (err) {
-    showFailToast(err.message || '记录失败')
-  } finally {
-    markingAwake.value = false
-  }
-}
-
 function onEdit(item) {
   editRecord.value = item
   if (item.record_type === 'feeding') showFeedingForm.value = true
@@ -168,7 +155,7 @@ const formOpen = computed(
     showSettings.value
 )
 
-useFamilySync(() => loadData({ silent: true }), { intervalMs: 45000, paused: formOpen })
+useFamilySync(() => loadData({ silent: true }), { paused: formOpen })
 
 async function maybeRedirectSimple() {
   if (sessionStorage.getItem('baby_tracker_skip_simple') === '1') return false
@@ -262,8 +249,15 @@ onBeforeUnmount(() => {
         v-if="apiOffline"
         class="card px-4 py-3 border-2 border-status-warn/40 bg-status-warn-bg"
       >
-        <p class="text-sm font-bold text-status-warn">无法连接后端服务，数据无法保存。</p>
-        <p class="text-xs font-semibold text-status-warn mt-1 font-mono">nvm use 22 && cd backend && npm run dev</p>
+        <p class="text-sm font-bold text-status-warn">暂时连不上服务器，数据可能无法保存。</p>
+        <p class="text-xs font-semibold text-status-warn mt-1">请检查手机网络，或稍后再试；也可下拉刷新。</p>
+      </div>
+      <div
+        v-else-if="loadError && !loading"
+        class="card px-4 py-3 border border-status-warn/30 bg-status-warn/10"
+      >
+        <p class="text-sm font-bold text-status-warn">暂时连不上服务器，显示可能不是最新</p>
+        <p class="text-xs font-semibold text-status-warn mt-1">下拉页面可重试</p>
       </div>
 
       <van-loading v-if="loading" class="flex justify-center py-10" />
@@ -276,7 +270,8 @@ onBeforeUnmount(() => {
           :feeding-hint="feedingGuide.hint"
           :alerts="alerts"
           :vaccine-watches="vaccineWatches"
-          @end-sleep="openCreate('sleep')"
+          @end-sleep="endSleepAndAwake"
+          @open-sleep="openCreate('sleep')"
         />
       </template>
 
@@ -291,10 +286,13 @@ onBeforeUnmount(() => {
 
       <template v-if="!loading">
         <QuickActionButtons
+          :active-sleep="activeSleep"
+          :can-undo="sleepCanUndo"
+          :busy="sleepBusy"
           @feeding="openCreate('feeding')"
           @diaper="openCreate('diaper')"
           @spit="openCreate('spit')"
-          @awake="markAwake"
+          @sleep-toggle="onSleepOrAwake"
           @temperature="openCreate('temperature')"
           @pumping="openCreate('pumping')"
           @medicine="openCreate('medicine')"
@@ -305,6 +303,7 @@ onBeforeUnmount(() => {
           :items="timeline"
           @deleted="loadData"
           @edit="onEdit"
+          @quick="openCreate"
         />
       </template>
     </div>

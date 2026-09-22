@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, provide } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
+import AppUpdateBanner from '../components/AppUpdateBanner.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -39,6 +40,7 @@ function onTabChange(index) {
 
 <template>
   <div class="app-shell bg-warm">
+    <AppUpdateBanner />
     <main ref="mainRef" class="flex-1 overflow-y-auto overflow-x-hidden">
       <RouterView />
     </main>

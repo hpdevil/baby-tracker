@@ -6,7 +6,7 @@ import { onMounted, onUnmounted, unref } from 'vue'
  * @param {{ intervalMs?: number, paused?: import('vue').Ref<boolean> | (() => boolean), focusDebounceMs?: number }} [options]
  */
 export function useFamilySync(refresh, options = {}) {
-  const intervalMs = options.intervalMs ?? 45000
+  const intervalMs = options.intervalMs ?? 15000
   const focusDebounceMs = options.focusDebounceMs ?? 4000
   let timer = null
   let inFlight = false

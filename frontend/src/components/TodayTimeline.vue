@@ -15,7 +15,7 @@ const props = defineProps({
   /** YYYY-MM-DD，默认今天 */
   viewDate: { type: String, default: () => dayjs().format('YYYY-MM-DD') },
 })
-const emit = defineEmits(['deleted', 'edit', 'update:viewDate'])
+const emit = defineEmits(['deleted', 'edit', 'update:viewDate', 'quick'])
 
 const auth = useAuthStore()
 const PREVIEW_COUNT = 4
@@ -83,12 +83,15 @@ function roleBadge(role) {
   const map = {
     妈妈: '妈',
     爸爸: '爸',
-    姥姥: '姥',
-    姥爷: '爷',
     奶奶: '奶',
     爷爷: '爷',
+    外公: '公',
+    外婆: '婆',
+    姥姥: '婆',
+    姥爷: '公',
     月嫂: '嫂',
     保姆: '嫂',
+    其他: '家',
   }
   if (map[raw]) return map[raw]
   return raw.length <= 2 ? raw : raw.slice(0, 1)
@@ -275,8 +278,24 @@ async function onDelete(item) {
     <p class="text-[10px] font-semibold text-muted mb-2">
       {{ isToday ? '点按可编辑 · 左滑删除 · 可补录历史' : '查看历史记录 · 点按可编辑 · 左滑删除' }}
     </p>
-    <div v-if="!items.length" class="card card--soft py-10 text-center text-cocoa-secondary text-sm font-medium">
-      {{ emptyLabel }}
+    <div v-if="!items.length" class="card card--soft py-8 px-4 text-center">
+      <p class="text-cocoa-secondary text-sm font-medium mb-4">{{ emptyLabel }}</p>
+      <div v-if="isToday" class="flex gap-2 justify-center flex-wrap">
+        <button
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-bold btn-action btn-action--milk min-h-11"
+          @click="emit('quick', 'feeding')"
+        >
+          记喂奶
+        </button>
+        <button
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-sm font-bold btn-action btn-action--diaper min-h-11"
+          @click="emit('quick', 'diaper')"
+        >
+          换尿布
+        </button>
+      </div>
     </div>
     <template v-else>
       <div class="timeline-list">

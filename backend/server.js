@@ -68,7 +68,17 @@ app.use((req, _res, next) => {
 })
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', time: new Date().toISOString() })
+  let buildId = process.env.BUILD_ID || null
+  try {
+    const versionPath = path.join(publicDir, 'version.json')
+    if (fs.existsSync(versionPath)) {
+      const raw = JSON.parse(fs.readFileSync(versionPath, 'utf8'))
+      if (raw?.buildId) buildId = String(raw.buildId)
+    }
+  } catch {
+    /* ignore */
+  }
+  res.json({ status: 'ok', time: new Date().toISOString(), buildId })
 })
 
 app.use('/api/auth', authRoutes)
@@ -99,7 +109,7 @@ if (hasFrontend) {
       maxAge: '7d',
       index: false,
       setHeaders(res, filePath) {
-        if (filePath.endsWith('.html')) {
+        if (filePath.endsWith('.html') || filePath.endsWith('version.json')) {
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
         }
       },

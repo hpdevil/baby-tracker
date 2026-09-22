@@ -30,9 +30,13 @@ api.interceptors.response.use(
     if (msg) {
       err.message = msg
     } else if (err.code === 'ERR_NETWORK' || !err.response) {
-      err.message = '无法连接服务器，请确认 backend 已启动 (nvm use 22 && npm run dev)'
+      err.message = import.meta.env.DEV
+        ? '无法连接服务器，请确认 backend 已启动 (nvm use 22 && npm run dev)'
+        : '暂时连不上服务器，请检查网络后下拉刷新'
     } else if (err.response?.status === 404) {
-      err.message = '接口不存在，请重启 backend 服务后再试'
+      err.message = import.meta.env.DEV
+        ? '接口不存在，请重启 backend 服务后再试'
+        : '服务暂时异常，请稍后重试或强刷页面'
     } else if (err.response?.status === 401) {
       const url = String(err.config?.url || '')
       err.message = url.includes('/admin') ? '管理员登录已过期' : '登录已失效，请重新输入家庭暗号'
@@ -74,6 +78,7 @@ export const sleepApi = {
   getActive: () => api.get('/sleep/active'),
   start: () => api.post('/sleep/start'),
   end: (id, data) => api.post(`/sleep/${id}/end`, data),
+  reopen: (id) => api.post(`/sleep/${id}/reopen`),
   create: (data) => api.post('/sleep', data),
   remove: (id) => api.delete(`/sleep/${id}`),
 }
@@ -220,7 +225,7 @@ export const recordsApi = {
 }
 
 export const photosApi = {
-  list: () => api.get('/photos'),
+  list: (params) => api.get('/photos', { params }),
   create: (data) => api.post('/photos', data, { timeout: 60000 }),
   remove: (id) => api.delete(`/photos/${id}`),
   likeDay: (date) => api.post(`/photos/days/${date}/like`),
