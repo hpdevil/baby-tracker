@@ -621,8 +621,8 @@ html, body {
   margin-left: 0.15rem;
 }
 .moment-card__metric--sleep {
-  padding-top: 0.65rem;
-  border-top: 1px dashed color-mix(in srgb, var(--app-btn-sleep-text) 22%, var(--app-border));
+  padding-top: 0.55rem;
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
 }
 .moment-card__sleep-num {
   font-family: var(--font-display);
@@ -1441,6 +1441,65 @@ button {
 }
 .stat-card__chart--tall {
   height: 13rem;
+}
+.stats-range {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.stats-range__seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.18rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-tea) 42%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--app-border) 88%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--app-surface) 75%, transparent);
+}
+.stats-range__btn {
+  min-height: 1.7rem;
+  padding: 0.15rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--app-muted);
+  background: transparent;
+  border: none;
+  line-height: 1.2;
+}
+.stats-range__btn.is-on {
+  color: var(--app-cocoa);
+  background: var(--app-surface);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--app-shadow) 50%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--app-border) 55%, transparent);
+}
+.stats-range__btn:active {
+  filter: brightness(0.97);
+}
+.stats-range__custom {
+  min-height: 1.7rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--app-muted);
+  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-tea));
+  border: 1px solid color-mix(in srgb, var(--app-border) 90%, transparent);
+  line-height: 1.2;
+}
+.stats-range__custom.is-on {
+  color: var(--app-cocoa);
+  border-color: color-mix(in srgb, var(--app-cocoa) 22%, var(--app-border));
+  background: var(--app-surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--app-shadow) 40%, transparent);
+}
+.stats-range__custom:active {
+  filter: brightness(0.97);
 }
 .stat-badge {
   display: inline-flex;

@@ -3,7 +3,6 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import dayjs from 'dayjs'
 import { useAuthStore } from '../stores/auth'
 import { getSleepGuidance, resolveDailyFeedTarget } from '../data/guidance'
-import { resolveMomentSleepState } from '../lib/momentSleepState'
 
 const props = defineProps({
   status: { type: Object, required: true },
@@ -128,51 +127,16 @@ function formatClock(ts) {
   return t.format('M/D HH:mm')
 }
 
-const sleepElapsedMinutes = computed(() => {
-  void nowTick.value
-  if (!props.activeSleep?.start_time) return null
-  return Math.max(0, dayjs().diff(dayjs(props.activeSleep.start_time), 'minute'))
-})
-
 const sleepSoFarMinutes = computed(
   () => props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
 )
 
-const sleepBlock = computed(() => {
-  void nowTick.value
-  if (props.activeSleep) {
-    const elapsed = sleepElapsedMinutes.value
-    return {
-      badge: '手记睡眠',
-      badgeMode: 'manual',
-      headline: formatDurationLong(elapsed) || '进行中',
-      sub: '正在睡觉',
-    }
-  }
-
-  const soFar = sleepSoFarMinutes.value
-  const soFarShort = formatDuration(soFar)
-  const soFarLong = formatDurationLong(soFar)
-  const resolved = resolveMomentSleepState(props.overview, nowTick.value)
-  const isAwake = resolved.state === 'awake'
-  const awakeShort = formatDuration(resolved.awakeMinutes)
-  const awakeLong = formatDurationLong(resolved.awakeMinutes)
-
-  if (isAwake) {
-    return {
-      badge: '清醒中',
-      badgeMode: 'awake',
-      headline: awakeLong || '刚醒',
-      sub: soFarLong ? `今日已睡约 ${soFarLong}` : '估算睡眠累计',
-    }
-  }
-
-  return {
-    badge: '估算睡眠',
-    badgeMode: 'sleep',
-    headline: soFarLong || '—',
-    sub: soFarShort ? '今日累计（估算）' : '等待更多记录',
-  }
+/** 顶部角标：只提示「该喂了 / 手记睡眠」，不再用大块睡眠文案 */
+const headBadge = computed(() => {
+  if (props.activeSleep) return { text: '手记睡眠', mode: 'manual' }
+  if (props.status.level === 'red') return { text: '该喂了', mode: 'alert' }
+  if (props.status.level === 'yellow') return { text: '留意喂奶', mode: 'warn' }
+  return null
 })
 
 const lastFeed = computed(() => {
@@ -445,28 +409,26 @@ const isSimple = computed(() => props.variant === 'simple')
     <div class="moment-card__head">
       <span class="moment-card__label">此刻</span>
       <span
+        v-if="headBadge"
         class="moment-card__badge"
-        :class="`moment-card__badge--${sleepBlock.badgeMode}`"
+        :class="`moment-card__badge--${headBadge.mode}`"
       >
-        {{ sleepBlock.badge }}
+        {{ headBadge.text }}
       </span>
     </div>
 
     <div class="moment-card__hero">
-      <div class="moment-card__hero-value">{{ sleepBlock.headline }}</div>
-      <div class="moment-card__hero-sub">{{ sleepBlock.sub }}</div>
+      <div class="moment-card__hero-value">{{ lastFeed.ago || '—' }}</div>
+      <div class="moment-card__hero-sub">
+        {{ lastFeed.ago ? '距上次喂奶' : '还没有喂奶记录' }}
+      </div>
     </div>
 
     <div class="moment-card__grid">
       <div class="moment-card__metric">
         <div class="moment-card__metric-label">上次喂奶</div>
-        <div class="moment-card__metric-value moment-card__metric-value--ago">
-          {{ lastFeed.ago || '—' }}
-        </div>
-        <div v-if="lastFeed.clock" class="moment-card__metric-sub moment-card__metric-sub--clock">
-          {{ lastFeed.clock }}
-        </div>
-        <div v-else-if="!lastFeed.ago" class="moment-card__metric-sub">还没有记录</div>
+        <div class="moment-card__metric-value">{{ lastFeed.clock || '—' }}</div>
+        <div v-if="!lastFeed.clock" class="moment-card__metric-sub">还没有记录</div>
       </div>
       <div class="moment-card__metric">
         <div class="moment-card__metric-label">上次尿布</div>

@@ -31,10 +31,10 @@ export function useStatsPage() {
   const theme = useThemeStore()
 
   const DAY_OPTIONS = [
-    { value: 7, label: '7天' },
-    { value: 14, label: '14天' },
-    { value: 30, label: '1个月' },
-    { value: 90, label: '3个月' },
+    { value: 7, label: '7日' },
+    { value: 14, label: '14日' },
+    { value: 30, label: '1月' },
+    { value: 90, label: '3月' },
   ]
 
   const days = ref(7)

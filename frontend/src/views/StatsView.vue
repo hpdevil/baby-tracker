@@ -85,25 +85,29 @@ const {
       </div>
     </div>
 
-    <div class="px-4 md:px-6 flex flex-wrap items-center gap-2 mb-2">
-      <button
-        v-for="d in DAY_OPTIONS"
-        :key="d.value"
-        type="button"
-        class="px-4 py-2.5 rounded-full text-xs font-bold btn-chip min-h-10"
-        :class="{ 'btn-chip--active': rangeMode === 'preset' && days === d.value }"
-        @click="selectPreset(d.value)"
-      >
-        {{ d.label }}
-      </button>
-      <button
-        type="button"
-        class="px-4 py-2.5 rounded-full text-xs font-bold btn-chip min-h-10"
-        :class="{ 'btn-chip--active': rangeMode === 'custom' }"
-        @click="openCustomRange"
-      >
-        自定义
-      </button>
+    <div class="px-4 md:px-6 mb-2">
+      <div class="stats-range">
+        <div class="stats-range__seg" role="group" aria-label="统计区间">
+          <button
+            v-for="d in DAY_OPTIONS"
+            :key="d.value"
+            type="button"
+            class="stats-range__btn"
+            :class="{ 'is-on': rangeMode === 'preset' && days === d.value }"
+            @click="selectPreset(d.value)"
+          >
+            {{ d.label }}
+          </button>
+        </div>
+        <button
+          type="button"
+          class="stats-range__custom"
+          :class="{ 'is-on': rangeMode === 'custom' }"
+          @click="openCustomRange"
+        >
+          自定义
+        </button>
+      </div>
     </div>
     <p class="px-4 md:px-6 mb-3 text-[11px] font-semibold text-muted">
       当前范围 · {{ rangeLabel }}
