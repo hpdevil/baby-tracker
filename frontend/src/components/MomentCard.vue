@@ -13,6 +13,7 @@ const props = defineProps({
       feedingTotalMl: 0,
       feedingEstimatedMl: 0,
       poopCount: 0,
+      peeCount: 0,
       spitCount: 0,
       spitTotalMl: 0,
       sleepMinutes: 0,
@@ -47,7 +48,7 @@ const props = defineProps({
   variant: { type: String, default: 'default' },
 })
 
-const emit = defineEmits(['end-sleep', 'open-sleep'])
+const emit = defineEmits(['end-sleep', 'open-sleep', 'open-sleep-manual'])
 
 const auth = useAuthStore()
 const nowTick = ref(Date.now())
@@ -131,14 +132,7 @@ const sleepSoFarMinutes = computed(
   () => props.overview.sleepSoFarMinutes ?? props.overview.estimatedSleepMinutes
 )
 
-/** 顶部角标：只提示「该喂了 / 手记睡眠」，不再用大块睡眠文案 */
-const headBadge = computed(() => {
-  if (props.activeSleep) return { text: '手记睡眠', mode: 'manual' }
-  if (props.status.level === 'red') return { text: '该喂了', mode: 'alert' }
-  if (props.status.level === 'yellow') return { text: '留意喂奶', mode: 'warn' }
-  return null
-})
-
+/** 顶部角标已并入 signal，紧跟「此刻」 */
 const lastFeed = computed(() => {
   void nowTick.value
   const clock = formatClock(props.overview.lastFeedingAt) || props.status.lastTime
@@ -277,18 +271,29 @@ const sleepDayProgress = computed(() => {
     pace,
     paceLabel,
     caption: `已睡 ${actualH}h · 建议 ${minH}–${maxH}h`,
-    sourceHint: props.activeSleep ? '含进行中手记 · 全天含小睡' : '估算累计 · 全天含小睡',
+    sourceHint: props.activeSleep ? '含进行中计时 · 仅手记' : '仅手记（睡觉/补记碎觉）',
     totalLabel: g.totalHours,
   }
 })
 
-const todayExtras = computed(() => {
-  const bits = [`臭臭 ${props.overview.poopCount || 0}次`]
-  if (props.overview.spitCount > 0 || props.overview.spitTotalMl > 0) {
-    bits.push(`吐奶 ${props.overview.spitCount || 0}次 · ${props.overview.spitTotalMl || 0}ml`)
+const todaySideStats = computed(() => {
+  const pee = Number(props.overview.peeCount) || 0
+  const poop = Number(props.overview.poopCount) || 0
+  const temp = props.overview.lastTemp
+  const spitCount = Number(props.overview.spitCount) || 0
+  const spitMl = Number(props.overview.spitTotalMl) || 0
+  const items = []
+  if (pee > 0) items.push({ key: 'pee', label: '小便', value: `${pee}` })
+  if (poop > 0) items.push({ key: 'poop', label: '大便', value: `${poop}` })
+  if (temp != null && temp !== '') items.push({ key: 'temp', label: '体温', value: `${temp}°` })
+  if (spitCount > 0 || spitMl > 0) {
+    items.push({
+      key: 'spit',
+      label: '吐奶',
+      value: spitMl > 0 ? `${spitMl}ml` : `${spitCount}`,
+    })
   }
-  if (props.overview.lastTemp != null) bits.push(`体温 ${props.overview.lastTemp}°`)
-  return bits.join(' · ')
+  return items
 })
 
 const cardTone = computed(() => {
@@ -407,14 +412,26 @@ const isSimple = computed(() => props.variant === 'simple')
 
     <template v-else>
     <div class="moment-card__head">
-      <span class="moment-card__label">此刻</span>
-      <span
-        v-if="headBadge"
-        class="moment-card__badge"
-        :class="`moment-card__badge--${headBadge.mode}`"
+      <div class="moment-card__head-left">
+        <span class="moment-card__label">此刻</span>
+        <span
+          v-if="signal?.text"
+          class="moment-card__signal moment-card__signal--inline"
+          :class="signal.level ? `moment-card__signal--${signal.level}` : ''"
+        >
+          {{ signal.text }}
+        </span>
+      </div>
+      <div
+        v-if="todaySideStats.length"
+        class="moment-card__side-stats"
+        aria-label="今日大小便体温吐奶"
       >
-        {{ headBadge.text }}
-      </span>
+        <div v-for="s in todaySideStats" :key="s.key" class="moment-card__side-stat">
+          <span class="moment-card__side-stat-label">{{ s.label }}</span>
+          <span class="moment-card__side-stat-value">{{ s.value }}</span>
+        </div>
+      </div>
     </div>
 
     <div class="moment-card__hero">
@@ -435,14 +452,6 @@ const isSimple = computed(() => props.variant === 'simple')
         <div class="moment-card__metric-value">{{ lastDiaper.clock || '—' }}</div>
         <div v-if="!lastDiaper.clock" class="moment-card__metric-sub">还没有记录</div>
       </div>
-    </div>
-
-    <div
-      v-if="signal?.text"
-      class="moment-card__signal"
-      :class="signal.level ? `moment-card__signal--${signal.level}` : ''"
-    >
-      {{ signal.text }}
     </div>
 
     <div
@@ -485,13 +494,13 @@ const isSimple = computed(() => props.variant === 'simple')
         <div class="moment-card__metric-head">
           <span class="moment-card__sleep-num">{{ sleepDayProgress.actualH }}</span>
           <span class="moment-card__sleep-unit">h</span>
-          <span class="moment-card__sleep-caption">今日睡眠（估算）</span>
+          <span class="moment-card__sleep-caption">今日手记睡眠</span>
         </div>
         <div class="moment-card__sleep-pace" :class="`moment-card__sleep-pace--${sleepDayProgress.pace}`">
           <div
             class="moment-card__sleep-track"
             role="img"
-            :aria-label="`今日睡眠进度 ${sleepDayProgress.fillPct}%，${sleepDayProgress.paceLabel}`"
+            :aria-label="`今日手记睡眠进度 ${sleepDayProgress.fillPct}%，${sleepDayProgress.paceLabel}`"
           >
             <div
               class="moment-card__sleep-band"
@@ -506,9 +515,17 @@ const isSimple = computed(() => props.variant === 'simple')
             <span class="moment-card__sleep-pace-hint">淡带=建议区间 · {{ sleepDayProgress.sourceHint }}</span>
           </div>
         </div>
+        <button
+          v-if="!activeSleep"
+          type="button"
+          class="moment-card__sleep-nap"
+          @click.stop="emit('open-sleep-manual')"
+        >
+          补记碎觉
+        </button>
       </div>
 
-      <div v-if="todayExtras" class="moment-card__today-extra">{{ todayExtras }}</div>
+      </div>
     </div>
 
     <div v-if="activeVaxWatches.length" class="moment-card__vax" @click.stop>

@@ -1,7 +1,7 @@
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import {
-  estimateSleepMinutes,
+  handRecordedSleepMinutes,
   buildSleepOverviewFields,
 } from '../services/sleepEstimate.js'
 import { feedingVolumeMl, estimateBreastMl } from '../lib/breastMilkEstimate.js'
@@ -152,10 +152,17 @@ export function buildDayPayload(family, day) {
 
   const pumpingTotalMl = pumpings.reduce((s, r) => s + (r.amount_total || 0), 0)
   const poopCount = diapers.filter((d) => d.type === 'poop' || d.type === 'both').length
+  const peeCount = diapers.filter((d) => d.type === 'pee' || d.type === 'both').length
   const sleepMinutes = sleeps.reduce((s, r) => s + (r.duration || 0), 0)
   const asOf = isToday ? dayjs() : dayjs(`${day} 23:59:59`)
-  const est = estimateSleepMinutes(familyId, day, { asOf })
-  const sleepCompare = buildSleepOverviewFields(est, ageDays)
+  const dayStart = dayjs(`${day} 00:00:00`)
+  const elapsedMinutes = Math.max(0, Math.round((asOf.valueOf() - dayStart.valueOf()) / 60000))
+  const handSleep = handRecordedSleepMinutes(familyId, day, { asOf })
+  const sleepCompare = buildSleepOverviewFields({
+    handSleepMinutes: handSleep,
+    elapsedMinutes,
+    ageDays,
+  })
   const lastTemp = temperatures.length
     ? [...temperatures].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0]
     : null
@@ -201,11 +208,13 @@ export function buildDayPayload(family, day) {
       feedingEstimatedMl,
       pumpingTotalMl,
       poopCount,
+      peeCount,
       sleepMinutes,
-      estimatedSleepMinutes: est.estimatedSleepMinutesSoFar,
-      estimatedSleepMinutesFullDay: est.estimatedMinutesFullDay,
-      awakeMinutes: est.awakeMinutesSoFar,
-      awakeMinutesFullDay: est.awakeMinutesFullDay,
+      /** 与 sleepSoFarMinutes 同义：仅手记（含进行中） */
+      estimatedSleepMinutes: handSleep,
+      estimatedSleepMinutesFullDay: handSleep,
+      awakeMinutes: null,
+      awakeMinutesFullDay: null,
       ...sleepCompare,
       feedingCount: feedings.length,
       lastTemp: lastTemp?.value ?? null,

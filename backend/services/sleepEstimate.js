@@ -21,7 +21,8 @@ export const DAY_MINUTES = 24 * 60
 export const AWAKE_EXCESS_BUFFER_MIN = 45
 
 /**
- * 收集当日用于睡眠估算的事件（不含泵奶 / 体温 / 用药）。
+ * 收集当日用于睡眠估算的事件。
+ * 已不再用喂奶/换尿布倒算（碎觉改手记）；仅保留「醒了」供旧逻辑/校验。
  * @returns {{ kind: 'awake'|'care', at: dayjs.Dayjs }[]}
  */
 function collectSleepEvents(familyId, day) {
@@ -32,17 +33,6 @@ function collectSleepEvents(familyId, day) {
   ).all(familyId, day)) {
     if (r.timestamp) events.push({ kind: 'awake', at: dayjs(r.timestamp) })
   }
-  for (const r of db.prepare(
-    `SELECT timestamp FROM feeding_records WHERE family_id = ? AND date(timestamp) = ?`
-  ).all(familyId, day)) {
-    if (r.timestamp) events.push({ kind: 'care', at: dayjs(r.timestamp) })
-  }
-  for (const r of db.prepare(
-    `SELECT timestamp FROM diaper_records WHERE family_id = ? AND date(timestamp) = ?`
-  ).all(familyId, day)) {
-    if (r.timestamp) events.push({ kind: 'care', at: dayjs(r.timestamp) })
-  }
-  // 泵奶为成人活动，不计入；体温 / 用药不参与睡眠估算
 
   return events.sort((a, b) => a.at.valueOf() - b.at.valueOf())
 }
@@ -250,31 +240,54 @@ export function estimateSleepFromEvents(events, day, options = {}) {
 }
 
 /**
- * Overview comparison + tip for home「此刻」.
- * @param {ReturnType<typeof estimateSleepFromEvents>} est
- * @param {number} ageDays
+ * 手记睡眠合计（分钟）：已结束段落 + 进行中计时到 asOf。
+ * 「此刻」与统计主数字只认这个，不再用喂奶/尿布倒算。
  */
-export function buildSleepOverviewFields(est, ageDays) {
-  const rec = recommendedSleepMinutesByAgeDays(ageDays)
-  const elapsed = est.elapsedMinutes ?? 0
-  const sleepSoFar = est.estimatedSleepMinutesSoFar
-  const awakeSoFar = est.awakeMinutesSoFar ?? 0
+export function handRecordedSleepMinutes(familyId, day, options = {}) {
+  const asOf = resolveAsOf(day, options.asOf)
+  const rows = db
+    .prepare(
+      `SELECT start_time, end_time, duration FROM sleep_records
+       WHERE family_id = ? AND date(start_time) = ?`
+    )
+    .all(familyId, day)
 
-  // Proportional expectation if hitting recommended band by end of day:
-  //   expectedSleepSoFarMin/Max = recommended * (elapsed / 1440)
+  let total = 0
+  for (const r of rows) {
+    if (r.end_time) {
+      const mins =
+        r.duration != null
+          ? Number(r.duration)
+          : dayjs(r.end_time).diff(dayjs(r.start_time), 'minute')
+      total += Math.max(0, mins || 0)
+      continue
+    }
+    const start = dayjs(r.start_time)
+    if (!start.isValid()) continue
+    if (start.valueOf() > asOf.valueOf()) continue
+    total += Math.max(0, asOf.diff(start, 'minute'))
+  }
+  return total
+}
+
+/**
+ * Overview：手记睡眠进度 + 月龄建议。
+ * @param {{ handSleepMinutes: number, elapsedMinutes: number, ageDays: number }} p
+ */
+export function buildSleepOverviewFields({ handSleepMinutes, elapsedMinutes, ageDays }) {
+  const rec = recommendedSleepMinutesByAgeDays(ageDays)
+  const elapsed = Math.max(0, Number(elapsedMinutes) || 0)
+  const sleepSoFar = Math.max(0, Number(handSleepMinutes) || 0)
   const ratio = DAY_MINUTES > 0 ? elapsed / DAY_MINUTES : 0
   const expectedSleepSoFarMin = Math.round(rec.minMinutes * ratio)
   const expectedSleepSoFarMax = Math.round(rec.maxMinutes * ratio)
-  const expectedAwakeSoFarMax = Math.round(elapsed * (1 - rec.minMinutes / DAY_MINUTES))
 
-  const sleepTip =
-    sleepSoFar == null
-      ? null
-      : sleepTipForExcessAwake({
-          awakeSoFar,
-          elapsedMinutes: elapsed,
-          recommendedMin: rec.minMinutes,
-        })
+  let sleepTip = null
+  if (elapsed >= 180 && sleepSoFar === 0) {
+    sleepTip = '还没有手记睡眠，可用「睡觉」或补记碎觉'
+  } else if (elapsed >= 360 && sleepSoFar < expectedSleepSoFarMin * 0.45) {
+    sleepTip = '今日手记睡眠偏少，可补记白天碎觉'
+  }
 
   return {
     recommendedSleepMin: rec.minMinutes,
@@ -283,41 +296,47 @@ export function buildSleepOverviewFields(est, ageDays) {
     recommendedSleepSource: rec.source,
     recommendedSleepHours: rec.totalHours,
     sleepSoFarMinutes: sleepSoFar,
-    awakeSoFarMinutes: awakeSoFar,
+    awakeSoFarMinutes: null,
     elapsedMinutesToday: elapsed,
     expectedSleepSoFarMin,
     expectedSleepSoFarMax,
-    expectedAwakeSoFarMax,
+    expectedAwakeSoFarMax: null,
     sleepTip,
-    currentState: est.currentState ?? 'sleep',
-    currentStateSince: est.currentStateSince ?? null,
-    currentAwakeMinutes: est.currentAwakeMinutes ?? null,
-    currentSleepStreakMinutes: est.currentSleepStreakMinutes ?? null,
+    currentState: null,
+    currentStateSince: null,
+    currentAwakeMinutes: null,
+    currentSleepStreakMinutes: null,
   }
 }
 
-/** 估算某日睡眠分钟（醒了 60min 清醒；喂奶/尿布后 25min 再睡；合并重叠） */
+/** @deprecated 仅校验 / 旧接口；主产品路径用手记 sleep_records */
 export function estimateSleepMinutes(familyId, day, options = {}) {
   return estimateSleepFromEvents(collectSleepEvents(familyId, day), day, options)
 }
 
 /**
- * Series for charts.
- * Past days: full-day estimate. Today: so-far (documented choice for weekly/charts consistency with「此刻」).
+ * Series for charts — 仅手记分钟（不再附带护理倒算估算）。
  */
-export function estimateSleepSeries(familyId, labels) {
-  const today = dayjs().format('YYYY-MM-DD')
+export function handSleepSeries(familyId, labels) {
   return labels.map((d) => {
-    const est = estimateSleepMinutes(familyId, d)
+    const today = dayjs().format('YYYY-MM-DD')
     const isToday = d === today
+    const asOf = isToday ? dayjs() : dayjs(`${d} 23:59:59`)
     return {
       date: d,
       label: dayjs(d).format('M/D'),
-      estimatedMinutes: isToday
-        ? est.estimatedSleepMinutesSoFar
-        : est.estimatedMinutesFullDay,
-      estimatedMinutesFullDay: est.estimatedMinutesFullDay,
-      awakeMinutes: isToday ? est.awakeMinutesSoFar : est.awakeMinutesFullDay,
+      minutes: handRecordedSleepMinutes(familyId, d, { asOf }),
     }
   })
+}
+
+/** @deprecated 用 handSleepSeries */
+export function estimateSleepSeries(familyId, labels) {
+  return handSleepSeries(familyId, labels).map((s) => ({
+    date: s.date,
+    label: s.label,
+    estimatedMinutes: s.minutes,
+    estimatedMinutesFullDay: s.minutes,
+    awakeMinutes: 0,
+  }))
 }

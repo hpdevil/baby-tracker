@@ -156,11 +156,9 @@ export function useStatsPage() {
   const feedingAssess = computed(() => compareFeedingToday(avgFeeding.value, ageDays.value))
 
   const avgSleepMinutes = computed(() => {
-    const d = (sleep.value.data || []).filter(
-      (x) => (x.estimatedMinutes || 0) > 0 || (x.minutes || 0) > 0
-    )
+    const d = (sleep.value.data || []).filter((x) => (Number(x.minutes) || 0) > 0)
     if (!d.length) return null
-    const sum = d.reduce((s, x) => s + (Number(x.estimatedMinutes) || Number(x.minutes) || 0), 0)
+    const sum = d.reduce((s, x) => s + (Number(x.minutes) || 0), 0)
     return Math.round(sum / d.length)
   })
 
@@ -564,25 +562,14 @@ export function useStatsPage() {
           [3, 3]
         ),
         {
-          label: '估算睡眠(分)',
-          data: rows.map((d) => d.estimatedMinutes),
+          label: '手记睡眠(分)',
+          data: rows.map((d) => d.minutes || null),
           borderColor: chartColors.value.sleep,
           backgroundColor: chartColors.value.sleepFill,
           fill: true,
           tension: 0.3,
           spanGaps: true,
           ...lineMarkStyle(n),
-        },
-        {
-          label: '手记睡眠(分)',
-          data: rows.map((d) => d.minutes || null),
-          borderColor: chartColors.value.pee,
-          backgroundColor: 'transparent',
-          fill: false,
-          tension: 0.3,
-          borderDash: [4, 3],
-          spanGaps: true,
-          ...lineMarkStyle(n, { secondary: true }),
         },
       ],
     }
@@ -973,7 +960,7 @@ export function useStatsPage() {
         sleep.value = {
           data: trimLeading(
             s.data.data,
-            (row) => !(row.estimatedMinutes > 0 || row.minutes > 0)
+            (row) => !(row.minutes > 0)
           ),
           reference: s.data.reference,
         }

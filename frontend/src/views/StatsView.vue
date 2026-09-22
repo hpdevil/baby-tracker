@@ -305,7 +305,7 @@ const {
         <div class="stat-card">
           <h3 class="stat-card__title">睡眠时长</h3>
           <p class="stat-card__ref">
-            当前建议 {{ sleepGuide.totalHours }}/天 · 图中参考线随当日日龄变化 · 实线估算 · 虚线手记
+            当前建议 {{ sleepGuide.totalHours }}/天 · 图中参考线随当日日龄变化 · 实线为手记睡眠
           </p>
           <div class="stat-card__chart">
             <Line :data="sleepChart" :options="sleepLineOptions" />

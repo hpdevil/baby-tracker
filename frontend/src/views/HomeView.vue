@@ -39,6 +39,7 @@ const viewDate = ref(dayjs().format('YYYY-MM-DD'))
 const showFeedingForm = ref(false)
 const showDiaperForm = ref(false)
 const showSleepForm = ref(false)
+const sleepFormMode = ref('timer')
 const showSpitForm = ref(false)
 const showTempForm = ref(false)
 const showPumpForm = ref(false)
@@ -117,7 +118,7 @@ function openCreate(type) {
   editRecord.value = null
   if (type === 'feeding') showFeedingForm.value = true
   if (type === 'diaper') showDiaperForm.value = true
-  if (type === 'sleep') showSleepForm.value = true
+  if (type === 'sleep') openSleepForm('timer')
   if (type === 'spit') showSpitForm.value = true
   if (type === 'temperature') showTempForm.value = true
   if (type === 'pumping') showPumpForm.value = true
@@ -132,6 +133,11 @@ function onEdit(item) {
   else if (item.record_type === 'pumping') showPumpForm.value = true
   else if (item.record_type === 'medicine') showMedicineForm.value = true
   else if (item.record_type === 'spit') showSpitForm.value = true
+}
+
+function openSleepForm(mode = 'timer') {
+  sleepFormMode.value = mode === 'manual' ? 'manual' : 'timer'
+  showSleepForm.value = true
 }
 
 function closeAllForms() {
@@ -285,7 +291,8 @@ onBeforeUnmount(() => {
           :alerts="alerts"
           :vaccine-watches="vaccineWatches"
           @end-sleep="endSleepAndAwake"
-          @open-sleep="openCreate('sleep')"
+          @open-sleep="openSleepForm('timer')"
+          @open-sleep-manual="openSleepForm('manual')"
         />
       </template>
 
@@ -325,7 +332,13 @@ onBeforeUnmount(() => {
 
     <FeedingForm v-model:show="showFeedingForm" :edit-record="editRecord?.record_type === 'feeding' ? editRecord : null" @saved="onFeedingSaved" />
     <DiaperForm v-model:show="showDiaperForm" :edit-record="editRecord?.record_type === 'diaper' ? editRecord : null" @saved="onRecordSaved" />
-    <SleepForm v-model:show="showSleepForm" :active-sleep="activeSleep" @saved="onRecordSaved" @ended="loadData" />
+    <SleepForm
+      v-model:show="showSleepForm"
+      :active-sleep="activeSleep"
+      :initial-mode="sleepFormMode"
+      @saved="onRecordSaved"
+      @ended="loadData"
+    />
     <SpitForm v-model:show="showSpitForm" :edit-record="editRecord?.record_type === 'spit' ? editRecord : null" @saved="onRecordSaved" />
     <TemperatureForm v-model:show="showTempForm" :edit-record="editRecord?.record_type === 'temperature' ? editRecord : null" @saved="onRecordSaved" />
     <PumpForm v-model:show="showPumpForm" :edit-record="editRecord?.record_type === 'pumping' ? editRecord : null" @saved="onRecordSaved" />

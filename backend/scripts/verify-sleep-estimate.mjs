@@ -125,19 +125,17 @@ const day = '2026-08-14'
   assert(AWAKE_EXCESS_BUFFER_MIN === 45, 'buffer 45')
 }
 
-// overview fields
+// overview fields (hand-recorded minutes)
 {
-  const est = estimateSleepFromEvents(
-    [{ kind: 'awake', at: dayjs(`${day} 08:00:00`) }],
-    day,
-    { asOf: dayjs(`${day} 12:00:00`) }
-  )
-  const o = buildSleepOverviewFields(est, 45)
+  const o = buildSleepOverviewFields({
+    handSleepMinutes: 120,
+    elapsedMinutes: 12 * 60,
+    ageDays: 45,
+  })
   assert(o.recommendedSleepMin === 14 * 60, 'overview rec min')
-  assert(o.sleepSoFarMinutes === est.estimatedSleepMinutesSoFar, 'overview so-far')
+  assert(o.sleepSoFarMinutes === 120, 'overview hand so-far')
   assert(o.elapsedMinutesToday === 12 * 60, 'overview elapsed')
   assert(typeof o.expectedSleepSoFarMin === 'number', 'expected sleep so far min')
-  assert(o.currentState === 'sleep', 'overview currentState sleep after awake window')
 }
 
 // current state: feed 08:00, asOf 09:05 → asleep (care window ended ~08:25), not awake
@@ -151,8 +149,7 @@ const day = '2026-08-14'
     r.currentSleepStreakMinutes === 40,
     `sleep streak from ~08:25 → 40 min (got ${r.currentSleepStreakMinutes})`
   )
-  const o = buildSleepOverviewFields(r, 30)
-  assert(o.currentState === 'sleep', 'overview exposes currentState sleep')
+  assert(r.currentState === 'sleep', 'estimate still exposes currentState sleep')
 }
 
 // real-looking morning: feed 08:00, asOf 09:15 → sleep (streak 50 from ~08:25)
@@ -168,10 +165,7 @@ const day = '2026-08-14'
     r.currentSleepStreakMinutes === 50,
     `sleep streak from ~08:25 → 50 min (got ${r.currentSleepStreakMinutes})`
   )
-  assert(
-    buildSleepOverviewFields(r, 30).currentState === 'sleep',
-    'overview currentState sleep @09:15'
-  )
+  assert(r.currentState === 'sleep', 'estimate currentState sleep @09:15')
 }
 
 // current state: feed 08:00, asOf 08:10 → still awake

@@ -8,7 +8,7 @@ import {
   getSleepRef,
   TEMP_REF,
 } from '../lib/reference.js'
-import { estimateSleepMinutes, estimateSleepSeries } from '../services/sleepEstimate.js'
+import { handSleepSeries } from '../services/sleepEstimate.js'
 import { feedingVolumeMl } from '../lib/breastMilkEstimate.js'
 import { buildFeedingIntervalSeries } from '../shared/feedingIntervals.js'
 
@@ -240,28 +240,15 @@ router.get('/diaper', (req, res) => {
 router.get('/sleep', (req, res) => {
   const labels = resolveLabels(req)
   const days = labels.length
-  const startDate = labels[0]
   const ref = getSleepRef(ageDays(req.family.birth_date))
-
-  const rows = db
-    .prepare(
-      `SELECT date(start_time) as d, SUM(COALESCE(duration, 0)) as minutes
-       FROM sleep_records
-       WHERE family_id = ? AND date(start_time) >= ? AND end_time IS NOT NULL
-       GROUP BY date(start_time)`
-    )
-    .all(req.family.id, startDate)
-
-  const map = Object.fromEntries(rows.map((r) => [r.d, r]))
-  // Charts: past days = full-day; today = so-far (see estimateSleepSeries)
-  const series = estimateSleepSeries(req.family.id, labels)
+  const series = handSleepSeries(req.family.id, labels)
   const data = series.map((s) => ({
     date: s.date,
     label: s.label,
-    minutes: map[s.date]?.minutes || 0,
-    estimatedMinutes: s.estimatedMinutes,
-    estimatedMinutesFullDay: s.estimatedMinutesFullDay,
-    awakeMinutes: s.awakeMinutes,
+    minutes: s.minutes,
+    estimatedMinutes: s.minutes,
+    estimatedMinutesFullDay: s.minutes,
+    awakeMinutes: 0,
   }))
 
   res.json({ days, data, reference: ref })
