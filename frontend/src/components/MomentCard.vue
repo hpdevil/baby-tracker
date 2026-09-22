@@ -268,6 +268,56 @@ const feedDayProgress = computed(() => {
   }
 })
 
+/** 今日睡眠进度：对照月龄建议区间；用建议带区分喂奶的「此刻竖线」 */
+const sleepDayProgress = computed(() => {
+  void nowTick.value
+  const g = getSleepGuidance(auth.daysSinceBirth)
+  const minM = g.dailyMin
+  const maxM = g.dailyMax
+  const midM = Math.round((minM + maxM) / 2)
+  const actual = Math.max(0, Number(sleepSoFarMinutes.value) || 0)
+  const fillPct = midM > 0 ? Math.min(100, Math.round((actual / midM) * 100)) : 0
+  const minPct = midM > 0 ? Math.min(100, Math.round((minM / midM) * 100)) : 0
+  const maxPct = midM > 0 ? Math.min(120, Math.round((maxM / midM) * 100)) : 100
+  const bandLeft = Math.min(minPct, 100)
+  const bandWidth = Math.max(0, Math.min(100, maxPct) - bandLeft)
+
+  const now = dayjs()
+  const dayPct = Math.min(1, Math.max(0, (now.hour() * 60 + now.minute()) / (24 * 60)))
+  const expectedNow = Math.round(midM * dayPct)
+  const slack = Math.max(30, Math.round(expectedNow * 0.25))
+
+  let pace = 'ok'
+  let paceLabel = '差不多'
+  if (actual + slack < expectedNow) {
+    pace = 'behind'
+    paceLabel = '偏少'
+  } else if (actual >= minM) {
+    pace = 'enough'
+    paceLabel = '已达下限'
+  } else if (actual > expectedNow + slack) {
+    pace = 'ahead'
+    paceLabel = '够了'
+  }
+
+  const actualH = Math.round((actual / 60) * 10) / 10
+  const minH = Math.round((minM / 60) * 10) / 10
+  const maxH = Math.round((maxM / 60) * 10) / 10
+
+  return {
+    actual,
+    actualH,
+    fillPct,
+    bandLeft,
+    bandWidth,
+    pace,
+    paceLabel,
+    caption: `已睡 ${actualH}h · 建议 ${minH}–${maxH}h`,
+    sourceHint: props.activeSleep ? '含进行中手记 · 全天含小睡' : '估算累计 · 全天含小睡',
+    totalLabel: g.totalHours,
+  }
+})
+
 const todayExtras = computed(() => {
   const bits = [`臭臭 ${props.overview.poopCount || 0}次`]
   if (props.overview.spitCount > 0 || props.overview.spitTotalMl > 0) {
@@ -444,28 +494,58 @@ const isSimple = computed(() => props.variant === 'simple')
     </div>
 
     <div class="moment-card__today">
-      <div class="moment-card__today-feed">
-        <span class="moment-card__today-num">{{ todayFeed.total }}</span>
-        <span class="moment-card__today-unit">ml</span>
-        <span class="moment-card__today-caption">
-          今日喂奶<span v-if="todayFeed.hasEstimate">（含估算）</span>
-        </span>
-      </div>
-      <div class="moment-card__feed-pace" :class="`moment-card__feed-pace--${feedDayProgress.pace}`">
-        <div
-          class="moment-card__feed-track"
-          role="img"
-          :aria-label="`今日喂养进度 ${feedDayProgress.fillPct}%，当前时刻占全天 ${feedDayProgress.timePct}%，${feedDayProgress.paceLabel}`"
-        >
-          <div class="moment-card__feed-fill" :style="{ width: feedDayProgress.fillPct + '%' }" />
-          <div class="moment-card__feed-now" :style="{ left: feedDayProgress.timePct + '%' }" title="当前时刻" />
+      <div class="moment-card__metric moment-card__metric--feed">
+        <div class="moment-card__metric-head">
+          <span class="moment-card__today-num">{{ todayFeed.total }}</span>
+          <span class="moment-card__today-unit">ml</span>
+          <span class="moment-card__today-caption">
+            今日喂奶<span v-if="todayFeed.hasEstimate">（含估算）</span>
+          </span>
         </div>
-        <div class="moment-card__feed-pace-meta">
-          <span class="moment-card__feed-pace-label">{{ feedDayProgress.paceLabel }}</span>
-          <span class="moment-card__feed-pace-cap">{{ feedDayProgress.caption }}</span>
-          <span class="moment-card__feed-pace-hint">{{ feedDayProgress.sourceHint }}</span>
+        <div class="moment-card__feed-pace" :class="`moment-card__feed-pace--${feedDayProgress.pace}`">
+          <div
+            class="moment-card__feed-track"
+            role="img"
+            :aria-label="`今日喂养进度 ${feedDayProgress.fillPct}%，当前时刻占全天 ${feedDayProgress.timePct}%，${feedDayProgress.paceLabel}`"
+          >
+            <div class="moment-card__feed-fill" :style="{ width: feedDayProgress.fillPct + '%' }" />
+            <div class="moment-card__feed-now" :style="{ left: feedDayProgress.timePct + '%' }" title="当前时刻" />
+          </div>
+          <div class="moment-card__feed-pace-meta">
+            <span class="moment-card__feed-pace-label">{{ feedDayProgress.paceLabel }}</span>
+            <span class="moment-card__feed-pace-cap">{{ feedDayProgress.caption }}</span>
+            <span class="moment-card__feed-pace-hint">竖线=此刻 · {{ feedDayProgress.sourceHint }}</span>
+          </div>
         </div>
       </div>
+
+      <div class="moment-card__metric moment-card__metric--sleep">
+        <div class="moment-card__metric-head">
+          <span class="moment-card__sleep-num">{{ sleepDayProgress.actualH }}</span>
+          <span class="moment-card__sleep-unit">h</span>
+          <span class="moment-card__sleep-caption">今日睡眠（估算）</span>
+        </div>
+        <div class="moment-card__sleep-pace" :class="`moment-card__sleep-pace--${sleepDayProgress.pace}`">
+          <div
+            class="moment-card__sleep-track"
+            role="img"
+            :aria-label="`今日睡眠进度 ${sleepDayProgress.fillPct}%，${sleepDayProgress.paceLabel}`"
+          >
+            <div
+              class="moment-card__sleep-band"
+              :style="{ left: sleepDayProgress.bandLeft + '%', width: sleepDayProgress.bandWidth + '%' }"
+              title="建议区间"
+            />
+            <div class="moment-card__sleep-fill" :style="{ width: sleepDayProgress.fillPct + '%' }" />
+          </div>
+          <div class="moment-card__sleep-pace-meta">
+            <span class="moment-card__sleep-pace-label">{{ sleepDayProgress.paceLabel }}</span>
+            <span class="moment-card__sleep-pace-cap">{{ sleepDayProgress.caption }}</span>
+            <span class="moment-card__sleep-pace-hint">淡带=建议区间 · {{ sleepDayProgress.sourceHint }}</span>
+          </div>
+        </div>
+      </div>
+
       <div v-if="todayExtras" class="moment-card__today-extra">{{ todayExtras }}</div>
     </div>
 

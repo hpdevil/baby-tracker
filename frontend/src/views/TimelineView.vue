@@ -333,34 +333,53 @@ load()
     <van-popup
       :show="!!previewPhoto"
       teleport="body"
-      style="width: 100%; height: 100%; background: #111;"
-      @click="previewPhoto = null"
+      class="timeline-preview-popup"
+      style="width: 100%; height: 100%; background: #0c0c0c;"
+      :close-on-click-overlay="true"
       @update:show="(v) => { if (!v) previewPhoto = null }"
     >
-      <div v-if="previewPhoto" class="timeline-preview" @click.stop>
-        <PhotoBlobImg
-          :photo-id="previewPhoto.id"
-          size="full"
-          fit="contain"
-          :alt="previewPhoto.caption || '时光'"
-        />
-        <div class="timeline-preview__bar">
-          <button type="button" class="timeline-preview__del" @click="removePreviewPhoto">删除照片</button>
-          <button type="button" class="timeline-preview__close" @click="previewPhoto = null">关闭</button>
+      <div v-if="previewPhoto" class="timeline-preview">
+        <header class="timeline-preview__top">
+          <button type="button" class="timeline-preview__back" @click="previewPhoto = null">
+            ← 返回
+          </button>
+          <button type="button" class="timeline-preview__del" @click="removePreviewPhoto">
+            删除
+          </button>
+        </header>
+        <div class="timeline-preview__stage" @click="previewPhoto = null">
+          <PhotoBlobImg
+            :photo-id="previewPhoto.id"
+            size="full"
+            fit="contain"
+            :alt="previewPhoto.caption || '时光'"
+            @click.stop
+          />
         </div>
+        <p class="timeline-preview__hint">点空白处或「返回」关闭</p>
       </div>
     </van-popup>
 
     <van-popup v-model:show="showComments" position="bottom" round :style="{ maxHeight: '70vh' }">
-      <div class="p-5 pb-8 bg-warm">
-        <h3 class="text-center font-bold text-cocoa mb-3">评论</h3>
+      <div class="timeline-comments">
+        <header class="timeline-comments__head">
+          <h3 class="timeline-comments__title">评论</h3>
+          <button type="button" class="timeline-comments__close" @click="showComments = false">关闭</button>
+        </header>
         <div v-if="!commentDay?.comments?.length" class="text-sm text-muted text-center py-4">还没有评论</div>
-        <div v-for="c in commentDay?.comments || []" :key="c.id" class="py-2 border-b border-border-soft">
-          <div class="flex justify-between items-baseline gap-2">
-            <span class="text-xs font-bold text-cocoa">{{ c.role }}</span>
-            <button type="button" class="text-[11px] text-status-alert font-bold" @click="removeComment(c)">删除</button>
+        <div v-for="c in commentDay?.comments || []" :key="c.id" class="timeline-comment">
+          <div class="timeline-comment__meta">
+            <span class="timeline-comment__role">{{ c.role }}</span>
+            <button
+              type="button"
+              class="timeline-comment__del"
+              aria-label="删除评论"
+              @click="removeComment(c)"
+            >
+              删
+            </button>
           </div>
-          <p class="text-sm text-cocoa-secondary mt-1 leading-relaxed">{{ c.content }}</p>
+          <p class="timeline-comment__body">{{ c.content }}</p>
         </div>
         <div class="timeline-quick mt-4">
           <div class="timeline-quick__phrases">
@@ -579,39 +598,115 @@ load()
   height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2.5rem 0.75rem 3rem;
   box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
 }
-.timeline-preview :deep(.photo-blob-img) {
-  width: 100%;
-  height: auto;
-  max-height: calc(100vh - 5.5rem);
-  object-fit: contain;
-}
-.timeline-preview__bar {
-  margin-top: 1rem;
+.timeline-preview__top {
+  flex-shrink: 0;
   display: flex;
-  gap: 0.75rem;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem 0.5rem;
 }
-.timeline-preview__del,
-.timeline-preview__close {
-  min-height: 2.6rem;
-  padding: 0.45rem 1.1rem;
+.timeline-preview__back {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.95rem;
   border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 .timeline-preview__del {
-  background: rgba(198, 40, 40, 0.85);
-  color: #fff;
+  min-height: 2.2rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(255, 220, 220, 0.92);
+  background: transparent;
+  border: 1px solid rgba(255, 160, 160, 0.35);
 }
-.timeline-preview__close {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+.timeline-preview__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem 0.5rem;
+}
+.timeline-preview__stage :deep(.photo-blob-img) {
+  width: 100%;
+  height: auto;
+  max-height: calc(100vh - 7.5rem);
+  object-fit: contain;
+}
+.timeline-preview__hint {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.35rem 1rem 0.85rem;
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.45);
+}
+.timeline-comments {
+  padding: 1rem 1.15rem 1.75rem;
+  background: var(--app-warm, var(--app-bg));
+}
+.timeline-comments__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+.timeline-comments__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--app-cocoa);
+}
+.timeline-comments__close {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--app-muted);
+  padding: 0.25rem 0.4rem;
+}
+.timeline-comment {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--app-border);
+}
+.timeline-comment__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.timeline-comment__role {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--app-cocoa);
+}
+.timeline-comment__del {
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--app-muted);
+  opacity: 0.75;
+  padding: 0.1rem 0.2rem;
+  line-height: 1;
+}
+.timeline-comment__del:active {
+  color: var(--app-status-alert);
+  opacity: 1;
+}
+.timeline-comment__body {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--app-cocoa-secondary);
+  line-height: 1.45;
 }
 </style>

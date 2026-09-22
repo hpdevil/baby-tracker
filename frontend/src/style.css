@@ -583,6 +583,15 @@ html, body {
 .moment-card__today {
   padding-top: 0.55rem;
   border-top: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.moment-card__metric-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.35rem;
 }
 .moment-card__today-feed {
   display: flex;
@@ -611,8 +620,33 @@ html, body {
   color: var(--app-muted);
   margin-left: 0.15rem;
 }
+.moment-card__metric--sleep {
+  padding-top: 0.65rem;
+  border-top: 1px dashed color-mix(in srgb, var(--app-btn-sleep-text) 22%, var(--app-border));
+}
+.moment-card__sleep-num {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--app-btn-sleep-text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.moment-card__sleep-unit {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--app-btn-sleep-text);
+  opacity: 0.85;
+}
+.moment-card__sleep-caption {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--app-muted);
+  margin-left: 0.15rem;
+}
 .moment-card__today-extra {
-  margin-top: 0.35rem;
+  margin-top: 0.1rem;
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--app-cocoa-secondary);
@@ -676,6 +710,67 @@ html, body {
   line-height: 1.35;
 }
 .moment-card__feed-pace-hint {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--app-muted);
+  line-height: 1.35;
+}
+.moment-card__sleep-pace {
+  margin-top: 0.5rem;
+}
+.moment-card__sleep-track {
+  position: relative;
+  height: 0.7rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--app-btn-sleep) 35%, var(--app-surface));
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--app-btn-sleep-text) 12%, transparent);
+}
+.moment-card__sleep-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--app-btn-sleep-text) 14%, transparent);
+  pointer-events: none;
+}
+.moment-card__sleep-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--app-btn-sleep-text) 68%, var(--app-btn-sleep));
+  transition: width 0.25s ease;
+}
+.moment-card__sleep-pace-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.35rem;
+}
+.moment-card__sleep-pace-label {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--app-btn-sleep-text);
+}
+.moment-card__sleep-pace--behind .moment-card__sleep-pace-label {
+  color: var(--app-status-warn);
+}
+.moment-card__sleep-pace--enough .moment-card__sleep-pace-label,
+.moment-card__sleep-pace--ahead .moment-card__sleep-pace-label {
+  color: var(--app-btn-sleep-text);
+}
+.moment-card__sleep-pace--behind .moment-card__sleep-fill {
+  background: color-mix(in srgb, var(--app-status-warn) 45%, var(--app-btn-sleep));
+}
+.moment-card__sleep-pace-cap {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--app-cocoa-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.moment-card__sleep-pace-hint {
   font-size: 0.625rem;
   font-weight: 600;
   color: var(--app-muted);
