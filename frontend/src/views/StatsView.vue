@@ -121,7 +121,7 @@ const {
       <div
         v-for="c in rangeHighlights"
         :key="c.key"
-        class="rounded-2xl border border-border-soft bg-surface px-3 py-2.5"
+        class="stats-hl rounded-2xl border border-border-soft bg-surface px-3 py-2.5"
       >
         <div class="text-[10px] font-bold text-muted">{{ c.title }}</div>
         <div

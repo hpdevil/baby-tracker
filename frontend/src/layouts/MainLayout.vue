@@ -66,4 +66,8 @@ function onTabChange(index) {
   font-size: 0.8125rem;
   font-weight: 600;
 }
+.app-tabbar :deep(.van-tabbar-item--active),
+.app-tabbar :deep(.van-tabbar-item) {
+  background: transparent !important;
+}
 </style>
