@@ -25,6 +25,7 @@ import {
   buildBreastDaysFromFeedings,
   mergeBreastDays,
 } from '../shared/breastDayFromFeeding.js'
+import { parseLocalDateTime } from '../shared/recordTimestamp.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -371,10 +372,10 @@ router.post('/symptom-detail', (req, res) => {
   }
   let at = String(req.body?.at || '').trim()
   if (!at) at = dayjs().format('YYYY-MM-DD HH:mm:ss')
-  else if (/^\d{4}-\d{2}-\d{2}T/.test(at)) {
-    at = dayjs(at).format('YYYY-MM-DD HH:mm:ss')
-  } else if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(at)) {
-    at = `${at}:00`
+  else {
+    const parsed = parseLocalDateTime(at)
+    if (!parsed.isValid()) return res.status(400).json({ error: '时间无效' })
+    at = parsed.format('YYYY-MM-DD HH:mm:ss')
   }
   const note = req.body?.note != null ? String(req.body.note).trim().slice(0, 1000) : ''
 

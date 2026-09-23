@@ -5,6 +5,7 @@ import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { allergyPlanApi, dietApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { SYMPTOM_KEYS, localYmd, buildPhaseDayChart, p3HintForDate } from '../lib/allergyPlan'
+import { parseLocalDateTime } from '../lib/recordTimestamp'
 import PageHeader from '../components/PageHeader.vue'
 import DietForm from '../components/DietForm.vue'
 import MilkSymptomLog from '../components/MilkSymptomLog.vue'
@@ -282,9 +283,14 @@ function onPickPhoto(e) {
 async function submitSymptomDetail() {
   symptomSubmitting.value = true
   try {
+    const at = parseLocalDateTime(symptomForm.value.at)
+    if (!at.isValid()) {
+      showFailToast('请填写有效时间')
+      return
+    }
     const { data } = await allergyPlanApi.symptomDetail({
       key: symptomForm.value.key,
-      at: symptomForm.value.at,
+      at: at.format('YYYY-MM-DD HH:mm:ss'),
       note: symptomForm.value.note,
       photoBase64: symptomForm.value.photoBase64 || undefined,
       phaseKey: symptomForm.value.phaseKey || 'p1',

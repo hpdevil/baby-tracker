@@ -23,6 +23,10 @@ export function buildDayPayload(family, day) {
   const today = dayjs().format('YYYY-MM-DD')
   const isToday = day === today
   const ageDays = Math.max(0, dayjs(day).diff(dayjs(family.birth_date), 'day'))
+  const dayStart = dayjs(`${day} 00:00:00`)
+  const dayEndExclusive = dayStart.add(1, 'day')
+  const dayStartSql = dayStart.format('YYYY-MM-DD HH:mm:ss')
+  const dayEndSql = dayEndExclusive.format('YYYY-MM-DD HH:mm:ss')
 
   const feedings = db
     .prepare(
@@ -56,13 +60,15 @@ export function buildDayPayload(family, day) {
 
   const sleeps = db
     .prepare(
-      `SELECT s.id, s.start_time as timestamp, s.duration, s.position,
+      `SELECT s.id, s.start_time as timestamp, s.start_time, s.end_time, s.duration, s.position,
               m.role as member_role, 'sleep' as record_type
        FROM sleep_records s
        LEFT JOIN members m ON s.member_id = m.id
-       WHERE s.family_id = ? AND date(s.start_time) = ?`
+       WHERE s.family_id = ?
+         AND s.start_time < ?
+         AND (s.end_time IS NULL OR s.end_time > ?)`
     )
-    .all(familyId, day)
+    .all(familyId, dayEndSql, dayStartSql)
     .map(withMemberRole)
 
   const temperatures = db
@@ -153,11 +159,10 @@ export function buildDayPayload(family, day) {
   const pumpingTotalMl = pumpings.reduce((s, r) => s + (r.amount_total || 0), 0)
   const poopCount = diapers.filter((d) => d.type === 'poop' || d.type === 'both').length
   const peeCount = diapers.filter((d) => d.type === 'pee' || d.type === 'both').length
-  const sleepMinutes = sleeps.reduce((s, r) => s + (r.duration || 0), 0)
   const asOf = isToday ? dayjs() : dayjs(`${day} 23:59:59`)
-  const dayStart = dayjs(`${day} 00:00:00`)
   const elapsedMinutes = Math.max(0, Math.round((asOf.valueOf() - dayStart.valueOf()) / 60000))
   const handSleep = handRecordedSleepMinutes(familyId, day, { asOf })
+  const sleepMinutes = handSleep
   const sleepCompare = buildSleepOverviewFields({
     handSleepMinutes: handSleep,
     elapsedMinutes,

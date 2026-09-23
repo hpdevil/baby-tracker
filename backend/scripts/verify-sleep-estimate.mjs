@@ -13,7 +13,9 @@ import {
   recommendedSleepMinutesByAgeDays,
   sleepTipForExcessAwake,
   buildSleepOverviewFields,
+  sumClippedSleepMinutes,
 } from '../services/sleepEstimate.js'
+import { parseLocalDateTime } from '../shared/recordTimestamp.js'
 
 function assert(cond, msg) {
   if (!cond) {
@@ -204,6 +206,40 @@ const day = '2026-08-14'
   const d = deriveCurrentState(events, day, asOf)
   const r = estimateSleepFromEvents(events, day, { asOf })
   assert(d.currentState === r.currentState, 'deriveCurrentState aligns with estimate')
+}
+
+// overlapping hand sleep intervals merge (timer + 补记碎觉)
+{
+  const dayStart = dayjs(`${day} 00:00:00`).valueOf()
+  const asOf = dayjs(`${day} 14:00:00`).valueOf()
+  const mins = sumClippedSleepMinutes(
+    [
+      { start_time: `${day} 10:00:00`, end_time: `${day} 12:00:00` },
+      { start_time: `${day} 11:00:00`, end_time: `${day} 11:30:00` },
+    ],
+    dayStart,
+    asOf
+  )
+  assert(mins === 120, `overlap merge → 120 not 150 (got ${mins})`)
+}
+
+// overnight clip: 22:00→06:00 counts 6h on the morning day
+{
+  const next = dayjs(day).add(1, 'day').format('YYYY-MM-DD')
+  const dayStart = dayjs(`${next} 00:00:00`).valueOf()
+  const asOf = dayjs(`${next} 12:00:00`).valueOf()
+  const mins = sumClippedSleepMinutes(
+    [{ start_time: `${day} 22:00:00`, end_time: `${next} 06:00:00` }],
+    dayStart,
+    asOf
+  )
+  assert(mins === 360, `overnight morning clip → 360 (got ${mins})`)
+}
+
+// parseLocalDateTime keeps wall clock (no UTC shift on T-form)
+{
+  const t = parseLocalDateTime(`${day}T10:00`)
+  assert(t.isValid() && t.hour() === 10 && t.minute() === 0, 'parseLocalDateTime wall clock 10:00')
 }
 
 if (process.exitCode) {

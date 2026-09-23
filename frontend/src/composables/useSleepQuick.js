@@ -59,7 +59,11 @@ export function useSleepQuick({ getActiveSleep, reload }) {
     try {
       const { data: ended } = await sleepApi.end(active.id, { position: 'supine' })
       const mins = ended?.duration != null ? Number(ended.duration) : null
-      showSuccessToast(mins != null && mins >= 0 ? `醒了 · 睡了约 ${mins} 分钟` : '已结束睡眠')
+      if (mins != null && mins >= 16 * 60) {
+        showSuccessToast(`醒了 · 计时约 ${Math.round(mins / 60)} 小时（跨夜已按天拆分统计）`)
+      } else {
+        showSuccessToast(mins != null && mins >= 0 ? `醒了 · 睡了约 ${mins} 分钟` : '已结束睡眠')
+      }
       armUndo({ kind: 'end-sleep', sleepId: ended.id })
       await reload()
       return ended

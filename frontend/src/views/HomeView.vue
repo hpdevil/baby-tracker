@@ -133,9 +133,14 @@ function onEdit(item) {
   else if (item.record_type === 'pumping') showPumpForm.value = true
   else if (item.record_type === 'medicine') showMedicineForm.value = true
   else if (item.record_type === 'spit') showSpitForm.value = true
+  else if (item.record_type === 'sleep') {
+    sleepFormMode.value = 'manual'
+    showSleepForm.value = true
+  }
 }
 
 function openSleepForm(mode = 'timer') {
+  editRecord.value = null
   sleepFormMode.value = mode === 'manual' ? 'manual' : 'timer'
   showSleepForm.value = true
 }
@@ -193,9 +198,9 @@ watch(viewDate, () => {
 })
 
 watch(
-  [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm, showSpitForm],
-  ([f, d, t, p, m, s]) => {
-    if (!f && !d && !t && !p && !m && !s) editRecord.value = null
+  [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm, showSpitForm, showSleepForm],
+  ([f, d, t, p, m, s, sleep]) => {
+    if (!f && !d && !t && !p && !m && !s && !sleep) editRecord.value = null
   }
 )
 
@@ -336,6 +341,7 @@ onBeforeUnmount(() => {
       v-model:show="showSleepForm"
       :active-sleep="activeSleep"
       :initial-mode="sleepFormMode"
+      :edit-record="editRecord?.record_type === 'sleep' ? editRecord : null"
       @saved="onRecordSaved"
       @ended="loadData"
     />

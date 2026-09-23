@@ -37,20 +37,44 @@ function collectSleepEvents(familyId, day) {
   return events.sort((a, b) => a.at.valueOf() - b.at.valueOf())
 }
 
-function mergeIntervals(intervals) {
+export function mergeIntervals(intervals) {
   if (!intervals.length) return []
   const sorted = [...intervals].sort((a, b) => a[0] - b[0])
-  const merged = [sorted[0]]
+  const merged = [[sorted[0][0], sorted[0][1]]]
   for (let i = 1; i < sorted.length; i++) {
     const last = merged[merged.length - 1]
     const cur = sorted[i]
     if (cur[0] <= last[1]) {
       last[1] = Math.max(last[1], cur[1])
     } else {
-      merged.push(cur)
+      merged.push([cur[0], cur[1]])
     }
   }
   return merged
+}
+
+/**
+ * 将睡眠记录裁到 [windowStartMs, windowEndMs] 后合并重叠，返回分钟。
+ * 用起止时间算区间（不用 duration 字段），避免计时+补记碎觉重叠被加两次。
+ * @param {{ start_time: string, end_time?: string|null }[]} rows
+ * @param {number} windowStartMs
+ * @param {number} windowEndMs
+ */
+export function sumClippedSleepMinutes(rows, windowStartMs, windowEndMs) {
+  if (!(windowEndMs > windowStartMs)) return 0
+  const intervals = []
+  for (const r of rows || []) {
+    const start = dayjs(r.start_time)
+    if (!start.isValid()) continue
+    const end = r.end_time ? dayjs(r.end_time) : dayjs(windowEndMs)
+    if (!end.isValid()) continue
+    const a = Math.max(windowStartMs, start.valueOf())
+    const b = Math.min(windowEndMs, end.valueOf())
+    if (b > a) intervals.push([a, b])
+  }
+  const merged = mergeIntervals(intervals)
+  const ms = merged.reduce((s, [a, b]) => s + (b - a), 0)
+  return Math.round(ms / 60000)
 }
 
 function buildAwakeIntervals(events, dayStartMs, clipEndMs) {
@@ -241,33 +265,25 @@ export function estimateSleepFromEvents(events, day, options = {}) {
 
 /**
  * 手记睡眠合计（分钟）：已结束段落 + 进行中计时到 asOf。
+ * 按日历日窗口裁剪并合并重叠，避免计时与补记碎觉重复累加、跨夜漏算。
  * 「此刻」与统计主数字只认这个，不再用喂奶/尿布倒算。
  */
 export function handRecordedSleepMinutes(familyId, day, options = {}) {
   const asOf = resolveAsOf(day, options.asOf)
+  const dayStart = dayjs(`${day} 00:00:00`)
+  const dayEndExclusive = dayStart.add(1, 'day')
+  const clipEnd = dayjs(Math.min(asOf.valueOf(), dayEndExclusive.valueOf() - 1))
+
   const rows = db
     .prepare(
-      `SELECT start_time, end_time, duration FROM sleep_records
-       WHERE family_id = ? AND date(start_time) = ?`
+      `SELECT start_time, end_time FROM sleep_records
+       WHERE family_id = ?
+         AND start_time < ?
+         AND (end_time IS NULL OR end_time > ?)`
     )
-    .all(familyId, day)
+    .all(familyId, dayEndExclusive.format('YYYY-MM-DD HH:mm:ss'), dayStart.format('YYYY-MM-DD HH:mm:ss'))
 
-  let total = 0
-  for (const r of rows) {
-    if (r.end_time) {
-      const mins =
-        r.duration != null
-          ? Number(r.duration)
-          : dayjs(r.end_time).diff(dayjs(r.start_time), 'minute')
-      total += Math.max(0, mins || 0)
-      continue
-    }
-    const start = dayjs(r.start_time)
-    if (!start.isValid()) continue
-    if (start.valueOf() > asOf.valueOf()) continue
-    total += Math.max(0, asOf.diff(start, 'minute'))
-  }
-  return total
+  return sumClippedSleepMinutes(rows, dayStart.valueOf(), clipEnd.valueOf())
 }
 
 /**

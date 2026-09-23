@@ -3,6 +3,7 @@ import dayjs from 'dayjs'
 export {
   BACKFILL_FALLBACK_DAYS,
   FUTURE_GRACE_MINUTES,
+  parseLocalDateTime,
   parseAndValidateRecordTimestamp,
   recordTimestampBounds,
   clampRecordTimestamp,

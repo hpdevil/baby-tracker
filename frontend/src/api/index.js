@@ -80,6 +80,7 @@ export const sleepApi = {
   end: (id, data) => api.post(`/sleep/${id}/end`, data),
   reopen: (id) => api.post(`/sleep/${id}/reopen`),
   create: (data) => api.post('/sleep', data),
+  update: (id, data) => api.put(`/sleep/${id}`, data),
   remove: (id) => api.delete(`/sleep/${id}`),
 }
 

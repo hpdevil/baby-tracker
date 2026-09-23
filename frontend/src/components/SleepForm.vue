@@ -4,7 +4,7 @@ import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { sleepApi } from '../api'
 import { useAuthStore } from '../stores/auth'
-import { recordTimestampBounds, saveSuccessMessage } from '../lib/recordTimestamp'
+import { recordTimestampBounds, saveSuccessMessage, parseLocalDateTime } from '../lib/recordTimestamp'
 import RecordSheet from './RecordSheet.vue'
 
 const auth = useAuthStore()
@@ -21,6 +21,8 @@ const props = defineProps({
   activeSleep: { type: Object, default: null },
   /** timer | manual — 打开时默认页 */
   initialMode: { type: String, default: 'timer' },
+  /** 时间线点进来的已结束睡眠 */
+  editRecord: { type: Object, default: null },
 })
 const emit = defineEmits(['update:show', 'saved', 'ended'])
 
@@ -29,6 +31,8 @@ const mode = ref('timer')
 const submitting = ref(false)
 const elapsed = ref(0)
 let tickInterval = null
+
+const isEdit = computed(() => !!props.editRecord?.id && !!props.editRecord?.end_time)
 
 const DURATION_PRESETS = [15, 20, 30, 45, 60]
 const durationMins = ref(30)
@@ -48,6 +52,8 @@ const positions = [
   { key: 'prone', label: '俯卧' },
 ]
 
+const sheetTitle = computed(() => (isEdit.value ? '编辑睡眠' : '记录睡眠'))
+
 const durationLabel = computed(() => {
   const m = Number(durationMins.value) || 0
   if (m < 60) return `${m} 分钟`
@@ -57,28 +63,49 @@ const durationLabel = computed(() => {
 })
 
 const inferredStart = computed(() => {
-  const end = dayjs(endTimeLocal.value)
+  const end = parseLocalDateTime(endTimeLocal.value)
   if (!end.isValid()) return null
   return end.subtract(Number(durationMins.value) || 0, 'minute')
 })
+
+function loadEditRecord(r) {
+  const start = dayjs(r.start_time || r.timestamp)
+  const end = dayjs(r.end_time)
+  mode.value = 'manual'
+  showExactTimes.value = true
+  manualPosition.value = r.position || 'supine'
+  if (start.isValid() && end.isValid()) {
+    durationMins.value = Math.max(10, Math.min(120, end.diff(start, 'minute') || 30))
+    endTimeLocal.value = end.format('YYYY-MM-DDTHH:mm')
+    manual.value = {
+      startTime: start.format('YYYY-MM-DDTHH:mm'),
+      endTime: end.format('YYYY-MM-DDTHH:mm'),
+      position: manualPosition.value,
+    }
+  }
+}
 
 watch(
   () => props.show,
   (v) => {
     if (v) {
-      const prefer =
-        props.activeSleep?.id
-          ? 'timer'
-          : props.initialMode === 'manual'
-            ? 'manual'
-            : 'timer'
-      mode.value = prefer
-      durationMins.value = 30
-      endTimeLocal.value = dayjs().format('YYYY-MM-DDTHH:mm')
-      manualPosition.value = 'supine'
-      showExactTimes.value = false
-      syncExactFromDuration()
-      if (props.activeSleep) startElapsedTick()
+      if (isEdit.value) {
+        loadEditRecord(props.editRecord)
+      } else {
+        const prefer =
+          props.activeSleep?.id
+            ? 'timer'
+            : props.initialMode === 'manual'
+              ? 'manual'
+              : 'timer'
+        mode.value = prefer
+        durationMins.value = 30
+        endTimeLocal.value = dayjs().format('YYYY-MM-DDTHH:mm')
+        manualPosition.value = 'supine'
+        showExactTimes.value = false
+        syncExactFromDuration()
+      }
+      if (!isEdit.value && props.activeSleep) startElapsedTick()
     } else {
       stopElapsedTick()
     }
@@ -95,7 +122,7 @@ watch([durationMins, endTimeLocal], () => {
 })
 
 function syncExactFromDuration() {
-  const end = dayjs(endTimeLocal.value)
+  const end = parseLocalDateTime(endTimeLocal.value)
   if (!end.isValid()) return
   const start = end.subtract(Number(durationMins.value) || 0, 'minute')
   manual.value = {
@@ -167,8 +194,8 @@ async function submitManual() {
   } else {
     manual.value = { ...manual.value, position: manualPosition.value }
   }
-  const start = dayjs(manual.value.startTime)
-  const end = dayjs(manual.value.endTime)
+  let start = parseLocalDateTime(manual.value.startTime)
+  let end = parseLocalDateTime(manual.value.endTime)
   const { minDayjs, maxDayjs } = recordTimestampBounds(auth.birthDate)
   if (!start.isValid() || !end.isValid()) {
     showFailToast('请填写有效时间')
@@ -178,19 +205,34 @@ async function submitManual() {
     showFailToast('结束时间须晚于开始时间')
     return
   }
-  if (start.isBefore(minDayjs) || end.isAfter(maxDayjs)) {
-    showFailToast('请在生日或近90天内补录，不可选未来')
+  // 滑块补记：开始被推到生日前时，夹到可补录起点，而不是误报「未来」
+  if (!showExactTimes.value && start.isBefore(minDayjs, 'minute')) {
+    start = minDayjs
+    if (!end.isAfter(start)) {
+      showFailToast('这段时长会早于生日，请缩短或改结束时间')
+      return
+    }
+  }
+  if (start.isBefore(minDayjs, 'minute')) {
+    showFailToast('开始时间过早，请从生日或近90天内补录')
+    return
+  }
+  if (end.isAfter(maxDayjs, 'minute')) {
+    showFailToast('不能选择未来时间')
     return
   }
   submitting.value = true
   try {
-    const { data } = await sleepApi.create({
+    const payload = {
       startTime: start.format('YYYY-MM-DD HH:mm:ss'),
       endTime: end.format('YYYY-MM-DD HH:mm:ss'),
       position: manualPosition.value,
       duration: Math.max(1, end.diff(start, 'minute')),
-    })
-    showSuccessToast(saveSuccessMessage(start.toDate()))
+    }
+    const { data } = isEdit.value
+      ? await sleepApi.update(props.editRecord.id, payload)
+      : await sleepApi.create(payload)
+    showSuccessToast(saveSuccessMessage(start.toDate(), isEdit.value))
     emit('update:show', false)
     emit('saved', data)
   } catch (err) {
@@ -206,11 +248,11 @@ onUnmounted(stopElapsedTick)
 <template>
   <RecordSheet
     :show="show"
-    title="记录睡眠"
+    :title="sheetTitle"
     :show-submit="false"
     @update:show="emit('update:show', $event)"
   >
-    <div class="record-sheet__section">
+    <div v-if="!isEdit" class="record-sheet__section">
       <div class="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -231,7 +273,7 @@ onUnmounted(stopElapsedTick)
       </div>
     </div>
 
-    <div v-if="mode === 'timer'" class="card p-6 text-center record-sheet__section">
+    <div v-if="!isEdit && mode === 'timer'" class="card p-6 text-center record-sheet__section">
       <div v-if="activeSleep" class="text-5xl font-bold text-btn-sleep-text tracking-wider mb-2 tabular-nums">
         {{ elapsedDisplay }}
       </div>
@@ -324,7 +366,7 @@ onUnmounted(stopElapsedTick)
           class="w-full py-3 px-3 rounded-xl border border-border-soft bg-surface text-sm font-semibold text-cocoa"
         />
         <p v-if="inferredStart" class="text-[11px] font-semibold text-muted mt-1.5">
-          将记为 {{ inferredStart.format('HH:mm') }} → {{ dayjs(endTimeLocal).format('HH:mm') }}
+          将记为 {{ inferredStart.format('HH:mm') }} → {{ parseLocalDateTime(endTimeLocal).format('HH:mm') }}
         </p>
       </div>
 
@@ -377,7 +419,7 @@ onUnmounted(stopElapsedTick)
       </div>
 
       <van-button type="primary" block round size="large" :loading="submitting" class="record-sheet__submit" @click="submitManual">
-        保存这段睡眠
+        {{ isEdit ? '保存修改' : '保存这段睡眠' }}
       </van-button>
     </div>
   </RecordSheet>

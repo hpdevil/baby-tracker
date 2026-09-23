@@ -75,7 +75,7 @@ const removeApi = {
   spit: spitApi.remove,
 }
 
-const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine', 'spit'])
+const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine', 'spit', 'sleep'])
 
 function roleBadge(role) {
   const raw = String(role || '').trim()
@@ -166,9 +166,33 @@ function formatItem(item) {
     }
   }
   if (item.record_type === 'sleep') {
-    const dur = item.duration ? `${item.duration}分钟` : '进行中'
+    const start = dayjs(item.start_time || item.timestamp)
+    const end = item.end_time ? dayjs(item.end_time) : null
     const pos = item.position ? ` · ${SLEEP_POSITIONS[item.position] || item.position}` : ''
-    return { type: 'sleep', title: `睡觉 · ${dur}${pos}`, remark, time: item.timestamp }
+    let detail = '进行中'
+    if (start.isValid() && end?.isValid()) {
+      const mins = Math.max(0, end.diff(start, 'minute'))
+      const dur =
+        mins >= 60
+          ? `${Math.floor(mins / 60)}小时${mins % 60 ? `${mins % 60}分` : ''}`
+          : `${mins}分钟`
+      const startDay = start.format('YYYY-MM-DD')
+      const endDay = end.format('YYYY-MM-DD')
+      const startClock =
+        startDay !== props.viewDate ? `昨${start.format('HH:mm')}` : start.format('HH:mm')
+      const endClock = endDay !== startDay && endDay === props.viewDate
+        ? `今${end.format('HH:mm')}`
+        : end.format('HH:mm')
+      detail = `${startClock}–${endClock} · ${dur}`
+    } else if (start.isValid()) {
+      const startDay = start.format('YYYY-MM-DD')
+      const startClock =
+        startDay !== props.viewDate ? `昨${start.format('HH:mm')}` : start.format('HH:mm')
+      detail = `${startClock}起 · 进行中`
+    } else if (item.duration) {
+      detail = `${item.duration}分钟`
+    }
+    return { type: 'sleep', title: `睡觉 · ${detail}${pos}`, remark, time: item.timestamp }
   }
   if (item.record_type === 'temperature') {
     const method = { armpit: '腋', ear: '耳', forehead: '额' }[item.method] || ''
@@ -229,6 +253,10 @@ function formatItem(item) {
 
 function onEdit(item) {
   if (!editableTypes.has(item.record_type)) return
+  if (item.record_type === 'sleep' && !item.end_time) {
+    showToast('进行中的睡眠请点「醒了」结束')
+    return
+  }
   emit('edit', item)
 }
 
