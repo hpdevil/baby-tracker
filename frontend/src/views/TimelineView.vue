@@ -353,7 +353,7 @@ load()
     >
       <div v-if="previewPhoto" class="timeline-preview">
         <header class="timeline-preview__top">
-          <button type="button" class="timeline-preview__back" @click="previewPhoto = null">
+          <button type="button" class="timeline-preview__back" aria-label="返回时光轴" @click="previewPhoto = null">
             ← 返回
           </button>
           <button type="button" class="timeline-preview__del" @click="removePreviewPhoto">
@@ -369,7 +369,11 @@ load()
             @click.stop
           />
         </div>
-        <p class="timeline-preview__hint">点空白处或「返回」关闭</p>
+        <div class="timeline-preview__bottom">
+          <button type="button" class="timeline-preview__close" @click="previewPhoto = null">
+            关闭照片
+          </button>
+        </div>
       </div>
     </van-popup>
 
@@ -685,27 +689,32 @@ load()
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.65rem 0.85rem 0.5rem;
+  padding: 0.75rem 0.85rem 0.85rem;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.35) 70%, transparent 100%);
 }
 .timeline-preview__back {
-  min-height: 2.5rem;
-  padding: 0.4rem 0.95rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.15rem;
   border-radius: 999px;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 800;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #1a1816;
+  background: #f5f2ed;
+  border: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.timeline-preview__back:active {
+  filter: brightness(0.96);
 }
 .timeline-preview__del {
-  min-height: 2.2rem;
-  padding: 0.3rem 0.7rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.85rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  color: rgba(255, 220, 220, 0.92);
-  background: transparent;
-  border: 1px solid rgba(255, 160, 160, 0.35);
+  color: #ffd4d4;
+  background: rgba(80, 20, 20, 0.55);
+  border: 1px solid rgba(255, 160, 160, 0.45);
 }
 .timeline-preview__stage {
   flex: 1 1 auto;
@@ -718,17 +727,28 @@ load()
 .timeline-preview__stage :deep(.photo-blob-img) {
   width: 100%;
   height: auto;
-  max-height: calc(100vh - 7.5rem);
+  max-height: calc(100vh - 10.5rem);
   object-fit: contain;
 }
-.timeline-preview__hint {
+.timeline-preview__bottom {
   flex-shrink: 0;
-  margin: 0;
-  padding: 0.35rem 1rem 0.85rem;
-  text-align: center;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.45);
+  padding: 0.65rem 1rem calc(0.85rem + env(safe-area-inset-bottom, 0));
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.4) 65%, transparent 100%);
+}
+.timeline-preview__close {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  border: none;
+  border-radius: 0.95rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #1a1816;
+  background: #f5f2ed;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+.timeline-preview__close:active {
+  filter: brightness(0.96);
 }
 .timeline-comments {
   padding: 1rem 1.15rem 1.75rem;
