@@ -241,7 +241,8 @@ async function logout() {
             <div class="min-w-0">
               <div class="text-sm font-bold text-cocoa">默认简易模式</div>
               <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
-                适合长辈使用：大字按钮、常用记录。开启后打开 App 先进简易页，可点「完整版」回首页。
+                适合长辈：大字按钮、常用记录。开启后全家人打开 App 都先进简易页。
+                爷爷 / 奶奶 / 外公 / 外婆即使不开启，登录后也会默认进简易页；可点「完整版」回首页。
               </p>
             </div>
             <button

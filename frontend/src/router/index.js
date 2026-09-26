@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { defaultHomeRouteName } from '../lib/simpleHomePrefer'
 
 const routes = [
   {
@@ -66,7 +67,7 @@ router.beforeEach((to) => {
     return { name: 'login' }
   }
   if (to.meta.guest && auth.isLoggedIn) {
-    return { name: 'home' }
+    return { name: defaultHomeRouteName(auth.memberRole) }
   }
 })
 

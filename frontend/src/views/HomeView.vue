@@ -27,6 +27,7 @@ import MedicineTodayCard from '../components/MedicineTodayCard.vue'
 import MilkPlanHomeCard from '../components/MilkPlanHomeCard.vue'
 import WhatsNewSheet from '../components/WhatsNewSheet.vue'
 import { getFeedingGuidance } from '../data/guidance'
+import { prefersSimpleHomeByRole } from '../lib/simpleHomePrefer'
 import whatsNew from '../../whats-new.json'
 
 const auth = useAuthStore()
@@ -175,6 +176,11 @@ useFamilySync(() => loadData({ silent: true }), { paused: formOpen })
 async function maybeRedirectSimple() {
   if (sessionStorage.getItem('baby_tracker_skip_simple') === '1') return false
   if (sessionStorage.getItem('baby_tracker_skip_night') === '1') return false
+  // 爷爷/奶奶/外公/外婆：默认简易页（不必开家庭级开关）
+  if (prefersSimpleHomeByRole(auth.memberRole)) {
+    router.replace({ name: 'night' })
+    return true
+  }
   try {
     const { data } = await settingsApi.get()
     if (data.simpleModeDefault) {

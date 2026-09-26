@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast, showSuccessToast, showFailToast } from 'vant'
 import { useAuthStore } from '../stores/auth'
+import { defaultHomeRouteName } from '../lib/simpleHomePrefer'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -37,7 +38,8 @@ async function submit() {
       gender: needSetup.value ? gender.value : undefined,
     })
     showSuccessToast({ message: '欢迎回来 ✓' })
-    router.replace({ name: 'home' })
+    // 长辈角色先进简易页，避免先闪一下完整首页
+    router.replace({ name: defaultHomeRouteName(auth.memberRole) })
   } catch (err) {
     if (err.response?.data?.needSetup) {
       needSetup.value = true
