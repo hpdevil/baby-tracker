@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
-import html2canvas from 'html2canvas'
+import html2canvas from 'html2canvas-pro'
 import { showFailToast, showSuccessToast, showLoadingToast, closeToast } from 'vant'
 import { familyApi } from '../api'
 import PageHeader from '../components/PageHeader.vue'
