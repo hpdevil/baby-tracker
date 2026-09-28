@@ -1,11 +1,10 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
-import dayjs from 'dayjs'
+import { ref, watch, computed, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { spitApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
-import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 
 const props = defineProps({
   show: Boolean,
@@ -32,29 +31,33 @@ const isEdit = computed(() => !!props.editRecord?.id)
 
 const amountPresets = [5, 10, 20, 30, 50]
 
-watch(
-  () => props.show,
-  (v) => {
-    if (!v) return
-    if (props.editRecord) {
-      const r = props.editRecord
-      form.value = {
-        amount: r.amount != null ? String(r.amount) : '',
-        overflow: !!r.overflow,
-        projectile: !!r.projectile,
-        nose: !!r.nose,
-        calmAfter: r.calm_after !== false && r.calmAfter !== false,
-        materialNormal: r.material_normal !== false && r.materialNormal !== false,
-        remark: r.remark || '',
-        timestamp: dayjs(r.timestamp).toDate(),
-      }
-    } else {
-      form.value = emptyForm()
+function resetForm() {
+  if (props.editRecord) {
+    const r = props.editRecord
+    form.value = {
+      amount: r.amount != null ? String(r.amount) : '',
+      overflow: !!r.overflow,
+      projectile: !!r.projectile,
+      nose: !!r.nose,
+      calmAfter: r.calm_after !== false && r.calmAfter !== false,
+      materialNormal: r.material_normal !== false && r.materialNormal !== false,
+      remark: r.remark || '',
+      timestamp: toLocalDate(r.timestamp),
     }
+  } else {
+    form.value = emptyForm()
+  }
+}
+
+watch(
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) resetForm()
   }
 )
 
 async function submit() {
+  if (submitting.value) return
   const amount = Number(form.value.amount)
   if (!Number.isFinite(amount) || amount <= 0) {
     showFailToast('请填写吐奶量')
@@ -65,9 +68,10 @@ async function submit() {
     return
   }
   submitting.value = true
+  const editId = props.editRecord?.id || null
   try {
     const payload = {
-      timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+      timestamp: formatRecordTimestampForApi(form.value.timestamp),
       amount,
       overflow: form.value.overflow,
       projectile: form.value.projectile,
@@ -76,12 +80,13 @@ async function submit() {
       material_normal: form.value.materialNormal,
       remark: form.value.remark || null,
     }
-    const { data } = isEdit.value
-      ? await spitApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await spitApi.update(editId, payload)
       : await spitApi.create(payload)
-    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {

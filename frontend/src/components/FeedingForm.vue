@@ -1,6 +1,5 @@
 <script setup>
-import { ref, watch, computed, onUnmounted } from 'vue'
-import dayjs from 'dayjs'
+import { ref, watch, computed, onUnmounted, nextTick } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { feedingApi } from '../api'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
@@ -8,7 +7,7 @@ import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
 import { useAuthStore } from '../stores/auth'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
-import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 import { FORMULA_REGIONS, FORMULA_REGION_LABELS } from '../lib/feedingTypes'
 
 const FEED_DEFAULTS_KEY = 'baby_tracker_feeding_defaults'
@@ -108,18 +107,20 @@ const breastEstimateMl = computed(() => {
   return estimateBreastMl(totalBreastMinutes.value, auth.daysSinceBirth)
 })
 
-watch(() => props.show, (v) => {
-  if (v) {
-    showAdvanced.value = false
-    resetForm()
+watch(
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) {
+      showAdvanced.value = false
+      resetForm()
+    }
   }
-})
+)
 
 function resetForm() {
   stopTimer()
   if (props.editRecord) {
     const r = props.editRecord
-    const ts = dayjs(r.timestamp)
     form.value = {
       type: r.type || 'formula',
       amount: r.amount != null ? String(r.amount) : '',
@@ -128,7 +129,7 @@ function resetForm() {
       formulaMixHkPct: Number.isFinite(Number(r.formulaMixHkPct ?? r.formula_mix_hk_pct))
         ? Number(r.formulaMixHkPct ?? r.formula_mix_hk_pct)
         : 50,
-      timestamp: ts.toDate(),
+      timestamp: toLocalDate(r.timestamp),
     }
     activeSide.value = 'left'
     sideTimes.value = { left: 0, right: 0 }
@@ -253,6 +254,7 @@ function buildBreastRemark() {
 }
 
 async function submit() {
+  if (submitting.value) return
   if (showAmount.value && !form.value.amount) {
     showFailToast('请填写毫升数')
     return
@@ -269,11 +271,12 @@ async function submit() {
 
   stopTimer()
   submitting.value = true
+  const editId = props.editRecord?.id || null
   try {
     const breastAmount = measuredBreastMl.value
     const payload = {
       type: form.value.type,
-      timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+      timestamp: formatRecordTimestampForApi(form.value.timestamp),
       amount: showAmount.value
         ? Number(form.value.amount)
         : breastAmount != null
@@ -292,10 +295,10 @@ async function submit() {
           ? Number(form.value.formulaMixHkPct) || 50
           : null,
     }
-    const { data } = isEdit.value
-      ? await feedingApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await feedingApi.update(editId, payload)
       : await feedingApi.create(payload)
-    if (!isEdit.value) {
+    if (!editId) {
       writeFeedDefaults({
         type: payload.type,
         amount: payload.amount != null ? payload.amount : '',
@@ -303,9 +306,10 @@ async function submit() {
         formulaMixHkPct: Number(form.value.formulaMixHkPct) || 50,
       })
     }
-    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || err.response?.data?.error || '保存失败')
   } finally {

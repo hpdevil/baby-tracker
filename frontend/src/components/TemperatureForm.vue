@@ -1,12 +1,11 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
-import dayjs from 'dayjs'
+import { ref, watch, computed, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { temperatureApi } from '../api'
 import { tempStatus } from '../data/guidance'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
-import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 
 const props = defineProps({
   show: Boolean,
@@ -24,22 +23,27 @@ const methods = [
   { key: 'forehead', label: '额温' },
 ]
 
-watch(() => props.show, (v) => {
-  if (!v) return
+function resetForm() {
   if (props.editRecord) {
     const r = props.editRecord
-    const ts = dayjs(r.timestamp)
     form.value = {
       value: r.value != null ? String(r.value) : '36.5',
       ambient: r.ambient != null ? String(r.ambient) : '',
       method: r.method || 'armpit',
       remark: r.remark || '',
-      timestamp: ts.toDate(),
+      timestamp: toLocalDate(r.timestamp),
     }
   } else {
     form.value = { value: '36.5', ambient: '', method: 'armpit', remark: '', timestamp: new Date() }
   }
-})
+}
+
+watch(
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) resetForm()
+  }
+)
 
 const previewStatus = () => tempStatus(Number(form.value.value))
 
@@ -56,6 +60,7 @@ function bumpAmbient(delta) {
 }
 
 async function submit() {
+  if (submitting.value) return
   const v = Number(form.value.value)
   if (Number.isNaN(v) || v < 34 || v > 42) {
     showFailToast('请输入有效体温 34-42°C')
@@ -70,20 +75,22 @@ async function submit() {
     }
   }
   submitting.value = true
+  const editId = props.editRecord?.id || null
   try {
     const payload = {
       value: v,
       ambient,
       method: form.value.method,
-      timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+      timestamp: formatRecordTimestampForApi(form.value.timestamp),
       remark: form.value.remark || null,
     }
-    const { data } = isEdit.value
-      ? await temperatureApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await temperatureApi.update(editId, payload)
       : await temperatureApi.create(payload)
-    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {

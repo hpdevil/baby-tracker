@@ -1,10 +1,9 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
-import dayjs from 'dayjs'
+import { ref, watch, computed, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { dietApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
-import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 
 const props = defineProps({
   show: Boolean,
@@ -31,23 +30,26 @@ const form = ref(emptyForm())
 const submitting = ref(false)
 const isEdit = computed(() => !!props.editRecord?.id)
 
-watch(
-  () => props.show,
-  (v) => {
-    if (!v) return
-    if (props.editRecord) {
-      const r = props.editRecord
-      form.value = {
-        food: r.food || '',
-        amount: r.amount != null && r.amount !== '' ? String(r.amount) : '',
-        unit: r.unit || 'g',
-        remark: r.remark || '',
-        timestamp: dayjs(r.timestamp).toDate(),
-      }
-    } else {
-      form.value = emptyForm()
-      if (props.presetFood) form.value.food = props.presetFood
+function resetForm() {
+  if (props.editRecord) {
+    const r = props.editRecord
+    form.value = {
+      food: r.food || '',
+      amount: r.amount != null && r.amount !== '' ? String(r.amount) : '',
+      unit: r.unit || 'g',
+      remark: r.remark || '',
+      timestamp: toLocalDate(r.timestamp),
     }
+  } else {
+    form.value = emptyForm()
+    if (props.presetFood) form.value.food = props.presetFood
+  }
+}
+
+watch(
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) resetForm()
   }
 )
 
@@ -56,6 +58,7 @@ function pickRecent(name) {
 }
 
 async function submit() {
+  if (submitting.value) return
   const food = form.value.food.trim()
   if (!food) {
     showFailToast('请填写食物')
@@ -74,24 +77,25 @@ async function submit() {
     return
   }
   submitting.value = true
+  const editId = props.editRecord?.id || null
   try {
     const payload = {
-      timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+      timestamp: formatRecordTimestampForApi(form.value.timestamp),
       food,
       amount,
       unit: amount != null ? form.value.unit : form.value.unit || null,
       remark: form.value.remark || null,
     }
-    // 没填量时仍可只记食物；单位可空
     if (amount == null) {
       payload.unit = form.value.unit || null
     }
-    const { data } = isEdit.value
-      ? await dietApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await dietApi.update(editId, payload)
       : await dietApi.create(payload)
-    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {

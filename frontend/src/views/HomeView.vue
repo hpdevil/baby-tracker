@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, inject, watch, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, inject, watch, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { useAuthStore } from '../stores/auth'
@@ -28,6 +28,7 @@ import MilkPlanHomeCard from '../components/MilkPlanHomeCard.vue'
 import WhatsNewSheet from '../components/WhatsNewSheet.vue'
 import { getFeedingGuidance } from '../data/guidance'
 import { prefersSimpleHomeByRole } from '../lib/simpleHomePrefer'
+import { parseLocalDateTime } from '../lib/recordTimestamp'
 import whatsNew from '../../whats-new.json'
 
 const auth = useAuthStore()
@@ -101,7 +102,8 @@ function syncPullDisabled() {
 
 function onRecordSaved(record) {
   const ts = record?.timestamp || record?.start_time
-  const d = ts ? dayjs(ts).format('YYYY-MM-DD') : null
+  const parsed = ts ? parseLocalDateTime(ts) : null
+  const d = parsed?.isValid() ? parsed.format('YYYY-MM-DD') : null
   clearEtag()
   if (d && d !== viewDate.value) {
     viewDate.value = d // watch(viewDate) → loadData
@@ -126,8 +128,10 @@ function openCreate(type) {
   if (type === 'medicine') showMedicineForm.value = true
 }
 
-function onEdit(item) {
+async function onEdit(item) {
   editRecord.value = item
+  // 先写入 editRecord，再打开表单，避免偶发以「新建」态打开导致保存失败
+  await nextTick()
   if (item.record_type === 'feeding') showFeedingForm.value = true
   else if (item.record_type === 'diaper') showDiaperForm.value = true
   else if (item.record_type === 'temperature') showTempForm.value = true

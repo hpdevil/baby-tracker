@@ -1,11 +1,10 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
-import dayjs from 'dayjs'
+import { ref, watch, computed, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { pumpingApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
-import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 
 const props = defineProps({
   show: Boolean,
@@ -22,45 +21,53 @@ const totalPreview = computed(() => {
   return (Number(form.value.amountLeft) || 0) + (Number(form.value.amountRight) || 0)
 })
 
-watch(() => props.show, (v) => {
-  if (!v) return
+function resetForm() {
   if (props.editRecord) {
     const r = props.editRecord
-    const ts = dayjs(r.timestamp)
     form.value = {
       amountLeft: r.amount_left != null ? String(r.amount_left) : '',
       amountRight: r.amount_right != null ? String(r.amount_right) : '',
       amountTotal: r.amount_total != null ? String(r.amount_total) : '',
       duration: r.duration != null ? String(r.duration) : '',
       remark: r.remark || '',
-      timestamp: ts.toDate(),
+      timestamp: toLocalDate(r.timestamp),
     }
   } else {
     form.value = { amountLeft: '', amountRight: '', amountTotal: '', duration: '', remark: '', timestamp: new Date() }
   }
-})
+}
+
+watch(
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) resetForm()
+  }
+)
 
 async function submit() {
+  if (submitting.value) return
   if (!totalPreview.value) {
     showFailToast('请填写泵奶量')
     return
   }
   submitting.value = true
+  const editId = props.editRecord?.id || null
   try {
     const payload = {
-      timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+      timestamp: formatRecordTimestampForApi(form.value.timestamp),
       amountLeft: form.value.amountLeft ? Number(form.value.amountLeft) : null,
       amountRight: form.value.amountRight ? Number(form.value.amountRight) : null,
       amountTotal: form.value.amountTotal ? Number(form.value.amountTotal) : totalPreview.value,
       duration: form.value.duration ? Number(form.value.duration) : null,
       remark: form.value.remark || null,
     }
-    const { data } = isEdit.value
-      ? await pumpingApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await pumpingApi.update(editId, payload)
       : await pumpingApi.create(payload)
-    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {

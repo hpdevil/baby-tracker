@@ -1,11 +1,10 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
-import dayjs from 'dayjs'
+import { ref, watch, computed, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { diaperApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
-import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 
 const props = defineProps({
   show: Boolean,
@@ -26,39 +25,47 @@ const types = [
 const colorHints = ['黄色', '绿色', '棕色', '黑色', '带血']
 const textureHints = ['稀', '糊状', '正常', '偏硬', '水样']
 
-watch(() => props.show, (v) => {
-  if (!v) return
+function resetForm() {
   if (props.editRecord) {
     const r = props.editRecord
-    const ts = dayjs(r.timestamp)
     form.value = {
       type: r.type || 'pee',
       color: r.color || '',
       texture: r.texture || '',
       remark: r.remark || '',
-      timestamp: ts.toDate(),
+      timestamp: toLocalDate(r.timestamp),
     }
   } else {
     form.value = { type: 'pee', color: '', texture: '', remark: '', timestamp: new Date() }
   }
-})
+}
+
+watch(
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) resetForm()
+  }
+)
 
 async function submit() {
+  if (submitting.value) return
   submitting.value = true
+  const editId = props.editRecord?.id || null
   try {
     const payload = {
       type: form.value.type,
-      timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+      timestamp: formatRecordTimestampForApi(form.value.timestamp),
       color: form.value.color || null,
       texture: form.value.texture || null,
       remark: form.value.remark || null,
     }
-    const { data } = isEdit.value
-      ? await diaperApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await diaperApi.update(editId, payload)
       : await diaperApi.create(payload)
-    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {

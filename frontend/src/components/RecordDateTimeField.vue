@@ -6,6 +6,8 @@ import {
   recordTimestampBounds,
   clampRecordTimestamp,
   formatRecordTimestamp,
+  toLocalDate,
+  parseLocalDateTime,
 } from '../lib/recordTimestamp'
 
 const props = defineProps({
@@ -26,7 +28,7 @@ const bounds = computed(() => recordTimestampBounds(auth.birthDate))
 const display = computed(() => formatRecordTimestamp(props.modelValue))
 
 function syncFromModel(value) {
-  const t = dayjs(clampRecordTimestamp(value, auth.birthDate))
+  const t = dayjs(clampRecordTimestamp(toLocalDate(value), auth.birthDate))
   dateValue.value = [t.format('YYYY'), t.format('MM'), t.format('DD')]
   timeValue.value = [t.format('HH'), t.format('mm')]
 }
@@ -42,7 +44,14 @@ function onConfirm() {
     showPicker.value = false
     return
   }
-  const next = dayjs(`${y}-${mo}-${d} ${h}:${mi}:00`)
+  // 用本地墙钟构造，避免无时区字符串在 WebView 被当成 UTC
+  const next = parseLocalDateTime(
+    `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')} ${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00`
+  )
+  if (!next.isValid()) {
+    showPicker.value = false
+    return
+  }
   emit('update:modelValue', clampRecordTimestamp(next.toDate(), auth.birthDate))
   showPicker.value = false
 }

@@ -8,7 +8,7 @@ import { formatHydrolyzedRegionShort } from '../lib/feedingTypes'
 import { SLEEP_POSITIONS } from '../data/guidance'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { useAuthStore } from '../stores/auth'
-import { recordTimestampBounds } from '../lib/recordTimestamp'
+import { recordTimestampBounds, parseLocalDateTime } from '../lib/recordTimestamp'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -34,11 +34,11 @@ const canGoNext = computed(() => props.viewDate < todayStr.value)
 const titleLabel = computed(() => {
   if (isToday.value) return '今日时间线'
   if (props.viewDate === dayjs().subtract(1, 'day').format('YYYY-MM-DD')) return '昨天时间线'
-  return `${dayjs(props.viewDate).format('M月D日')}时间线`
+  return `${parseLocalDateTime(props.viewDate).format('M月D日')}时间线`
 })
 
 const emptyLabel = computed(() =>
-  isToday.value ? '今天还没有记录' : `${dayjs(props.viewDate).format('M月D日')}还没有记录`
+  isToday.value ? '今天还没有记录' : `${parseLocalDateTime(props.viewDate).format('M月D日')}还没有记录`
 )
 
 watch(
@@ -98,7 +98,7 @@ function roleBadge(role) {
 }
 
 function shiftDay(delta) {
-  const next = dayjs(props.viewDate).add(delta, 'day').format('YYYY-MM-DD')
+  const next = parseLocalDateTime(props.viewDate).add(delta, 'day').format('YYYY-MM-DD')
   if (next < minViewDate.value || next > todayStr.value) return
   emit('update:viewDate', next)
 }
@@ -166,8 +166,8 @@ function formatItem(item) {
     }
   }
   if (item.record_type === 'sleep') {
-    const start = dayjs(item.start_time || item.timestamp)
-    const end = item.end_time ? dayjs(item.end_time) : null
+    const start = parseLocalDateTime(item.start_time || item.timestamp)
+    const end = item.end_time ? parseLocalDateTime(item.end_time) : null
     const pos = item.position ? ` · ${SLEEP_POSITIONS[item.position] || item.position}` : ''
     let detail = '进行中'
     if (start.isValid() && end?.isValid()) {
@@ -344,7 +344,7 @@ async function onDelete(item) {
               <div v-if="view.remark" class="timeline-item__remark">{{ view.remark }}</div>
             </div>
             <div class="timeline-item__time">
-              {{ dayjs(view.time).format('HH:mm') }}
+              {{ parseLocalDateTime(view.time).format('HH:mm') }}
               <span v-if="editableTypes.has(item.record_type)" class="text-muted font-semibold ml-0.5">›</span>
             </div>
           </div>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, computed, onUnmounted } from 'vue'
+import { ref, watch, computed, onUnmounted, nextTick } from 'vue'
 import dayjs from 'dayjs'
 import { showSuccessToast, showFailToast } from 'vant'
 import { sleepApi } from '../api'
@@ -69,8 +69,8 @@ const inferredStart = computed(() => {
 })
 
 function loadEditRecord(r) {
-  const start = dayjs(r.start_time || r.timestamp)
-  const end = dayjs(r.end_time)
+  const start = parseLocalDateTime(r.start_time || r.timestamp)
+  const end = parseLocalDateTime(r.end_time)
   mode.value = 'manual'
   showExactTimes.value = true
   manualPosition.value = r.position || 'supine'
@@ -86,9 +86,9 @@ function loadEditRecord(r) {
 }
 
 watch(
-  () => props.show,
-  (v) => {
-    if (v) {
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) {
       if (isEdit.value) {
         loadEditRecord(props.editRecord)
       } else {
@@ -147,7 +147,7 @@ function stopElapsedTick() {
 
 function updateElapsed() {
   if (!props.activeSleep) return
-  elapsed.value = dayjs().diff(dayjs(props.activeSleep.start_time), 'second')
+  elapsed.value = dayjs().diff(parseLocalDateTime(props.activeSleep.start_time), 'second')
 }
 
 const elapsedDisplay = computed(() => {
@@ -160,6 +160,7 @@ const elapsedDisplay = computed(() => {
 })
 
 async function startSleep() {
+  if (submitting.value) return
   submitting.value = true
   try {
     const { data } = await sleepApi.start()
@@ -174,13 +175,14 @@ async function startSleep() {
 }
 
 async function endSleep() {
-  if (!props.activeSleep) return
+  if (submitting.value || !props.activeSleep) return
   submitting.value = true
   try {
     const { data } = await sleepApi.end(props.activeSleep.id, { position: endPosition.value })
     showSuccessToast('睡眠记录已保存')
-    emit('update:show', false)
     emit('ended', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '结束失败')
   } finally {
@@ -189,6 +191,7 @@ async function endSleep() {
 }
 
 async function submitManual() {
+  if (submitting.value) return
   if (!showExactTimes.value) {
     syncExactFromDuration()
   } else {
@@ -222,6 +225,7 @@ async function submitManual() {
     return
   }
   submitting.value = true
+  const editId = isEdit.value ? props.editRecord.id : null
   try {
     const payload = {
       startTime: start.format('YYYY-MM-DD HH:mm:ss'),
@@ -229,12 +233,13 @@ async function submitManual() {
       position: manualPosition.value,
       duration: Math.max(1, end.diff(start, 'minute')),
     }
-    const { data } = isEdit.value
-      ? await sleepApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await sleepApi.update(editId, payload)
       : await sleepApi.create(payload)
-    showSuccessToast(saveSuccessMessage(start.toDate(), isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(start.toDate(), !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -282,7 +287,7 @@ onUnmounted(stopElapsedTick)
       </div>
 
       <p v-if="activeSleep" class="text-xs font-semibold text-cocoa-secondary mb-3">
-        开始于 {{ dayjs(activeSleep.start_time).format('HH:mm') }}
+        开始于 {{ parseLocalDateTime(activeSleep.start_time).format('HH:mm') }}
       </p>
 
       <div v-if="activeSleep" class="mb-4">

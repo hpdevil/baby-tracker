@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import dayjs from 'dayjs'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { allergyPlanApi, dietApi } from '../api'
@@ -367,9 +367,10 @@ function openCreateDiet(food = '') {
   showDietForm.value = true
 }
 
-function openEditDiet(item) {
+async function openEditDiet(item) {
   editDiet.value = item
   presetFood.value = ''
+  await nextTick()
   showDietForm.value = true
 }
 
@@ -397,6 +398,10 @@ function onDietSaved() {
   loadDiet()
   loadRecent()
 }
+
+watch(showDietForm, (v) => {
+  if (!v) editDiet.value = null
+})
 
 watch(viewDate, loadDiet)
 onMounted(async () => {

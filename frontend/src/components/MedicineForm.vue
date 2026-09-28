@@ -1,11 +1,10 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
-import dayjs from 'dayjs'
+import { ref, watch, computed, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { medicineApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
-import { saveSuccessMessage } from '../lib/recordTimestamp'
+import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 
 const props = defineProps({
   show: Boolean,
@@ -20,43 +19,51 @@ const submitting = ref(false)
 
 const isEdit = computed(() => !!props.editRecord?.id)
 
-watch(() => props.show, (v) => {
-  if (!v) return
+function resetForm() {
   if (props.editRecord) {
     const r = props.editRecord
-    const ts = dayjs(r.timestamp)
     form.value = {
       name: r.name || '',
       category: r.category || 'supplement',
       dose: r.dose || '',
       remark: r.remark || '',
-      timestamp: ts.toDate(),
+      timestamp: toLocalDate(r.timestamp),
     }
   } else {
     form.value = { name: '维生素D', category: 'supplement', dose: '', remark: '', timestamp: new Date() }
   }
-})
+}
+
+watch(
+  () => [props.show, props.editRecord?.id ?? null],
+  ([show]) => {
+    if (show) resetForm()
+  }
+)
 
 async function submit() {
+  if (submitting.value) return
   if (!form.value.name.trim()) {
     showFailToast('请填写名称')
     return
   }
   submitting.value = true
+  const editId = props.editRecord?.id || null
   try {
     const payload = {
-      timestamp: dayjs(form.value.timestamp).format('YYYY-MM-DD HH:mm:ss'),
+      timestamp: formatRecordTimestampForApi(form.value.timestamp),
       name: form.value.name.trim(),
       category: form.value.category,
       dose: form.value.dose || null,
       remark: form.value.remark || null,
     }
-    const { data } = isEdit.value
-      ? await medicineApi.update(props.editRecord.id, payload)
+    const { data } = editId
+      ? await medicineApi.update(editId, payload)
       : await medicineApi.create(payload)
-    showSuccessToast(saveSuccessMessage(form.value.timestamp, isEdit.value))
-    emit('update:show', false)
+    showSuccessToast(saveSuccessMessage(form.value.timestamp, !!editId))
     emit('saved', data)
+    await nextTick()
+    emit('update:show', false)
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {

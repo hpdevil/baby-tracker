@@ -87,3 +87,19 @@ export function clampRecordTimestamp(value, birthDate, now = dayjs()) {
   if (t.isAfter(maxDayjs)) return maxDayjs.toDate()
   return t.toDate()
 }
+
+/** 编辑回填：字符串墙钟 → Date（避免 WebView 把 `YYYY-MM-DD HH:mm:ss` 当 UTC） */
+export function toLocalDate(value, fallback = new Date()) {
+  const t = parseLocalDateTime(value)
+  return t.isValid() ? t.toDate() : fallback
+}
+
+/** 提交给后端的本地时间字符串 */
+export function formatRecordTimestampForApi(value) {
+  if (value instanceof Date || typeof value === 'number') {
+    const t = dayjs(value)
+    return t.isValid() ? t.format('YYYY-MM-DD HH:mm:ss') : dayjs().format('YYYY-MM-DD HH:mm:ss')
+  }
+  const t = parseLocalDateTime(value)
+  return t.isValid() ? t.format('YYYY-MM-DD HH:mm:ss') : dayjs().format('YYYY-MM-DD HH:mm:ss')
+}
