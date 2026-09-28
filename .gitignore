@@ -7,3 +7,11 @@ backend/data/*.db-*
 /data/
 *.db
 .DS_Store
+frontend/android-server.json
+frontend/android/.gradle/
+frontend/android/app/build/
+frontend/android/build/
+frontend/android/local.properties
+frontend/android/captures/
+*.apk
+*.aab
