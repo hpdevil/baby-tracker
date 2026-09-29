@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="宝宝记录" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#FDFBF7" />
+    <title>宝宝成长记录</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('baby_tracker_theme');
+          var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-DH6Y5LSK.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/axios-BYS4mTg9.js">
+    <link rel="modulepreload" crossorigin href="/assets/runtime-core.esm-bundler-CgfA_07f.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-ZXJEQ9r7.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

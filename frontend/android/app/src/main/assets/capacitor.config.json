@@ -1,0 +1,18 @@
+{
+	"appId": "com.xiaolaohu.babytracker",
+	"appName": "宝宝记录",
+	"webDir": "dist",
+	"android": {
+		"allowMixedContent": true
+	},
+	"server": {
+		"url": "http://39.99.33.245:5252",
+		"cleartext": true
+	},
+	"plugins": {
+		"SplashScreen": {
+			"launchAutoHide": true,
+			"backgroundColor": "#FFF8F0"
+		}
+	}
+}
