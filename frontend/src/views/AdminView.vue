@@ -4,13 +4,16 @@ import { showConfirmDialog, showSuccessToast, showFailToast } from 'vant'
 import {
   Chart as ChartJS,
   ArcElement,
+  BarElement,
+  CategoryScale,
+  LinearScale,
   Tooltip,
   Legend,
 } from 'chart.js'
-import { Doughnut } from 'vue-chartjs'
+import { Doughnut, Bar } from 'vue-chartjs'
 import { adminApi } from '../api'
 
-ChartJS.register(ArcElement, Tooltip, Legend)
+ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 
 const ADMIN_KEY = 'baby_tracker_admin_token'
 const ACTION_LABEL = {
@@ -19,6 +22,23 @@ const ACTION_LABEL = {
   import_family: '导入家庭',
   update_family: '修改资料',
   regenerate_code: '重置暗号',
+  create_invite: '创建邀请码',
+  revoke_invite: '作废邀请码',
+  extend_family: '续期家庭',
+}
+
+const TYPE_LABEL = {
+  feeding: '喂奶',
+  diaper: '尿布',
+  sleep: '睡眠',
+  temperature: '体温',
+  pumping: '泵奶',
+  medicine: '用药',
+  growth: '成长',
+  awake: '醒着',
+  spit: '吐奶',
+  diet: '饮食',
+  vaccine: '疫苗',
 }
 
 const CHART_COLORS = ['#C4785A', '#7A9E7E', '#6B8CAE', '#D4A574', '#9B7EBD', '#5C8A8A', '#B85C5C', '#8A8A8A']
@@ -30,6 +50,7 @@ const loggingIn = ref(false)
 const loading = ref(false)
 const families = ref([])
 const overview = ref(null)
+const analytics = ref(null)
 const auditLogs = ref([])
 const detail = ref(null)
 const detailLoading = ref(false)
@@ -41,7 +62,18 @@ const editForm = ref({
   birthDate: '',
   gender: 'boy',
   code: '',
+  plan: 'legacy',
+  expiresAt: '',
 })
+
+const invites = ref([])
+const inviteForm = ref({
+  maxUses: '1',
+  grantDays: '30',
+  note: '',
+  expiresAt: '',
+})
+const creatingInvite = ref(false)
 
 const isLoggedIn = () => !!token.value
 
@@ -85,6 +117,67 @@ const chartOptions = {
   },
 }
 
+const writesBar = computed(() => {
+  const days = analytics.value?.writesByDay || []
+  return {
+    labels: days.map((d) => d.label),
+    datasets: [
+      {
+        label: '写入',
+        data: days.map((d) => d.count),
+        backgroundColor: '#C4785A',
+        borderRadius: 4,
+      },
+    ],
+  }
+})
+
+const writesBarOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { ticks: { font: { size: 9 }, color: '#8A7A6A' }, grid: { display: false } },
+    y: {
+      beginAtZero: true,
+      ticks: { font: { size: 9 }, color: '#8A7A6A', precision: 0 },
+      grid: { color: 'rgba(0,0,0,0.04)' },
+    },
+  },
+}
+
+const typeDonut = computed(() => {
+  const map = analytics.value?.recordsByType || {}
+  const entries = Object.entries(map).filter(([, n]) => n > 0)
+  if (!entries.length) {
+    return {
+      labels: ['暂无'],
+      datasets: [{ data: [1], backgroundColor: ['#E8DFD4'], borderWidth: 0 }],
+    }
+  }
+  return {
+    labels: entries.map(([k]) => TYPE_LABEL[k] || k),
+    datasets: [
+      {
+        data: entries.map(([, n]) => n),
+        backgroundColor: entries.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]),
+        borderWidth: 0,
+      },
+    ],
+  }
+})
+
+const typeDonutOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { boxWidth: 8, font: { size: 10 }, color: '#6B5B4F' },
+    },
+  },
+}
+
 async function checkStatus() {
   try {
     const { data } = await adminApi.status()
@@ -121,6 +214,8 @@ async function logout() {
   families.value = []
   overview.value = null
   auditLogs.value = []
+  invites.value = []
+  analytics.value = null
   detail.value = null
 }
 
@@ -128,14 +223,18 @@ async function refreshAll() {
   if (!token.value) return
   loading.value = true
   try {
-    const [famRes, ovRes, auditRes] = await Promise.all([
+    const [famRes, ovRes, auditRes, invRes, anRes] = await Promise.all([
       adminApi.families(),
       adminApi.overview(),
       adminApi.audit(40),
+      adminApi.invites(),
+      adminApi.analytics(),
     ])
     families.value = famRes.data.families || []
     overview.value = ovRes.data
     auditLogs.value = auditRes.data.logs || []
+    invites.value = invRes.data.invites || []
+    analytics.value = anRes.data
   } catch (err) {
     showFailToast(err.message || '加载失败')
     if (err.response?.status === 401) await logout()
@@ -164,6 +263,8 @@ function syncEditForm(f) {
     birthDate: f.birthDate || '',
     gender: f.gender === 'girl' ? 'girl' : 'boy',
     code: f.code || '',
+    plan: f.plan || 'legacy',
+    expiresAt: f.expiresAt || '',
   }
 }
 
@@ -175,7 +276,14 @@ async function saveProfile() {
   if (!detail.value) return
   saving.value = true
   try {
-    const { data } = await adminApi.updateFamily(detail.value.id, { ...editForm.value })
+    const { data } = await adminApi.updateFamily(detail.value.id, {
+      babyName: editForm.value.babyName,
+      birthDate: editForm.value.birthDate,
+      gender: editForm.value.gender,
+      code: editForm.value.code,
+      plan: editForm.value.plan,
+      expiresAt: editForm.value.expiresAt || null,
+    })
     detail.value = data.family
     syncEditForm(data.family)
     showSuccessToast('已保存')
@@ -184,6 +292,107 @@ async function saveProfile() {
     showFailToast(err.message || '保存失败')
   } finally {
     saving.value = false
+  }
+}
+
+async function createInvite() {
+  creatingInvite.value = true
+  try {
+    const { data } = await adminApi.createInvite({
+      maxUses: Number(inviteForm.value.maxUses) || 1,
+      grantDays: Number(inviteForm.value.grantDays) || 30,
+      note: inviteForm.value.note || undefined,
+      expiresAt: inviteForm.value.expiresAt || undefined,
+    })
+    showSuccessToast(`已创建 ${data.invite.code}`)
+    inviteForm.value.note = ''
+    await refreshAll()
+  } catch (err) {
+    showFailToast(err.message || '创建失败')
+  } finally {
+    creatingInvite.value = false
+  }
+}
+
+async function revokeInvite(row) {
+  try {
+    await showConfirmDialog({
+      title: '作废邀请码？',
+      message: row.code,
+      confirmButtonText: '作废',
+      confirmButtonColor: '#c45c5c',
+    })
+  } catch {
+    return
+  }
+  try {
+    await adminApi.revokeInvite(row.id)
+    showSuccessToast('已作废')
+    await refreshAll()
+  } catch (err) {
+    showFailToast(err.message || '操作失败')
+  }
+}
+
+function planLabel(plan) {
+  return (
+    {
+      legacy: '家用(永久)',
+      internal: '内部',
+      trial: '试用',
+      paid: '付费',
+    }[plan] || plan || '—'
+  )
+}
+
+function inviteStatusLabel(s) {
+  return (
+    {
+      active: '可用',
+      exhausted: '已用完',
+      expired: '已过期',
+      revoked: '已作废',
+    }[s] || s
+  )
+}
+
+async function copyText(text, okMsg = '已复制') {
+  const t = String(text || '')
+  if (!t) return
+  try {
+    await navigator.clipboard.writeText(t)
+    showSuccessToast(okMsg)
+  } catch {
+    showFailToast('复制失败，请手动选择')
+  }
+}
+
+async function extendFamily(days = 30, plan) {
+  if (!detail.value) return
+  try {
+    const { data } = await adminApi.extendFamily(detail.value.id, { days, plan })
+    detail.value = data.family
+    syncEditForm(data.family)
+    showSuccessToast(`已续期 ${days} 天`)
+    await refreshAll()
+  } catch (err) {
+    showFailToast(err.message || '续期失败')
+  }
+}
+
+async function markUnlimited(plan = 'legacy') {
+  if (!detail.value) return
+  try {
+    const { data } = await adminApi.updateFamily(detail.value.id, {
+      plan,
+      expiresAt: null,
+    })
+    detail.value = data.family
+    syncEditForm(data.family)
+    showSuccessToast(plan === 'internal' ? '已标为内部永久' : '已标为家用永久')
+    await refreshAll()
+  } catch (err) {
+    showFailToast(err.message || '操作失败')
   }
 }
 
@@ -319,7 +528,7 @@ onMounted(async () => {
       </div>
 
       <!-- 系统状态 -->
-      <div v-if="overview" class="grid grid-cols-2 gap-2 mb-5">
+      <div v-if="overview" class="grid grid-cols-2 gap-2 mb-3">
         <div class="card p-3">
           <div class="text-[10px] font-semibold text-muted">家庭 / 成员</div>
           <div class="text-lg font-extrabold text-cocoa mt-0.5">
@@ -330,7 +539,7 @@ onMounted(async () => {
         <div class="card p-3">
           <div class="text-[10px] font-semibold text-muted">今日写入</div>
           <div class="text-lg font-extrabold text-cocoa mt-0.5">{{ overview.todayWrites }}</div>
-          <div class="text-[10px] text-muted">{{ overview.today }}</div>
+          <div class="text-[10px] text-muted">近 7 天 {{ analytics?.weekWrites ?? '—' }}</div>
         </div>
         <div class="card p-3">
           <div class="text-[10px] font-semibold text-muted">数据库</div>
@@ -345,9 +554,156 @@ onMounted(async () => {
         </div>
       </div>
 
+      <!-- 数据分析 -->
+      <div v-if="analytics" class="card p-4 mb-5 space-y-4">
+        <p class="text-sm font-bold text-cocoa">数据分析</p>
+        <div class="grid grid-cols-4 gap-1.5 text-center">
+          <div class="rounded-lg bg-warm/80 py-2 px-1">
+            <div class="text-[10px] text-muted">家用</div>
+            <div class="text-sm font-extrabold text-cocoa">{{ analytics.familiesByPlan?.legacy || 0 }}</div>
+          </div>
+          <div class="rounded-lg bg-warm/80 py-2 px-1">
+            <div class="text-[10px] text-muted">试用</div>
+            <div class="text-sm font-extrabold text-cocoa">{{ analytics.familiesByPlan?.trial || 0 }}</div>
+          </div>
+          <div class="rounded-lg bg-warm/80 py-2 px-1">
+            <div class="text-[10px] text-muted">付费</div>
+            <div class="text-sm font-extrabold text-cocoa">{{ analytics.familiesByPlan?.paid || 0 }}</div>
+          </div>
+          <div class="rounded-lg bg-warm/80 py-2 px-1">
+            <div class="text-[10px] text-muted">邀请可用</div>
+            <div class="text-sm font-extrabold text-cocoa">{{ analytics.inviteStats?.active || 0 }}</div>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs font-bold text-cocoa mb-1">近 14 天写入</p>
+          <div class="h-36">
+            <Bar :data="writesBar" :options="writesBarOptions" />
+          </div>
+        </div>
+        <div>
+          <p class="text-xs font-bold text-cocoa mb-1">
+            记录类型分布
+            <span class="font-semibold text-muted">· 共 {{ analytics.recordsTotal || 0 }}</span>
+          </p>
+          <div class="h-44">
+            <Doughnut :data="typeDonut" :options="typeDonutOptions" />
+          </div>
+        </div>
+        <div v-if="analytics.topFamilies?.length">
+          <p class="text-xs font-bold text-cocoa mb-2">记录最多的家庭</p>
+          <div class="space-y-1.5">
+            <button
+              v-for="f in analytics.topFamilies"
+              :key="f.id"
+              type="button"
+              class="w-full flex justify-between text-xs font-semibold text-left px-2 py-1.5 rounded-lg hover:bg-warm/80"
+              @click="openDetail(f)"
+            >
+              <span class="text-cocoa">{{ f.babyName }}</span>
+              <span class="text-muted">{{ f.totalRecords }} 条 · {{ planLabel(f.plan) }}</span>
+            </button>
+          </div>
+        </div>
+        <div v-if="analytics.expiringSoon?.length || analytics.expired?.length" class="space-y-2">
+          <div v-if="analytics.expiringSoon?.length">
+            <p class="text-xs font-bold text-status-warn mb-1">7 天内到期</p>
+            <button
+              v-for="f in analytics.expiringSoon"
+              :key="'soon-' + f.id"
+              type="button"
+              class="w-full flex justify-between text-xs font-semibold text-left px-2 py-1.5 rounded-lg hover:bg-warm/80"
+              @click="openDetail(f)"
+            >
+              <span class="text-cocoa">{{ f.babyName }}</span>
+              <span class="text-status-warn">{{ f.expiresAt }}</span>
+            </button>
+          </div>
+          <div v-if="analytics.expired?.length">
+            <p class="text-xs font-bold text-status-alert mb-1">已过期</p>
+            <button
+              v-for="f in analytics.expired"
+              :key="'exp-' + f.id"
+              type="button"
+              class="w-full flex justify-between text-xs font-semibold text-left px-2 py-1.5 rounded-lg hover:bg-warm/80"
+              @click="openDetail(f)"
+            >
+              <span class="text-cocoa">{{ f.babyName }}</span>
+              <span class="text-status-alert">{{ f.expiresAt }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="flex gap-2 mb-4">
         <van-button size="small" round class="!flex-1 !h-10 !font-bold" @click="triggerImport">导入备份</van-button>
         <input ref="importInput" type="file" accept="application/json,.json" class="hidden" @change="onImportFile" />
+      </div>
+
+      <!-- 邀请码 -->
+      <div class="card p-4 mb-5 space-y-3">
+        <p class="text-sm font-bold text-cocoa">邀请码</p>
+        <p class="text-[11px] text-muted leading-relaxed">
+          新用户开通家庭时需要。你家现有数据是「家用(永久)」，不受影响。
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <van-field v-model="inviteForm.maxUses" type="digit" label="可用次数" class="!rounded-xl overflow-hidden" />
+          <van-field v-model="inviteForm.grantDays" type="digit" label="试用天数" class="!rounded-xl overflow-hidden" />
+        </div>
+        <van-field v-model="inviteForm.note" label="备注" placeholder="可选" class="!rounded-xl overflow-hidden" />
+        <van-field
+          v-model="inviteForm.expiresAt"
+          label="码过期"
+          placeholder="YYYY-MM-DD 可选"
+          class="!rounded-xl overflow-hidden"
+        />
+        <van-button
+          size="small"
+          round
+          type="primary"
+          block
+          class="!h-10 !font-bold"
+          :loading="creatingInvite"
+          @click="createInvite"
+        >
+          生成邀请码
+        </van-button>
+        <div v-if="invites.length" class="space-y-2 pt-1">
+          <div
+            v-for="inv in invites"
+            :key="inv.id"
+            class="rounded-xl border border-[var(--app-border)] px-3 py-2"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-extrabold text-cocoa tracking-wide">{{ inv.code }}</div>
+                <div class="text-[11px] text-muted mt-0.5">
+                  {{ inviteStatusLabel(inv.status) }} · 剩 {{ inv.remaining }}/{{ inv.maxUses }} ·
+                  {{ inv.grantDays }} 天
+                  <span v-if="inv.note"> · {{ inv.note }}</span>
+                </div>
+              </div>
+              <div class="flex gap-2 shrink-0">
+                <button
+                  type="button"
+                  class="text-[11px] font-bold text-btn-milk-text"
+                  @click="copyText(inv.code, '邀请码已复制')"
+                >
+                  复制
+                </button>
+                <button
+                  v-if="inv.status === 'active'"
+                  type="button"
+                  class="text-[11px] font-bold text-status-alert"
+                  @click="revokeInvite(inv)"
+                >
+                  作废
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p v-else class="text-xs text-muted">还没有邀请码</p>
       </div>
 
       <!-- 详情 -->
@@ -386,6 +742,18 @@ onMounted(async () => {
           <van-field v-model="editForm.babyName" label="昵称" class="!rounded-xl overflow-hidden" />
           <van-field v-model="editForm.birthDate" label="生日" placeholder="YYYY-MM-DD" class="!rounded-xl overflow-hidden" />
           <van-field v-model="editForm.code" label="暗号" class="!rounded-xl overflow-hidden" />
+          <van-field v-model="editForm.plan" label="套餐" placeholder="legacy / trial / paid / internal" class="!rounded-xl overflow-hidden" />
+          <van-field
+            v-model="editForm.expiresAt"
+            label="到期"
+            placeholder="空=永久；YYYY-MM-DD"
+            class="!rounded-xl overflow-hidden"
+          />
+          <p class="text-[11px] text-muted px-1">
+            当前：{{ planLabel(detail.plan) }}
+            <span v-if="detail.expiresAt"> · 到期 {{ detail.expiresAt }}</span>
+            <span v-else> · 无到期</span>
+          </p>
           <div class="flex gap-2 px-1 py-2">
             <button
               type="button"
@@ -409,6 +777,15 @@ onMounted(async () => {
               保存
             </van-button>
             <van-button size="small" round class="!flex-1 !h-10 !font-bold" @click="regenerateCode">随机暗号</van-button>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <van-button size="mini" round class="!h-8 !font-bold" @click="copyText(detail.code, '暗号已复制')">
+              复制暗号
+            </van-button>
+            <van-button size="mini" round class="!h-8 !font-bold" @click="extendFamily(30)">+30 天</van-button>
+            <van-button size="mini" round class="!h-8 !font-bold" @click="extendFamily(90, 'paid')">+90 天(付费)</van-button>
+            <van-button size="mini" round class="!h-8 !font-bold" @click="markUnlimited('legacy')">标永久</van-button>
+            <van-button size="mini" round class="!h-8 !font-bold" @click="markUnlimited('internal')">标内部</van-button>
           </div>
         </div>
 
@@ -439,7 +816,9 @@ onMounted(async () => {
                 暗号 {{ f.code }} · {{ f.gender === 'girl' ? '女孩' : '男孩' }} · {{ f.birthDate }}
               </div>
               <div class="text-xs text-muted mt-0.5">
-                成员 {{ f.memberCount }} · 记录 {{ f.totalRecords }} · {{ f.createdAt }}
+                {{ planLabel(f.plan) }}
+                <span v-if="f.expiresAt"> · 到期 {{ f.expiresAt }}</span>
+                · 成员 {{ f.memberCount }} · 记录 {{ f.totalRecords }}
               </div>
             </div>
             <span class="text-[10px] font-bold text-btn-milk-text shrink-0">详情</span>

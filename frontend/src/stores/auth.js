@@ -81,7 +81,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => !!familyCode.value && !!memberId.value)
   const genderLabel = computed(() => (gender.value === 'girl' ? '女孩' : '男孩'))
 
-  async function login({ code, role, babyName: name, birthDate: bd, gender: g }) {
+  async function login({ code, role, babyName: name, birthDate: bd, gender: g, inviteCode }) {
     const { default: api } = await import('../api/index.js')
     const { data } = await api.post('/auth/login', {
       code,
@@ -89,6 +89,7 @@ export const useAuthStore = defineStore('auth', () => {
       babyName: name,
       birthDate: bd,
       gender: g,
+      inviteCode,
     })
     familyCode.value = data.family.code
     memberId.value = data.member.id

@@ -12,8 +12,10 @@ import {
   serializeFamilyPublic,
   updateFamilyProfile,
 } from '../lib/familyData.js'
-import { getSystemOverview } from '../lib/adminStats.js'
+import { getSystemOverview, getAdminAnalytics } from '../lib/adminStats.js'
 import { listAdminAudit, writeAdminAudit } from '../lib/adminAudit.js'
+import { createInvite, listInvites, revokeInvite } from '../lib/invites.js'
+import dayjs from 'dayjs'
 
 const router = Router()
 
@@ -85,6 +87,10 @@ router.post('/logout', (req, res) => {
 
 router.get('/overview', adminAuthMiddleware, (_req, res) => {
   res.json(getSystemOverview())
+})
+
+router.get('/analytics', adminAuthMiddleware, (_req, res) => {
+  res.json(getAdminAnalytics())
 })
 
 router.get('/audit', adminAuthMiddleware, (req, res) => {
@@ -163,6 +169,37 @@ router.patch('/families/:id', adminAuthMiddleware, (req, res) => {
   res.json({ family: getFamilyAdminDetail(id) })
 })
 
+/** 快捷续期：在现有到期日（或今天）基础上加 N 天，并可选切到 trial/paid */
+router.post('/families/:id/extend', adminAuthMiddleware, (req, res) => {
+  const id = Number(req.params.id)
+  const family = db.prepare('SELECT * FROM family WHERE id = ?').get(id)
+  if (!family) return res.status(404).json({ error: '家庭不存在' })
+
+  const days = Math.max(1, Math.min(3650, Number(req.body?.days) || 30))
+  const base =
+    family.expires_at && dayjs(family.expires_at).isValid() && !dayjs(family.expires_at).isBefore(dayjs(), 'day')
+      ? dayjs(family.expires_at)
+      : dayjs()
+  const next = base.add(days, 'day').format('YYYY-MM-DD')
+  let plan = family.plan || 'trial'
+  if (plan === 'legacy' || plan === 'internal') plan = 'trial'
+  if (req.body?.plan === 'paid' || req.body?.plan === 'trial') plan = req.body.plan
+
+  db.prepare('UPDATE family SET expires_at = ?, plan = ? WHERE id = ?').run(next, plan, id)
+  const updated = db.prepare('SELECT * FROM family WHERE id = ?').get(id)
+
+  writeAdminAudit({
+    action: 'extend_family',
+    familyId: id,
+    familyCode: updated.code,
+    babyName: updated.baby_name,
+    detail: { days, expiresAt: next, plan },
+    ip: clientIp(req),
+  })
+
+  res.json({ family: getFamilyAdminDetail(id) })
+})
+
 router.post('/families/:id/regenerate-code', adminAuthMiddleware, (req, res) => {
   const id = Number(req.params.id)
   const family = db.prepare('SELECT * FROM family WHERE id = ?').get(id)
@@ -232,6 +269,65 @@ router.delete('/families/:id', adminAuthMiddleware, (req, res) => {
 
   deleteFamilyCascade(id)
   res.json({ success: true, deletedId: id })
+})
+
+router.get('/invites', adminAuthMiddleware, (_req, res) => {
+  res.json({ invites: listInvites() })
+})
+
+router.post('/invites', adminAuthMiddleware, (req, res) => {
+  try {
+    const row = createInvite({
+      maxUses: req.body?.maxUses,
+      grantDays: req.body?.grantDays,
+      note: req.body?.note,
+      expiresAt: req.body?.expiresAt,
+      code: req.body?.code,
+    })
+    writeAdminAudit({
+      action: 'create_invite',
+      familyId: null,
+      familyCode: row.code,
+      babyName: null,
+      detail: {
+        maxUses: row.max_uses,
+        grantDays: row.grant_days,
+        expiresAt: row.expires_at,
+        note: row.note,
+      },
+      ip: clientIp(req),
+    })
+    res.json({
+      invite: {
+        id: row.id,
+        code: row.code,
+        maxUses: row.max_uses,
+        usedCount: row.used_count,
+        grantDays: row.grant_days,
+        note: row.note || '',
+        expiresAt: row.expires_at,
+        revoked: !!row.revoked,
+        createdAt: row.created_at,
+      },
+    })
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || '创建失败' })
+  }
+})
+
+router.post('/invites/:id/revoke', adminAuthMiddleware, (req, res) => {
+  const id = Number(req.params.id)
+  const row = revokeInvite(id)
+  if (!row) return res.status(404).json({ error: '邀请码不存在' })
+  writeAdminAudit({
+    action: 'revoke_invite',
+    familyId: null,
+    familyCode: row.code,
+    babyName: null,
+    detail: { id },
+    ip: clientIp(req),
+  })
+  res.json({ ok: true, invite: { id: row.id, code: row.code, revoked: true } })
 })
 
 export default router

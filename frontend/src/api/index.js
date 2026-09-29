@@ -212,6 +212,14 @@ export const adminApi = {
       data: { confirm },
       headers: adminHeaders(),
     }),
+  invites: () => api.get('/admin/invites', { headers: adminHeaders() }),
+  createInvite: (body) =>
+    api.post('/admin/invites', body, { headers: adminHeaders() }),
+  revokeInvite: (id) =>
+    api.post(`/admin/invites/${id}/revoke`, {}, { headers: adminHeaders() }),
+  analytics: () => api.get('/admin/analytics', { headers: adminHeaders() }),
+  extendFamily: (id, body) =>
+    api.post(`/admin/families/${id}/extend`, body || {}, { headers: adminHeaders() }),
 }
 
 export const recordsApi = {

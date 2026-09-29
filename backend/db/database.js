@@ -317,6 +317,20 @@ const SCHEMA = `
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
   CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log(created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE NOT NULL,
+    max_uses INTEGER NOT NULL DEFAULT 1,
+    used_count INTEGER NOT NULL DEFAULT 0,
+    grant_days INTEGER NOT NULL DEFAULT 30,
+    note TEXT,
+    expires_at TEXT,
+    revoked INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now', 'localtime')),
+    last_used_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_invites_code ON invites(code);
 `
 
 function runMigrations(db) {
@@ -338,6 +352,9 @@ function runMigrations(db) {
     'ALTER TABLE temperature_records ADD COLUMN ambient REAL',
     'ALTER TABLE allergy_plans ADD COLUMN plan_start TEXT',
     "ALTER TABLE allergy_plans ADD COLUMN p4_foods_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE family ADD COLUMN plan TEXT NOT NULL DEFAULT 'legacy'",
+    'ALTER TABLE family ADD COLUMN expires_at TEXT',
+    'ALTER TABLE family ADD COLUMN invite_id INTEGER',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }
@@ -345,6 +362,27 @@ function runMigrations(db) {
   migrateFeedingHydrolyzedType(db)
   migrateMojibakeMemberRoles(db)
   migrateClearDietRecordsOnce(db)
+  migrateExistingFamiliesAsLegacy(db)
+}
+
+/** 商业化前已存在的家庭标为 legacy，永久可用、无需邀请码 */
+function migrateExistingFamiliesAsLegacy(db) {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT)`)
+    const row = db.prepare(`SELECT v FROM app_meta WHERE k = 'family_plan_legacy_backfill_v1'`).get()
+    if (row) return
+    // 仅把尚未写过 plan / 仍是默认 legacy 且无到期的家庭钉死为 legacy（保险）
+    db.prepare(
+      `UPDATE family SET plan = 'legacy', expires_at = NULL
+       WHERE COALESCE(plan, 'legacy') = 'legacy'`
+    ).run()
+    db.prepare(
+      `INSERT INTO app_meta (k, v) VALUES ('family_plan_legacy_backfill_v1', datetime('now','localtime'))`
+    ).run()
+    console.log('[DB] 现有家庭已标记为 legacy（永久可用）')
+  } catch (err) {
+    console.warn('[DB] legacy family backfill skipped:', err.message)
+  }
 }
 
 /** 转奶改版：旧妈妈饮食记录按产品要求清空一次 */

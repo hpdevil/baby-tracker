@@ -137,6 +137,8 @@ export function serializeFamilyPublic(family) {
     notifyNewRecord: !!family.notify_new_record,
     simpleModeDefault: !!family.night_auto,
     quickMemberRole: family.quick_member_role || '妈妈',
+    plan: family.plan || 'legacy',
+    expiresAt: family.expires_at || null,
   }
 }
 
@@ -198,6 +200,34 @@ export function updateFamilyProfile(familyId, body) {
       updates.push('code = ?')
       params.push(nextCode)
       changed.code = nextCode
+    }
+  }
+
+  if (typeof body.plan === 'string' && body.plan.trim()) {
+    const plan = body.plan.trim()
+    if (!['legacy', 'trial', 'paid', 'internal'].includes(plan)) {
+      return { error: '无效的套餐类型', status: 400 }
+    }
+    updates.push('plan = ?')
+    params.push(plan)
+    changed.plan = plan
+    if (plan === 'legacy' || plan === 'internal') {
+      updates.push('expires_at = ?')
+      params.push(null)
+      changed.expiresAt = null
+    }
+  }
+
+  if (body.expiresAt !== undefined) {
+    const raw = body.expiresAt
+    if (raw === null || raw === '') {
+      updates.push('expires_at = ?')
+      params.push(null)
+      changed.expiresAt = null
+    } else if (typeof raw === 'string' && raw.trim()) {
+      updates.push('expires_at = ?')
+      params.push(raw.trim().slice(0, 10))
+      changed.expiresAt = raw.trim().slice(0, 10)
     }
   }
 

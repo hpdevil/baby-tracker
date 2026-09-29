@@ -1,4 +1,5 @@
 import db from '../db/database.js'
+import { familyAccessStatus } from '../lib/invites.js'
 
 /** 前端用 encodeURIComponent 发送中文暗号；兼容未编码的 ASCII 暗号 */
 function decodeFamilyCode(raw) {
@@ -24,6 +25,16 @@ export function authMiddleware(req, res, next) {
   if (!family) {
     console.warn(`[AUTH] 无效家庭暗号 "${familyCode}" → ${req.method} ${req.originalUrl}`)
     return res.status(401).json({ error: '家庭暗号无效' })
+  }
+
+  const access = familyAccessStatus(family)
+  if (!access.ok) {
+    return res.status(403).json({
+      error: access.error,
+      expired: !!access.expired,
+      plan: access.plan,
+      expiresAt: access.expiresAt,
+    })
   }
 
   let member = null
