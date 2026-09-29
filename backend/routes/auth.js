@@ -119,6 +119,8 @@ router.post('/login', (req, res) => {
       plan: access.plan,
       expiresAt: access.expiresAt,
       unlimited: !!access.unlimited,
+      allergyBaby: !!family.allergy_baby,
+      simpleModeDefault: !!family.night_auto,
     },
     member: { id: member.id, role: member.role },
   })

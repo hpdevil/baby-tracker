@@ -114,7 +114,9 @@ onMounted(() => refresh({ force: true }))
     <div class="simple-actions flex-1">
       <button type="button" class="simple-tile btn-action btn-action--milk" @click="showFeeding = true">
         <span class="simple-tile__label">喂奶</span>
-        <span class="simple-tile__hint">亲喂 / 奶粉 / 瓶喂（更多里可水解）</span>
+        <span class="simple-tile__hint">{{
+          auth.allergyBaby ? '亲喂 / 奶粉 / 瓶喂 / 水解' : '亲喂 / 奶粉 / 瓶喂'
+        }}</span>
       </button>
       <button type="button" class="simple-tile btn-action btn-action--diaper" @click="showDiaper = true">
         <span class="simple-tile__label">尿布</span>

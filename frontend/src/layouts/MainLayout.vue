@@ -1,24 +1,45 @@
 <script setup>
-import { ref, computed, provide } from 'vue'
+import { ref, computed, provide, onMounted } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppUpdateBanner from '../components/AppUpdateBanner.vue'
+import { useAuthStore } from '../stores/auth'
+import { settingsApi } from '../api'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const mainRef = ref(null)
 const homeResetSignal = ref(0)
 
 provide('homeResetSignal', homeResetSignal)
 provide('appScrollEl', mainRef)
 
+const tabPaths = computed(() =>
+  auth.allergyBaby ? ['/', '/timeline', '/milk-plan', '/stats'] : ['/', '/timeline', '/stats']
+)
+
 const activeTab = computed({
   get() {
-    if (route.path.startsWith('/timeline')) return 1
-    if (route.path.startsWith('/milk-plan') || route.path.startsWith('/diet')) return 2
-    if (route.path.startsWith('/stats')) return 3
+    const paths = tabPaths.value
+    if (route.path.startsWith('/timeline')) return paths.indexOf('/timeline')
+    if (route.path.startsWith('/milk-plan') || route.path.startsWith('/diet')) {
+      const i = paths.indexOf('/milk-plan')
+      return i >= 0 ? i : 0
+    }
+    if (route.path.startsWith('/stats')) return paths.indexOf('/stats')
     return 0
   },
   set() {},
+})
+
+onMounted(async () => {
+  if (!auth.isLoggedIn) return
+  try {
+    const { data } = await settingsApi.get()
+    if (typeof data.allergyBaby === 'boolean') auth.setAllergyBaby(data.allergyBaby)
+  } catch {
+    /* ignore */
+  }
 })
 
 function goHome() {
@@ -31,9 +52,14 @@ function goHome() {
 }
 
 function onTabChange(index) {
-  const paths = ['/', '/timeline', '/milk-plan', '/stats']
-  if (index === 0) { goHome(); return }
-  if (route.path !== paths[index]) router.push(paths[index])
+  const paths = tabPaths.value
+  if (index === 0) {
+    goHome()
+    return
+  }
+  const target = paths[index]
+  if (!target) return
+  if (route.path !== target) router.push(target)
   else mainRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 </script>
@@ -52,7 +78,7 @@ function onTabChange(index) {
     >
       <van-tabbar-item>首页</van-tabbar-item>
       <van-tabbar-item>时光轴</van-tabbar-item>
-      <van-tabbar-item>转奶</van-tabbar-item>
+      <van-tabbar-item v-if="auth.allergyBaby">转奶</van-tabbar-item>
       <van-tabbar-item>统计</van-tabbar-item>
     </van-tabbar>
   </div>

@@ -34,6 +34,7 @@ function familySettings(family) {
       pumped_milk: FEEDING_THRESHOLDS.pumped_milk,
       hydrolyzed_formula: FEEDING_THRESHOLDS.hydrolyzed_formula,
     },
+    allergyBaby: !!family.allergy_baby,
     simpleModeDefault: !!family.night_auto,
     gender: normalizeGender(family.gender),
     babyName: family.baby_name,
@@ -76,6 +77,13 @@ router.patch('/', (req, res) => {
   if (typeof req.body.simpleModeDefault === 'boolean') {
     db.prepare('UPDATE family SET night_auto = ? WHERE id = ?').run(
       req.body.simpleModeDefault ? 1 : 0,
+      req.family.id
+    )
+  }
+
+  if (typeof req.body.allergyBaby === 'boolean') {
+    db.prepare('UPDATE family SET allergy_baby = ? WHERE id = ?').run(
+      req.body.allergyBaby ? 1 : 0,
       req.family.id
     )
   }

@@ -19,6 +19,7 @@ const feedingThresholds = ref({
   pumped_milk: 4,
   hydrolyzed_formula: 4,
 })
+const allergyBaby = ref(false)
 const simpleModeDefault = ref(false)
 const gender = ref('boy')
 const barkConfigured = ref(true)
@@ -27,6 +28,7 @@ const quickMemberRole = ref('妈妈')
 const loading = ref(false)
 const saving = ref(false)
 const testing = ref(false)
+const showNfc = ref(false)
 
 const nfcLinks = computed(() => {
   if (!quickToken.value || typeof window === 'undefined') return []
@@ -41,12 +43,15 @@ const nfcLinks = computed(() => {
 watch(() => props.show, async (v) => {
   if (!v) return
   loading.value = true
+  showNfc.value = false
   try {
     const { data } = await settingsApi.get()
     notifyNewRecord.value = !!data.notifyNewRecord
     notifyMilkPlan.value = data.notifyMilkPlan !== false
     milkPlanNotifyAvailable.value = !!data.milkPlanNotifyAvailable
     if (data.feedingThresholds) feedingThresholds.value = data.feedingThresholds
+    allergyBaby.value = !!data.allergyBaby
+    auth.setAllergyBaby(allergyBaby.value)
     simpleModeDefault.value = !!data.simpleModeDefault
     gender.value = data.gender === 'girl' ? 'girl' : 'boy'
     barkConfigured.value = data.barkConfigured !== false
@@ -57,6 +62,7 @@ watch(() => props.show, async (v) => {
     notifyNewRecord.value = false
     notifyMilkPlan.value = true
     milkPlanNotifyAvailable.value = false
+    allergyBaby.value = !!auth.allergyBaby
     simpleModeDefault.value = false
     gender.value = auth.gender
     barkConfigured.value = true
@@ -105,6 +111,25 @@ async function toggleSimpleModeDefault() {
     const { data } = await settingsApi.update({ simpleModeDefault: next })
     simpleModeDefault.value = !!data.simpleModeDefault
     showSuccessToast(next ? '下次打开将进入简易模式' : '已关闭默认简易模式')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleAllergyBaby() {
+  saving.value = true
+  try {
+    const next = !allergyBaby.value
+    const { data } = await settingsApi.update({ allergyBaby: next })
+    allergyBaby.value = !!data.allergyBaby
+    auth.setAllergyBaby(allergyBaby.value)
+    milkPlanNotifyAvailable.value = !!data.milkPlanNotifyAvailable
+    notifyMilkPlan.value = data.notifyMilkPlan !== false
+    showSuccessToast(
+      next ? '已开启：喂奶可记深度水解，底栏出现转奶' : '已关闭过敏宝宝相关入口'
+    )
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -188,190 +213,232 @@ async function logout() {
 </script>
 
 <template>
-  <van-popup :show="show" position="bottom" round :style="{ maxHeight: '85vh' }" @update:show="emit('update:show', $event)">
-    <div class="p-5 pb-8 safe-bottom bg-warm overflow-y-auto" style="max-height: 80vh">
-      <h2 class="text-lg font-bold text-center mb-1 text-cocoa">家庭设置</h2>
+  <van-popup :show="show" position="bottom" round :style="{ maxHeight: '88vh' }" @update:show="emit('update:show', $event)">
+    <div class="p-5 pb-8 safe-bottom bg-warm overflow-y-auto" style="max-height: 84vh">
+      <h2 class="text-lg font-bold text-center mb-1 text-cocoa">设置</h2>
       <p class="text-center text-xs font-semibold text-muted mb-5">
-        {{ auth.babyName }} · {{ auth.genderLabel }} · {{ auth.memberRole }} · 暗号已保存
+        {{ auth.babyName }} · {{ auth.genderLabel }} · {{ auth.memberRole }}
       </p>
 
       <div v-if="loading" class="py-8 text-center text-sm text-muted">加载中…</div>
       <template v-else>
-        <div class="card p-4 mb-3">
-          <div class="text-sm font-bold text-cocoa mb-2">宝宝性别</div>
-          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            影响统计页身高体重的 WHO 参考曲线。已建档家庭可在此修改。
-          </p>
-          <div class="flex gap-2">
-            <button
-              type="button"
-              class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
-              :class="{ 'btn-chip--active': gender === 'boy' }"
-              :disabled="saving"
-              @click="setGender('boy')"
-            >
-              男孩
-            </button>
-            <button
-              type="button"
-              class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
-              :class="{ 'btn-chip--active': gender === 'girl' }"
-              :disabled="saving"
-              @click="setGender('girl')"
-            >
-              女孩
-            </button>
-          </div>
-        </div>
-
-        <div class="card p-4 mb-3">
-          <div class="text-sm font-bold text-cocoa mb-1">护理工具</div>
-          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            简易模式、用药计划、导出给医生。
-          </p>
-          <div class="space-y-2">
-            <van-button block round size="small" class="!h-10 !font-bold" @click="go('night')">打开简易模式</van-button>
-            <van-button block round size="small" class="!h-10 !font-bold" @click="go('medicine-plans')">管理用药计划</van-button>
-            <van-button block round size="small" class="!h-10 !font-bold" @click="go('export')">导出给医生</van-button>
-          </div>
-        </div>
-
-        <div class="card p-4 mb-3">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-cocoa">默认简易模式</div>
-              <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
-                适合长辈：大字按钮、常用记录。开启后全家人打开 App 都先进简易页。
-                爷爷 / 奶奶 / 外公 / 外婆即使不开启，登录后也会默认进简易页；可点「完整版」回首页。
-              </p>
-            </div>
-            <button
-              type="button"
-              class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
-              :class="{ 'btn-chip--active': simpleModeDefault }"
-              :disabled="saving"
-              @click="toggleSimpleModeDefault"
-            >
-              {{ simpleModeDefault ? '已开' : '已关' }}
-            </button>
-          </div>
-        </div>
-
-        <div class="card p-4 mb-3">
-          <div class="text-sm font-bold text-cocoa mb-1">家庭管理</div>
-          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            修改宝宝资料与暗号、管理成员、按类型清空测试数据、导出备份。
-          </p>
-          <van-button
-            block
-            round
-            size="small"
-            class="!h-10 !font-bold"
-            @click="go('manage')"
-          >
-            打开家庭管理
-          </van-button>
-        </div>
-
-        <div class="card p-4 mb-3">
-          <div class="text-sm font-bold text-cocoa mb-2">NFC 快捷（两套 × 3 张）</div>
-          <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            主卧 / 冲奶区一套，月嫂夜间区再贴一套相同标签。碰后打开大按钮页；记录记在「{{ quickMemberRole }}」名下。
-            iPhone：快捷指令 → 自动化 → NFC → 打开下方对应网址。
-          </p>
-          <div v-for="link in nfcLinks" :key="link.key" class="mb-2 last:mb-0">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="text-xs font-bold text-cocoa">{{ link.label }}</span>
-              <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="copyUrl(link.url)">复制</button>
-            </div>
-            <p class="text-[10px] font-medium text-muted break-all leading-relaxed bg-surface rounded-lg px-2 py-1.5 border border-border-soft">
-              {{ link.url }}
+        <!-- 宝宝 -->
+        <section class="mb-5">
+          <p class="settings-section-label">宝宝</p>
+          <div class="card p-4">
+            <div class="text-sm font-bold text-cocoa mb-1">性别</div>
+            <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+              影响统计页 WHO 身高体重曲线。
             </p>
-          </div>
-          <van-button block round size="small" class="!h-10 !font-bold !mt-3" :disabled="saving" @click="resetToken">
-            重置链接（旧标签失效）
-          </van-button>
-        </div>
-
-        <div class="card p-4 mb-5">
-          <div class="text-sm font-bold text-cocoa mb-1">Bark 通知</div>
-          <p v-if="!barkConfigured" class="text-xs font-medium text-status-alert mb-3 leading-relaxed">
-            推送还没接通。请让装 App、管服务器的家人检查一下通知设置。
-          </p>
-          <p v-else class="text-xs font-medium text-muted mb-3 leading-relaxed">
-            推送到家人的 iPhone（Bark）。喂奶超时与用药提醒始终开着；下面两项可单独开关。
-          </p>
-
-          <div class="space-y-3">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-cocoa">喂奶超时</div>
-                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
-                  超过约 {{ feedingThresholds.breast_milk }} 小时（亲喂）/ {{ feedingThresholds.formula }} 小时（奶粉等）提醒；仍超时约每 4 小时再提一次。
-                </p>
-              </div>
-              <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>
-            </div>
-
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-cocoa">用药计划</div>
-                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
-                  始终开启。计划时间过点未打卡会推送。
-                </p>
-              </div>
-              <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>
-            </div>
-
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-cocoa">转奶提醒</div>
-                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
-                  {{ milkPlanNotifyAvailable ? '每天约 8:05：进入新阶段、该加顿、激发观察日。' : '先在转奶页启用计划后可开关。' }}
-                </p>
-              </div>
+            <div class="flex gap-2">
               <button
                 type="button"
-                class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
-                :class="{ 'btn-chip--active': notifyMilkPlan && milkPlanNotifyAvailable }"
-                :disabled="saving || !milkPlanNotifyAvailable"
-                @click="toggleMilkPlanNotify"
-              >
-                {{ !milkPlanNotifyAvailable ? '未启用' : notifyMilkPlan ? '已开' : '已关' }}
-              </button>
-            </div>
-
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-cocoa">新记录</div>
-                <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
-                  默认关。打开后每次记喂奶、尿布等都会推一条，容易刷屏。
-                </p>
-              </div>
-              <button
-                type="button"
-                class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
-                :class="{ 'btn-chip--active': notifyNewRecord }"
+                class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
+                :class="{ 'btn-chip--active': gender === 'boy' }"
                 :disabled="saving"
-                @click="toggleNotify"
+                @click="setGender('boy')"
               >
-                {{ notifyNewRecord ? '已开' : '已关' }}
+                男孩
+              </button>
+              <button
+                type="button"
+                class="flex-1 py-2.5 rounded-full text-xs font-bold btn-chip"
+                :class="{ 'btn-chip--active': gender === 'girl' }"
+                :disabled="saving"
+                @click="setGender('girl')"
+              >
+                女孩
               </button>
             </div>
           </div>
+        </section>
 
-          <van-button
-            block
-            round
-            size="small"
-            class="!h-10 !font-bold !mt-4"
-            :loading="testing"
-            :disabled="!barkConfigured"
-            @click="sendTestNotify"
-          >
-            发送测试通知
-          </van-button>
-        </div>
+        <!-- 功能 -->
+        <section class="mb-5">
+          <p class="settings-section-label">功能</p>
+          <div class="card divide-y divide-black/5">
+            <div class="p-4 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-cocoa">过敏宝宝</div>
+                <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
+                  开启后：喂奶可记深度水解，底栏与首页出现转奶排期。
+                </p>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                :class="{ 'btn-chip--active': allergyBaby }"
+                :disabled="saving"
+                @click="toggleAllergyBaby"
+              >
+                {{ allergyBaby ? '已开' : '已关' }}
+              </button>
+            </div>
+
+            <div class="p-4 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-cocoa">默认简易模式</div>
+                <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
+                  全家人打开先进简易页。爷爷 / 奶奶 / 外公 / 外婆即使关闭也会默认进简易页。
+                </p>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                :class="{ 'btn-chip--active': simpleModeDefault }"
+                :disabled="saving"
+                @click="toggleSimpleModeDefault"
+              >
+                {{ simpleModeDefault ? '已开' : '已关' }}
+              </button>
+            </div>
+
+            <div class="p-4 space-y-2">
+              <div class="text-sm font-bold text-cocoa mb-1">快捷入口</div>
+              <van-button block round size="small" class="!h-10 !font-bold" @click="go('night')">
+                打开简易模式
+              </van-button>
+              <van-button block round size="small" class="!h-10 !font-bold" @click="go('medicine-plans')">
+                管理用药计划
+              </van-button>
+              <van-button block round size="small" class="!h-10 !font-bold" @click="go('export')">
+                导出给医生
+              </van-button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 通知 -->
+        <section class="mb-5">
+          <p class="settings-section-label">通知</p>
+          <div class="card p-4">
+            <p v-if="!barkConfigured" class="text-xs font-medium text-status-alert mb-3 leading-relaxed">
+              推送还没接通。请让管服务器的家人检查 Bark 配置。
+            </p>
+            <p v-else class="text-xs font-medium text-muted mb-3 leading-relaxed">
+              推送到家人的 iPhone（Bark）。喂奶超时与用药提醒始终开着。
+            </p>
+
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-cocoa">喂奶超时</div>
+                  <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                    约 {{ feedingThresholds.breast_milk }}h（亲喂）/ {{ feedingThresholds.formula }}h（奶粉等）；仍超时约每 4h 再提一次。
+                  </p>
+                </div>
+                <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>
+              </div>
+
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-cocoa">用药计划</div>
+                  <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                    计划时间过点未打卡会推送。
+                  </p>
+                </div>
+                <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>
+              </div>
+
+              <div v-if="allergyBaby" class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-cocoa">转奶提醒</div>
+                  <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                    {{ milkPlanNotifyAvailable ? '每天约 8:05：新阶段、加顿、激发观察日。' : '先在转奶页启用计划后可开关。' }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                  :class="{ 'btn-chip--active': notifyMilkPlan && milkPlanNotifyAvailable }"
+                  :disabled="saving || !milkPlanNotifyAvailable"
+                  @click="toggleMilkPlanNotify"
+                >
+                  {{ !milkPlanNotifyAvailable ? '未启用' : notifyMilkPlan ? '已开' : '已关' }}
+                </button>
+              </div>
+
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-cocoa">新记录</div>
+                  <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                    默认关。每次记喂奶、尿布等都会推一条，容易刷屏。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                  :class="{ 'btn-chip--active': notifyNewRecord }"
+                  :disabled="saving"
+                  @click="toggleNotify"
+                >
+                  {{ notifyNewRecord ? '已开' : '已关' }}
+                </button>
+              </div>
+            </div>
+
+            <van-button
+              block
+              round
+              size="small"
+              class="!h-10 !font-bold !mt-4"
+              :loading="testing"
+              :disabled="!barkConfigured"
+              @click="sendTestNotify"
+            >
+              发送测试通知
+            </van-button>
+          </div>
+        </section>
+
+        <!-- 家庭与设备 -->
+        <section class="mb-5">
+          <p class="settings-section-label">家庭与设备</p>
+          <div class="card divide-y divide-black/5">
+            <div class="p-4">
+              <div class="text-sm font-bold text-cocoa mb-1">家庭管理</div>
+              <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+                宝宝资料与暗号、成员、清空测试数据、导出备份。
+              </p>
+              <van-button block round size="small" class="!h-10 !font-bold" @click="go('manage')">
+                打开家庭管理
+              </van-button>
+            </div>
+
+            <div class="p-4">
+              <button
+                type="button"
+                class="w-full flex items-center justify-between text-left"
+                @click="showNfc = !showNfc"
+              >
+                <div>
+                  <div class="text-sm font-bold text-cocoa">NFC 快捷标签</div>
+                  <p class="text-xs font-medium text-muted mt-0.5">主卧 / 冲奶区 · 记录在「{{ quickMemberRole }}」名下</p>
+                </div>
+                <span class="text-xs font-bold text-btn-milk-text shrink-0 ml-2">{{ showNfc ? '收起' : '展开' }}</span>
+              </button>
+              <div v-if="showNfc" class="mt-3">
+                <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+                  iPhone：快捷指令 → 自动化 → NFC → 打开下方网址。可贴两套相同标签。
+                </p>
+                <div v-for="link in nfcLinks" :key="link.key" class="mb-2 last:mb-0">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-xs font-bold text-cocoa">{{ link.label }}</span>
+                    <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="copyUrl(link.url)">
+                      复制
+                    </button>
+                  </div>
+                  <p class="text-[10px] font-medium text-muted break-all leading-relaxed bg-surface rounded-lg px-2 py-1.5 border border-border-soft">
+                    {{ link.url }}
+                  </p>
+                </div>
+                <van-button block round size="small" class="!h-10 !font-bold !mt-3" :disabled="saving" @click="resetToken">
+                  重置链接（旧标签失效）
+                </van-button>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <van-button block round class="!h-12 !font-bold !text-status-alert !border-status-alert/30" @click="logout">
           退出登录
@@ -380,3 +447,14 @@ async function logout() {
     </div>
   </van-popup>
 </template>
+
+<style scoped>
+.settings-section-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted, #8a7b6f);
+  margin: 0 0 0.5rem 0.25rem;
+}
+</style>

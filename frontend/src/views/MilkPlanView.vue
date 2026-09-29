@@ -417,6 +417,18 @@ onMounted(async () => {
 
     <van-loading v-if="loading" class="flex justify-center py-12" />
 
+    <div v-else-if="!auth.allergyBaby" class="px-4 md:px-6 space-y-4">
+      <section class="card px-4 py-5">
+        <h3 class="text-base font-extrabold text-cocoa">转奶功能未开启</h3>
+        <p class="text-sm font-semibold text-muted mt-2 leading-relaxed">
+          这是过敏宝宝用的排期工具。请在首页 → 设置 →「过敏宝宝」打开后使用。
+        </p>
+        <van-button type="primary" block round class="!mt-4 !h-11 !font-bold" @click="$router.push('/')">
+          回首页
+        </van-button>
+      </section>
+    </div>
+
     <div v-else class="px-4 md:px-6 space-y-4">
       <section class="card px-4 py-3">
         <button type="button" class="w-full flex items-center justify-between text-left" @click="showHelp = !showHelp">

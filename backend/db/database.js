@@ -355,6 +355,7 @@ function runMigrations(db) {
     "ALTER TABLE family ADD COLUMN plan TEXT NOT NULL DEFAULT 'legacy'",
     'ALTER TABLE family ADD COLUMN expires_at TEXT',
     'ALTER TABLE family ADD COLUMN invite_id INTEGER',
+    'ALTER TABLE family ADD COLUMN allergy_baby INTEGER NOT NULL DEFAULT 0',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }
@@ -363,6 +364,30 @@ function runMigrations(db) {
   migrateMojibakeMemberRoles(db)
   migrateClearDietRecordsOnce(db)
   migrateExistingFamiliesAsLegacy(db)
+  migrateAllergyBabyBackfill(db)
+}
+
+/** 已有转奶计划或水解喂养记录的家庭，默认打开过敏宝宝，避免升级后丢入口 */
+function migrateAllergyBabyBackfill(db) {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT)`)
+    const row = db.prepare(`SELECT v FROM app_meta WHERE k = 'allergy_baby_backfill_v1'`).get()
+    if (row) return
+    db.prepare(
+      `UPDATE family SET allergy_baby = 1
+       WHERE id IN (SELECT DISTINCT family_id FROM allergy_plans)
+          OR id IN (
+            SELECT DISTINCT family_id FROM feeding_records
+            WHERE type = 'hydrolyzed_formula'
+          )`
+    ).run()
+    db.prepare(
+      `INSERT INTO app_meta (k, v) VALUES ('allergy_baby_backfill_v1', datetime('now','localtime'))`
+    ).run()
+    console.log('[DB] 已为既有过敏/水解家庭打开 allergy_baby')
+  } catch (err) {
+    console.warn('[DB] allergy_baby 回填跳过:', err.message)
+  }
 }
 
 /** 商业化前已存在的家庭标为 legacy，永久可用、无需邀请码 */

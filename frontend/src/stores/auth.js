@@ -11,6 +11,8 @@ export const useAuthStore = defineStore('auth', () => {
   const birthDate = ref('')
   const gender = ref('boy')
   const daysSinceBirth = ref(0)
+  /** 过敏宝宝：深度水解 + 转奶入口 */
+  const allergyBaby = ref(false)
 
   function loadFromStorage() {
     try {
@@ -23,6 +25,7 @@ export const useAuthStore = defineStore('auth', () => {
       babyName.value = data.babyName || '宝宝'
       birthDate.value = data.birthDate || ''
       gender.value = data.gender === 'girl' ? 'girl' : 'boy'
+      allergyBaby.value = !!data.allergyBaby
       refreshAgeDays()
       return !!(familyCode.value && memberId.value)
     } catch {
@@ -41,6 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
         birthDate: birthDate.value,
         gender: gender.value,
         daysSinceBirth: daysSinceBirth.value,
+        allergyBaby: allergyBaby.value,
       })
     )
   }
@@ -97,6 +101,7 @@ export const useAuthStore = defineStore('auth', () => {
     babyName.value = data.family.babyName
     birthDate.value = data.family.birthDate
     gender.value = data.family.gender === 'girl' ? 'girl' : 'boy'
+    allergyBaby.value = !!data.family.allergyBaby
     refreshAgeDays()
     saveToStorage()
     return data
@@ -107,12 +112,18 @@ export const useAuthStore = defineStore('auth', () => {
     saveToStorage()
   }
 
+  function setAllergyBaby(next) {
+    allergyBaby.value = !!next
+    saveToStorage()
+  }
+
   function applyFamilyProfile(family) {
     if (!family) return
     if (family.code) familyCode.value = family.code
     if (family.babyName) babyName.value = family.babyName
     if (family.birthDate) birthDate.value = family.birthDate
     if (family.gender) gender.value = family.gender === 'girl' ? 'girl' : 'boy'
+    if (typeof family.allergyBaby === 'boolean') allergyBaby.value = family.allergyBaby
     refreshAgeDays()
     saveToStorage()
   }
@@ -125,6 +136,7 @@ export const useAuthStore = defineStore('auth', () => {
     birthDate.value = ''
     gender.value = 'boy'
     daysSinceBirth.value = 0
+    allergyBaby.value = false
     localStorage.removeItem(STORAGE_KEY)
   }
 
@@ -137,11 +149,13 @@ export const useAuthStore = defineStore('auth', () => {
     gender,
     genderLabel,
     daysSinceBirth,
+    allergyBaby,
     isLoggedIn,
     loadFromStorage,
     getAuthHeaders,
     login,
     setGender,
+    setAllergyBaby,
     applyFamilyProfile,
     refreshAgeDays,
     logout,

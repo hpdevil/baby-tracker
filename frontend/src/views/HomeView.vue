@@ -187,6 +187,7 @@ async function maybeRedirectSimple() {
   }
   try {
     const { data } = await settingsApi.get()
+    if (typeof data.allergyBaby === 'boolean') auth.setAllergyBaby(data.allergyBaby)
     if (data.simpleModeDefault) {
       router.replace({ name: 'night' })
       return true
@@ -318,7 +319,7 @@ onBeforeUnmount(() => {
         @changed="loadData"
       />
 
-      <MilkPlanHomeCard v-show="!loading" :refresh-key="medRefreshKey" />
+      <MilkPlanHomeCard v-if="auth.allergyBaby" v-show="!loading" :refresh-key="medRefreshKey" />
 
       <template v-if="!loading">
         <QuickActionButtons

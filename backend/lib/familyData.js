@@ -136,6 +136,7 @@ export function serializeFamilyPublic(family) {
     createdAt: family.created_at,
     notifyNewRecord: !!family.notify_new_record,
     simpleModeDefault: !!family.night_auto,
+    allergyBaby: !!family.allergy_baby,
     quickMemberRole: family.quick_member_role || '妈妈',
     plan: family.plan || 'legacy',
     expiresAt: family.expires_at || null,
@@ -305,8 +306,8 @@ export function importFamilyBundle(bundle, { codeOverride } = {}) {
   runInTransaction(() => {
     const result = db
       .prepare(
-        `INSERT INTO family (code, baby_name, birth_date, gender, notify_new_record, night_auto, quick_member_role, vaccine_je_path, vaccine_hepa_path)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO family (code, baby_name, birth_date, gender, notify_new_record, night_auto, allergy_baby, quick_member_role, vaccine_je_path, vaccine_hepa_path)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         code,
@@ -315,6 +316,7 @@ export function importFamilyBundle(bundle, { codeOverride } = {}) {
         gender,
         src.notify_new_record ? 1 : 0,
         src.night_auto ? 1 : 0,
+        src.allergy_baby ? 1 : 0,
         src.quick_member_role || '妈妈',
         src.vaccine_je_path || 'live',
         src.vaccine_hepa_path || 'live'

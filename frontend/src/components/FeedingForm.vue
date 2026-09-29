@@ -39,7 +39,7 @@ const auth = useAuthStore()
 const props = defineProps({
   show: Boolean,
   editRecord: { type: Object, default: null },
-  /** 简易模式：默认上次类型 + 大号用量，深度水解收进「更多」 */
+  /** 简易模式：大号用量；计时/改时间收进「更多」 */
   simple: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:show', 'saved'])
@@ -70,14 +70,19 @@ const isMixRegion = computed(() => isHydrolyzed.value && form.value.formulaRegio
 const showAmount = computed(() => !isBreast.value)
 const isEdit = computed(() => !!props.editRecord?.id)
 const mixCnPct = computed(() => 100 - (Number(form.value.formulaMixHkPct) || 0))
+const showHydrolyzedType = computed(
+  () =>
+    auth.allergyBaby ||
+    form.value.type === 'hydrolyzed_formula' ||
+    props.editRecord?.type === 'hydrolyzed_formula'
+)
 const typeChoices = computed(() => {
-  const all = ['breast_milk', 'formula', 'pumped_milk', 'hydrolyzed_formula']
-  if (!props.simple || showAdvanced.value || isEdit.value) return all
-  if (form.value.type === 'hydrolyzed_formula') return all
-  return ['breast_milk', 'formula', 'pumped_milk']
+  const core = ['breast_milk', 'formula', 'pumped_milk']
+  if (!showHydrolyzedType.value) return core
+  return [...core, 'hydrolyzed_formula']
 })
 const showHydroRegion = computed(
-  () => isHydrolyzed.value && (!props.simple || showAdvanced.value || isEdit.value)
+  () => isHydrolyzed.value && (!props.simple || showAdvanced.value || isEdit.value || auth.allergyBaby)
 )
 const showBreastTimer = computed(
   () => isBreast.value && (!props.simple || showAdvanced.value || isEdit.value)
@@ -151,7 +156,8 @@ function resetForm() {
   }
   const now = new Date()
   const d = readFeedDefaults() || {}
-  const type = d.type || 'formula'
+  let type = d.type || 'formula'
+  if (type === 'hydrolyzed_formula' && !auth.allergyBaby) type = 'formula'
   const amount =
     type === 'breast_milk'
       ? d.amount != null && d.amount !== ''
@@ -349,7 +355,7 @@ onUnmounted(stopTimer)
         class="mt-2 text-xs font-bold text-btn-milk-text underline"
         @click="showAdvanced = true"
       >
-        更多选项（深度水解 / 计时 / 改时间）
+        更多选项（计时 / 改时间）
       </button>
     </div>
 
