@@ -5,10 +5,16 @@ import { getAppMeta, getAppMetaBool, setAppMeta } from './appMeta.js'
 import { siliconflowChat, siliconflowConfigured, siliconflowModel } from './siliconflow.js'
 
 export const STATS_AI_META_KEY = 'stats_ai_enabled'
+/** @deprecated 兼容旧配置，仅作「有天数套餐」回退 */
 export const STATS_AI_DAILY_LIMIT_KEY = 'stats_ai_daily_limit'
+export const STATS_AI_LIMIT_TIMED_KEY = 'stats_ai_limit_timed'
+export const STATS_AI_LIMIT_LEGACY_KEY = 'stats_ai_limit_legacy'
+export const STATS_AI_LIMIT_INTERNAL_KEY = 'stats_ai_limit_internal'
 export const STATS_AI_COOLDOWN_KEY = 'stats_ai_cooldown_sec'
 
-const DEFAULT_DAILY_LIMIT = 5
+const DEFAULT_LIMIT_TIMED = 5
+const DEFAULT_LIMIT_LEGACY = 10
+const DEFAULT_LIMIT_INTERNAL = 0
 const MAX_DAILY_LIMIT = 10
 const DEFAULT_COOLDOWN_SEC = 45
 
@@ -37,20 +43,60 @@ export function isStatsAiFeatureOn() {
   return getAppMetaBool(STATS_AI_META_KEY, false) && siliconflowConfigured()
 }
 
-/** 0 = 不限次；1–10；默认 5 */
-export function getStatsAiDailyLimit() {
-  const raw = getAppMeta(STATS_AI_DAILY_LIMIT_KEY)
-  if (raw == null || raw === '') return DEFAULT_DAILY_LIMIT
+function readLimitMeta(key, fallback) {
+  const raw = getAppMeta(key)
+  if (raw == null || raw === '') return fallback
   const n = Number(raw)
-  if (!Number.isFinite(n) || n < 0) return DEFAULT_DAILY_LIMIT
+  if (!Number.isFinite(n) || n < 0) return fallback
   return Math.min(MAX_DAILY_LIMIT, Math.floor(n))
 }
 
-export function setStatsAiDailyLimit(n) {
+function writeLimitMeta(key, n, fallback) {
   const v = Number(n)
-  const clamped = !Number.isFinite(v) || v < 0 ? DEFAULT_DAILY_LIMIT : Math.min(MAX_DAILY_LIMIT, Math.floor(v))
-  setAppMeta(STATS_AI_DAILY_LIMIT_KEY, String(clamped))
+  const clamped = !Number.isFinite(v) || v < 0 ? fallback : Math.min(MAX_DAILY_LIMIT, Math.floor(v))
+  setAppMeta(key, String(clamped))
   return clamped
+}
+
+/** trial / paid 等有到期日的套餐 */
+export function getStatsAiLimitTimed() {
+  const legacyGlobal = getAppMeta(STATS_AI_DAILY_LIMIT_KEY)
+  if (getAppMeta(STATS_AI_LIMIT_TIMED_KEY) == null && legacyGlobal != null && legacyGlobal !== '') {
+    return readLimitMeta(STATS_AI_DAILY_LIMIT_KEY, DEFAULT_LIMIT_TIMED)
+  }
+  return readLimitMeta(STATS_AI_LIMIT_TIMED_KEY, DEFAULT_LIMIT_TIMED)
+}
+
+export function setStatsAiLimitTimed(n) {
+  return writeLimitMeta(STATS_AI_LIMIT_TIMED_KEY, n, DEFAULT_LIMIT_TIMED)
+}
+
+/** legacy 家用永久 */
+export function getStatsAiLimitLegacy() {
+  return readLimitMeta(STATS_AI_LIMIT_LEGACY_KEY, DEFAULT_LIMIT_LEGACY)
+}
+
+export function setStatsAiLimitLegacy(n) {
+  return writeLimitMeta(STATS_AI_LIMIT_LEGACY_KEY, n, DEFAULT_LIMIT_LEGACY)
+}
+
+/** internal 内部：默认不限 */
+export function getStatsAiLimitInternal() {
+  return readLimitMeta(STATS_AI_LIMIT_INTERNAL_KEY, DEFAULT_LIMIT_INTERNAL)
+}
+
+export function setStatsAiLimitInternal(n) {
+  return writeLimitMeta(STATS_AI_LIMIT_INTERNAL_KEY, n, DEFAULT_LIMIT_INTERNAL)
+}
+
+/** @deprecated 旧接口：等同 timed */
+export function getStatsAiDailyLimit() {
+  return getStatsAiLimitTimed()
+}
+
+/** @deprecated */
+export function setStatsAiDailyLimit(n) {
+  return setStatsAiLimitTimed(n)
 }
 
 export function getStatsAiCooldownSec() {
@@ -66,6 +112,20 @@ export function setStatsAiCooldownSec(n) {
   const clamped = !Number.isFinite(v) || v < 0 ? DEFAULT_COOLDOWN_SEC : Math.min(300, Math.floor(v))
   setAppMeta(STATS_AI_COOLDOWN_KEY, String(clamped))
   return clamped
+}
+
+function familyPlan(familyId) {
+  const row = db.prepare('SELECT plan FROM family WHERE id = ?').get(familyId)
+  return String(row?.plan || 'legacy')
+}
+
+/** 按套餐解析每日 AI 次数：0=不限 */
+export function getStatsAiDailyLimitForPlan(plan) {
+  const p = String(plan || 'legacy')
+  if (p === 'internal') return getStatsAiLimitInternal()
+  if (p === 'legacy') return getStatsAiLimitLegacy()
+  // trial / paid / 其他有天数
+  return getStatsAiLimitTimed()
 }
 
 function todayLocal() {
@@ -90,7 +150,11 @@ export function getStatsAiAdminStatus() {
     keyConfigured,
     effective: enabled && keyConfigured,
     model: siliconflowModel(),
-    dailyLimit: getStatsAiDailyLimit(),
+    limitTimed: getStatsAiLimitTimed(),
+    limitLegacy: getStatsAiLimitLegacy(),
+    limitInternal: getStatsAiLimitInternal(),
+    /** 兼容旧前端字段 */
+    dailyLimit: getStatsAiLimitTimed(),
     cooldownSec: getStatsAiCooldownSec(),
     maxDailyLimit: MAX_DAILY_LIMIT,
   }
@@ -98,10 +162,12 @@ export function getStatsAiAdminStatus() {
 
 export function getStatsAiFamilyStatus(familyId) {
   const enabled = isStatsAiFeatureOn()
-  const dailyLimit = getStatsAiDailyLimit()
+  const plan = familyPlan(familyId)
+  const dailyLimit = getStatsAiDailyLimitForPlan(plan)
   const used = getUsageRow(familyId).count || 0
   return {
     enabled,
+    plan,
     dailyLimit,
     usedToday: used,
     remaining: dailyLimit === 0 ? null : Math.max(0, dailyLimit - used),
@@ -287,7 +353,8 @@ function assertCooldown(familyId) {
 }
 
 function assertQuota(familyId) {
-  const limit = getStatsAiDailyLimit()
+  const plan = familyPlan(familyId)
+  const limit = getStatsAiDailyLimitForPlan(plan)
   if (limit === 0) return
   const used = getUsageRow(familyId).count || 0
   if (used >= limit) {
@@ -298,9 +365,11 @@ function assertQuota(familyId) {
 }
 
 function usagePayload(familyId, extra = {}) {
-  const dailyLimit = getStatsAiDailyLimit()
+  const plan = familyPlan(familyId)
+  const dailyLimit = getStatsAiDailyLimitForPlan(plan)
   const usedToday = getUsageRow(familyId).count || 0
   return {
+    plan,
     dailyLimit,
     usedToday,
     remaining: dailyLimit === 0 ? null : Math.max(0, dailyLimit - usedToday),

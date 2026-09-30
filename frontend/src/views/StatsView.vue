@@ -232,7 +232,7 @@ onMounted(loadAiStatus)
           <div class="min-w-0">
             <div class="text-sm font-extrabold text-cocoa">AI 数据解读</div>
             <p v-if="aiDailyLimit > 0" class="text-[10px] font-semibold text-muted mt-0.5">
-              今日剩余 {{ aiRemaining ?? '—' }} / {{ aiDailyLimit }} 次（按家庭）
+              今日剩余 {{ aiRemaining ?? '—' }} / {{ aiDailyLimit }} 次（按家庭套餐）
             </p>
             <p v-else class="text-[10px] font-semibold text-muted mt-0.5">今日不限次数</p>
           </div>

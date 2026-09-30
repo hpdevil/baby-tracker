@@ -15,7 +15,7 @@ import {
 import { getSystemOverview, getAdminAnalytics } from '../lib/adminStats.js'
 import { listAdminAudit, writeAdminAudit } from '../lib/adminAudit.js'
 import { createInvite, listInvites, revokeInvite } from '../lib/invites.js'
-import { getStatsAiAdminStatus, setStatsAiDailyLimit, setStatsAiCooldownSec, STATS_AI_META_KEY } from '../lib/statsAi.js'
+import { getStatsAiAdminStatus, setStatsAiLimitTimed, setStatsAiLimitLegacy, setStatsAiLimitInternal, setStatsAiCooldownSec, STATS_AI_META_KEY } from '../lib/statsAi.js'
 import { setAppMetaBool } from '../lib/appMeta.js'
 import dayjs from 'dayjs'
 
@@ -105,8 +105,14 @@ router.patch('/ai-settings', adminAuthMiddleware, (req, res) => {
     setAppMetaBool(STATS_AI_META_KEY, req.body.statsAiEnabled)
     detail.enabled = req.body.statsAiEnabled
   }
-  if (req.body?.dailyLimit !== undefined) {
-    detail.dailyLimit = setStatsAiDailyLimit(req.body.dailyLimit)
+  if (req.body?.limitTimed !== undefined || req.body?.dailyLimit !== undefined) {
+    detail.limitTimed = setStatsAiLimitTimed(req.body.limitTimed ?? req.body.dailyLimit)
+  }
+  if (req.body?.limitLegacy !== undefined) {
+    detail.limitLegacy = setStatsAiLimitLegacy(req.body.limitLegacy)
+  }
+  if (req.body?.limitInternal !== undefined) {
+    detail.limitInternal = setStatsAiLimitInternal(req.body.limitInternal)
   }
   if (req.body?.cooldownSec !== undefined) {
     detail.cooldownSec = setStatsAiCooldownSec(req.body.cooldownSec)

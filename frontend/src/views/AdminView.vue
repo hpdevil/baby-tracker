@@ -81,12 +81,17 @@ const aiSettings = ref({
   keyConfigured: false,
   effective: false,
   model: '',
+  limitTimed: 5,
+  limitLegacy: 10,
+  limitInternal: 0,
   dailyLimit: 5,
   cooldownSec: 45,
   maxDailyLimit: 10,
 })
 const aiSaving = ref(false)
-const aiDailyLimitDraft = ref('5')
+const aiLimitTimedDraft = ref('5')
+const aiLimitLegacyDraft = ref('10')
+const aiLimitInternalDraft = ref('0')
 const aiCooldownDraft = ref('45')
 
 const isLoggedIn = () => !!token.value
@@ -230,8 +235,21 @@ async function logout() {
   auditLogs.value = []
   invites.value = []
   analytics.value = null
-  aiSettings.value = { enabled: false, keyConfigured: false, effective: false, model: '', dailyLimit: 5, cooldownSec: 45, maxDailyLimit: 10 }
-  aiDailyLimitDraft.value = '5'
+  aiSettings.value = {
+    enabled: false,
+    keyConfigured: false,
+    effective: false,
+    model: '',
+    limitTimed: 5,
+    limitLegacy: 10,
+    limitInternal: 0,
+    dailyLimit: 5,
+    cooldownSec: 45,
+    maxDailyLimit: 10,
+  }
+  aiLimitTimedDraft.value = '5'
+  aiLimitLegacyDraft.value = '10'
+  aiLimitInternalDraft.value = '0'
   aiCooldownDraft.value = '45'
   detail.value = null
 }
@@ -254,8 +272,7 @@ async function refreshAll() {
     invites.value = invRes.data.invites || []
     analytics.value = anRes.data
     aiSettings.value = aiRes.data || aiSettings.value
-    aiDailyLimitDraft.value = String(aiSettings.value.dailyLimit ?? 5)
-    aiCooldownDraft.value = String(aiSettings.value.cooldownSec ?? 45)
+    syncAiDrafts(aiSettings.value)
   } catch (err) {
     showFailToast(err.message || '加载失败')
     if (err.response?.status === 401) await logout()
@@ -316,6 +333,20 @@ async function saveProfile() {
   }
 }
 
+function syncAiDrafts(data) {
+  if (!data) return
+  aiLimitTimedDraft.value = String(data.limitTimed ?? data.dailyLimit ?? 5)
+  aiLimitLegacyDraft.value = String(data.limitLegacy ?? 10)
+  aiLimitInternalDraft.value = String(data.limitInternal ?? 0)
+  aiCooldownDraft.value = String(data.cooldownSec ?? 45)
+}
+
+function clampAiLimit(raw, fallback) {
+  let n = Number(raw)
+  if (!Number.isFinite(n) || n < 0) n = fallback
+  return Math.min(aiSettings.value.maxDailyLimit || 10, Math.floor(n))
+}
+
 async function toggleStatsAi() {
   if (!aiSettings.value.keyConfigured && !aiSettings.value.enabled) {
     showFailToast('请先在服务器 .env 配置 SILICONFLOW_API_KEY')
@@ -326,8 +357,7 @@ async function toggleStatsAi() {
     const next = !aiSettings.value.enabled
     const { data } = await adminApi.updateAiSettings({ statsAiEnabled: next })
     aiSettings.value = data
-    aiDailyLimitDraft.value = String(data.dailyLimit ?? 5)
-    aiCooldownDraft.value = String(data.cooldownSec ?? 45)
+    syncAiDrafts(data)
     showSuccessToast(data.effective ? '已开启：统计页将显示 AI 解读' : next ? '已开开关，但仍缺 API Key' : '已关闭 AI 解读')
   } catch (err) {
     showFailToast(err.message || '保存失败')
@@ -339,20 +369,22 @@ async function toggleStatsAi() {
 async function saveAiQuota() {
   aiSaving.value = true
   try {
-    let dailyLimit = Number(aiDailyLimitDraft.value)
-    if (!Number.isFinite(dailyLimit) || dailyLimit < 0) dailyLimit = 5
-    dailyLimit = Math.min(aiSettings.value.maxDailyLimit || 10, Math.floor(dailyLimit))
+    const limitTimed = clampAiLimit(aiLimitTimedDraft.value, 5)
+    const limitLegacy = clampAiLimit(aiLimitLegacyDraft.value, 10)
+    const limitInternal = clampAiLimit(aiLimitInternalDraft.value, 0)
     let cooldownSec = Number(aiCooldownDraft.value)
     if (!Number.isFinite(cooldownSec) || cooldownSec < 0) cooldownSec = 45
     cooldownSec = Math.min(300, Math.floor(cooldownSec))
-    const { data } = await adminApi.updateAiSettings({ dailyLimit, cooldownSec })
+    const { data } = await adminApi.updateAiSettings({
+      limitTimed,
+      limitLegacy,
+      limitInternal,
+      cooldownSec,
+    })
     aiSettings.value = data
-    aiDailyLimitDraft.value = String(data.dailyLimit ?? dailyLimit)
-    aiCooldownDraft.value = String(data.cooldownSec ?? cooldownSec)
+    syncAiDrafts(data)
     showSuccessToast(
-      data.dailyLimit === 0
-        ? `已保存：不限次 · 冷却 ${data.cooldownSec}s`
-        : `已保存：每日 ${data.dailyLimit} 次/家庭 · 冷却 ${data.cooldownSec}s`
+      `已保存：有天数 ${data.limitTimed} · 永久 ${data.limitLegacy} · 内部 ${data.limitInternal === 0 ? '不限' : data.limitInternal} · 冷却 ${data.cooldownSec}s`
     )
   } catch (err) {
     showFailToast(err.message || '保存失败')
@@ -647,10 +679,24 @@ onMounted(async () => {
         </div>
         <div class="grid grid-cols-2 gap-2">
           <van-field
-            v-model="aiDailyLimitDraft"
+            v-model="aiLimitTimedDraft"
             type="digit"
-            label="每日次数"
-            :placeholder="`0=不限，最多 ${aiSettings.maxDailyLimit || 10}`"
+            label="有天数"
+            :placeholder="`试用/付费，0–${aiSettings.maxDailyLimit || 10}`"
+            class="!rounded-xl overflow-hidden"
+          />
+          <van-field
+            v-model="aiLimitLegacyDraft"
+            type="digit"
+            label="永久"
+            :placeholder="`家用永久，0–${aiSettings.maxDailyLimit || 10}`"
+            class="!rounded-xl overflow-hidden"
+          />
+          <van-field
+            v-model="aiLimitInternalDraft"
+            type="digit"
+            label="内部"
+            placeholder="0=不限"
             class="!rounded-xl overflow-hidden"
           />
           <van-field
@@ -662,7 +708,7 @@ onMounted(async () => {
           />
         </div>
         <p class="text-[10px] text-muted leading-relaxed">
-          按<strong>家庭</strong>计数（不是按角色）。相同统计摘要命中缓存不扣次、不调模型。上限 {{ aiSettings.maxDailyLimit || 10 }} 次/天。
+          按<strong>家庭套餐</strong>计数。默认：有天数 5、永久 10、内部不限。相同摘要命中缓存不扣次。单档上限 {{ aiSettings.maxDailyLimit || 10 }}（0=该档不限）。
         </p>
         <van-button
           size="small"
