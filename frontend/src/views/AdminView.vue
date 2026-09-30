@@ -25,6 +25,7 @@ const ACTION_LABEL = {
   create_invite: '创建邀请码',
   revoke_invite: '作废邀请码',
   extend_family: '续期家庭',
+  toggle_stats_ai: '开关统计AI解读',
 }
 
 const TYPE_LABEL = {
@@ -74,6 +75,8 @@ const inviteForm = ref({
   expiresAt: '',
 })
 const creatingInvite = ref(false)
+const aiSettings = ref({ enabled: false, keyConfigured: false, effective: false, model: '' })
+const aiSaving = ref(false)
 
 const isLoggedIn = () => !!token.value
 
@@ -216,6 +219,7 @@ async function logout() {
   auditLogs.value = []
   invites.value = []
   analytics.value = null
+  aiSettings.value = { enabled: false, keyConfigured: false, effective: false, model: '' }
   detail.value = null
 }
 
@@ -223,18 +227,20 @@ async function refreshAll() {
   if (!token.value) return
   loading.value = true
   try {
-    const [famRes, ovRes, auditRes, invRes, anRes] = await Promise.all([
+    const [famRes, ovRes, auditRes, invRes, anRes, aiRes] = await Promise.all([
       adminApi.families(),
       adminApi.overview(),
       adminApi.audit(40),
       adminApi.invites(),
       adminApi.analytics(),
+      adminApi.aiSettings(),
     ])
     families.value = famRes.data.families || []
     overview.value = ovRes.data
     auditLogs.value = auditRes.data.logs || []
     invites.value = invRes.data.invites || []
     analytics.value = anRes.data
+    aiSettings.value = aiRes.data || aiSettings.value
   } catch (err) {
     showFailToast(err.message || '加载失败')
     if (err.response?.status === 401) await logout()
@@ -292,6 +298,24 @@ async function saveProfile() {
     showFailToast(err.message || '保存失败')
   } finally {
     saving.value = false
+  }
+}
+
+async function toggleStatsAi() {
+  if (!aiSettings.value.keyConfigured && !aiSettings.value.enabled) {
+    showFailToast('请先在服务器 .env 配置 SILICONFLOW_API_KEY')
+    return
+  }
+  aiSaving.value = true
+  try {
+    const next = !aiSettings.value.enabled
+    const { data } = await adminApi.updateAiSettings({ statsAiEnabled: next })
+    aiSettings.value = data
+    showSuccessToast(data.effective ? '已开启：统计页将显示 AI 解读' : next ? '已开开关，但仍缺 API Key' : '已关闭 AI 解读')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    aiSaving.value = false
   }
 }
 
@@ -551,6 +575,33 @@ onMounted(async () => {
           <div v-if="overview.diskFree" class="text-[10px] text-muted mt-0.5">
             剩余 {{ overview.diskFree.label }}
           </div>
+        </div>
+      </div>
+
+      <!-- AI 功能 -->
+      <div class="card p-4 mb-5">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-cocoa">统计 AI 解读</p>
+            <p class="text-[11px] text-muted mt-1 leading-relaxed">
+              开启后，统计页顶部出现「AI 数据解读」卡片（硅基流动）。
+              Key 配在服务器 <code class="text-cocoa">SILICONFLOW_API_KEY</code>。
+            </p>
+            <p class="text-[10px] text-muted mt-1.5">
+              Key：{{ aiSettings.keyConfigured ? '已配置' : '未配置' }}
+              <span v-if="aiSettings.model"> · 模型 {{ aiSettings.model }}</span>
+              <span v-if="aiSettings.enabled && !aiSettings.keyConfigured" class="text-status-warn"> · 缺 Key 不会对用户显示</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+            :class="{ 'btn-chip--active': aiSettings.enabled }"
+            :disabled="aiSaving"
+            @click="toggleStatsAi"
+          >
+            {{ aiSettings.enabled ? '已开' : '已关' }}
+          </button>
         </div>
       </div>
 

@@ -11,6 +11,7 @@ import {
 import { handSleepSeries } from '../services/sleepEstimate.js'
 import { feedingVolumeMl } from '../lib/breastMilkEstimate.js'
 import { buildFeedingIntervalSeries } from '../shared/feedingIntervals.js'
+import { generateStatsInterpretation, isStatsAiFeatureOn } from '../lib/statsAi.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -447,6 +448,19 @@ router.delete('/growth/:id', (req, res) => {
   if (!record) return res.status(404).json({ error: '记录不存在' })
   db.prepare('DELETE FROM growth_records WHERE id = ?').run(req.params.id)
   res.json({ success: true })
+})
+
+router.get('/ai-status', (_req, res) => {
+  res.json({ enabled: isStatsAiFeatureOn() })
+})
+
+router.post('/ai-interpret', async (req, res) => {
+  try {
+    const result = await generateStatsInterpretation(req.body?.summary || req.body)
+    res.json(result)
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || '解读失败' })
+  }
 })
 
 export default router

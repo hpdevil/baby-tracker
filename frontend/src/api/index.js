@@ -220,6 +220,9 @@ export const adminApi = {
   analytics: () => api.get('/admin/analytics', { headers: adminHeaders() }),
   extendFamily: (id, body) =>
     api.post(`/admin/families/${id}/extend`, body || {}, { headers: adminHeaders() }),
+  aiSettings: () => api.get('/admin/ai-settings', { headers: adminHeaders() }),
+  updateAiSettings: (body) =>
+    api.patch('/admin/ai-settings', body, { headers: adminHeaders() }),
 }
 
 export const recordsApi = {
@@ -263,6 +266,8 @@ export const statsApi = {
   addGrowth: (data) => api.post('/stats/growth', data),
   removeGrowth: (id) => api.delete(`/stats/growth/${id}`),
   spit: (params) => api.get('/stats/spit', { params: normalizeStatsParams(params) }),
+  aiStatus: () => api.get('/stats/ai-status'),
+  aiInterpret: (summary) => api.post('/stats/ai-interpret', { summary }, { timeout: 60000 }),
 }
 
 function normalizeStatsParams(params, defaultDays = 7) {

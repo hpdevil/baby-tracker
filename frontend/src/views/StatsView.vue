@@ -1,7 +1,10 @@
 <script setup>
+import { ref, watch, onMounted } from 'vue'
 import { Line, Bar } from 'vue-chartjs'
+import { showFailToast } from 'vant'
 import PageHeader from '../components/PageHeader.vue'
 import { useStatsPage } from '../composables/useStatsPage'
+import { statsApi } from '../api'
 
 const {
   theme,
@@ -14,6 +17,7 @@ const {
   feedingTypes,
   feedingIntervals,
   growth,
+  temperature,
   loading,
   chartsLoading,
   chartsReady,
@@ -33,6 +37,9 @@ const {
   FEEDING_TYPE_KEYS,
   avgFeeding,
   feedingAssess,
+  avgSleepMinutes,
+  sleepAssess,
+  avgPoopPerDay,
   rangeHighlights,
   commonOptions,
   feedingChart,
@@ -67,11 +74,135 @@ const {
   STATS_FEEDING_LABELS,
   TEMP_REF,
 } = useStatsPage()
+
+const aiEnabled = ref(false)
+const aiLoading = ref(false)
+const aiText = ref('')
+const aiError = ref('')
+const aiBusy = ref(false)
+
+async function loadAiStatus() {
+  try {
+    const { data } = await statsApi.aiStatus()
+    aiEnabled.value = !!data.enabled
+  } catch {
+    aiEnabled.value = false
+  }
+}
+
+function buildAiSummary() {
+  const types = {}
+  for (const key of FEEDING_TYPE_KEYS) {
+    const ml = feedingTypes.value.totals?.[key]?.totalMl
+    if (ml) types[STATS_FEEDING_LABELS[key] || TYPE_LABELS[key] || key] = ml
+  }
+  const temps = (temperature.value?.data || [])
+    .map((x) => Number(x.avg ?? x.max ?? x.value))
+    .filter((n) => Number.isFinite(n) && n >= 34 && n <= 42)
+  const maxC = temps.length ? Math.round(Math.max(...temps) * 10) / 10 : null
+  const feverCount = temps.filter((n) => n >= 38).length
+  const series = growth.value?.series || []
+  const last = series.length ? series[series.length - 1] : null
+
+  return {
+    ageDays: ageDays.value,
+    rangeLabel: rangeLabel.value,
+    feeding: {
+      avgMlPerDay: avgFeeding.value || null,
+      refMin: feedingGuide.value?.dailyMlMin,
+      refMax: feedingGuide.value?.dailyMlMax,
+      assess: feedingAssess.value?.text || '',
+      avgIntervalHours: avgIntervalHours.value,
+      maxIntervalHours: feedingIntervals.value.summary?.maxHours ?? null,
+      intervalAssess: intervalAssess.value?.text || '',
+      types,
+    },
+    sleep: {
+      avgMinutes: avgSleepMinutes.value,
+      assess: sleepAssess.value?.text || sleepGuide.value?.hint || '',
+    },
+    diaper: {
+      avgPoopPerDay: avgPoopPerDay.value,
+    },
+    spit: {
+      avgMlPerDay: avgSpitMl.value || null,
+    },
+    temperature: {
+      maxC,
+      feverCount,
+    },
+    growth: {
+      latestWeightKg: last?.weight ?? null,
+      latestHeightCm: last?.height ?? null,
+    },
+    highlights: rangeHighlights.value.map((h) => ({
+      title: h.title,
+      value: h.value,
+      hint: h.hint,
+      level: h.level,
+    })),
+    notes: '喂奶量可能含母乳按时长估算；漏记会导致日均偏低。',
+  }
+}
+
+async function runAiInterpret() {
+  if (aiBusy.value || loading.value) return
+  aiBusy.value = true
+  aiError.value = ''
+  aiLoading.value = true
+  try {
+    const { data } = await statsApi.aiInterpret(buildAiSummary())
+    aiText.value = data.text || ''
+    if (!aiText.value) showFailToast('未生成内容')
+  } catch (err) {
+    aiError.value = err.message || '解读失败'
+    showFailToast(aiError.value)
+  } finally {
+    aiLoading.value = false
+    aiBusy.value = false
+  }
+}
+
+watch([days, rangeMode, rangeLabel], () => {
+  aiText.value = ''
+  aiError.value = ''
+})
+
+onMounted(loadAiStatus)
 </script>
 
 <template>
   <div class="pb-8">
     <PageHeader title="成长报表" />
+
+    <div v-if="aiEnabled" class="px-4 md:px-6 mb-3">
+      <div class="card px-4 py-3.5">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-cocoa">AI 数据解读</div>
+            <p class="text-[11px] font-semibold text-muted mt-1 leading-relaxed">
+              根据当前统计区间的汇总数字生成一段话，仅供家庭参考。
+            </p>
+          </div>
+          <van-button
+            size="mini"
+            round
+            type="primary"
+            class="!h-8 !px-3 !font-bold shrink-0"
+            :loading="aiLoading"
+            :disabled="loading"
+            @click="runAiInterpret"
+          >
+            {{ aiText ? '重新生成' : '生成解读' }}
+          </van-button>
+        </div>
+        <p v-if="aiLoading" class="text-xs font-semibold text-muted mt-3">正在解读…</p>
+        <p v-else-if="aiError" class="text-xs font-semibold text-status-warn mt-3 leading-relaxed">{{ aiError }}</p>
+        <p v-else-if="aiText" class="text-sm font-semibold text-cocoa mt-3 leading-relaxed whitespace-pre-wrap">
+          {{ aiText }}
+        </p>
+      </div>
+    </div>
 
     <div class="px-4 md:px-6 mb-3">
       <div class="card px-4 py-3 flex items-center justify-between gap-3">

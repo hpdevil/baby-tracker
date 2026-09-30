@@ -1,0 +1,162 @@
+import { getAppMetaBool } from './appMeta.js'
+import { siliconflowChat, siliconflowConfigured, siliconflowModel } from './siliconflow.js'
+
+export const STATS_AI_META_KEY = 'stats_ai_enabled'
+
+export function isStatsAiFeatureOn() {
+  return getAppMetaBool(STATS_AI_META_KEY, false) && siliconflowConfigured()
+}
+
+export function getStatsAiAdminStatus() {
+  const enabled = getAppMetaBool(STATS_AI_META_KEY, false)
+  const keyConfigured = siliconflowConfigured()
+  return {
+    enabled,
+    keyConfigured,
+    effective: enabled && keyConfigured,
+    model: siliconflowModel(),
+  }
+}
+
+function num(v, digits = 1) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return null
+  return Math.round(n * 10 ** digits) / 10 ** digits
+}
+
+function clampStr(s, max = 80) {
+  const t = String(s || '').trim()
+  if (!t) return ''
+  return t.length > max ? t.slice(0, max) : t
+}
+
+/** 清洗前端提交的摘要，只保留安全数字与短标签 */
+export function sanitizeStatsSummary(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {}
+  const types = {}
+  if (s.feedingTypes && typeof s.feedingTypes === 'object') {
+    for (const [k, v] of Object.entries(s.feedingTypes)) {
+      const key = clampStr(k, 40)
+      const ml = num(v, 0)
+      if (key && ml != null) types[key] = ml
+    }
+  }
+  return {
+    ageDays: num(s.ageDays, 0),
+    rangeLabel: clampStr(s.rangeLabel, 60),
+    feeding: {
+      avgMlPerDay: num(s.feeding?.avgMlPerDay, 0),
+      refMin: num(s.feeding?.refMin, 0),
+      refMax: num(s.feeding?.refMax, 0),
+      assess: clampStr(s.feeding?.assess, 120),
+      avgIntervalHours: num(s.feeding?.avgIntervalHours, 1),
+      maxIntervalHours: num(s.feeding?.maxIntervalHours, 1),
+      intervalAssess: clampStr(s.feeding?.intervalAssess, 120),
+      types,
+    },
+    sleep: {
+      avgMinutes: num(s.sleep?.avgMinutes, 0),
+      assess: clampStr(s.sleep?.assess, 120),
+    },
+    diaper: {
+      avgPoopPerDay: num(s.diaper?.avgPoopPerDay, 1),
+    },
+    spit: {
+      avgMlPerDay: num(s.spit?.avgMlPerDay, 0),
+    },
+    temperature: {
+      maxC: num(s.temperature?.maxC, 1),
+      feverCount: num(s.temperature?.feverCount, 0),
+    },
+    growth: {
+      latestWeightKg: num(s.growth?.latestWeightKg, 2),
+      latestHeightCm: num(s.growth?.latestHeightCm, 1),
+    },
+    highlights: Array.isArray(s.highlights)
+      ? s.highlights.slice(0, 8).map((h) => ({
+          title: clampStr(h?.title, 20),
+          value: clampStr(h?.value, 40),
+          hint: clampStr(h?.hint, 100),
+          level: clampStr(h?.level, 16),
+        }))
+      : [],
+    notes: clampStr(s.notes, 200),
+  }
+}
+
+function formatSummaryForPrompt(summary) {
+  const lines = []
+  lines.push(`宝宝日龄：${summary.ageDays ?? '未知'} 天`)
+  lines.push(`统计区间：${summary.rangeLabel || '未说明'}`)
+  const f = summary.feeding || {}
+  lines.push(
+    `喂奶日均：${f.avgMlPerDay ?? '—'} ml（参考 ${f.refMin ?? '—'}-${f.refMax ?? '—'} ml/天）；对照说明：${f.assess || '无'}`
+  )
+  if (f.avgIntervalHours != null) {
+    lines.push(
+      `喂奶间隔日均 ${f.avgIntervalHours} h，当日最长 ${f.maxIntervalHours ?? '—'} h；${f.intervalAssess || ''}`
+    )
+  }
+  if (f.types && Object.keys(f.types).length) {
+    lines.push(`喂奶类型合计(ml)：${JSON.stringify(f.types)}`)
+  }
+  const sl = summary.sleep || {}
+  if (sl.avgMinutes != null) {
+    lines.push(`睡眠日均：${sl.avgMinutes} 分钟；${sl.assess || ''}`)
+  }
+  const d = summary.diaper || {}
+  if (d.avgPoopPerDay != null) lines.push(`大便日均约 ${d.avgPoopPerDay} 次`)
+  const sp = summary.spit || {}
+  if (sp.avgMlPerDay != null) lines.push(`吐奶日均约 ${sp.avgMlPerDay} ml`)
+  const t = summary.temperature || {}
+  if (t.maxC != null || t.feverCount) {
+    lines.push(`体温最高 ${t.maxC ?? '—'}°C，≥38°C ${t.feverCount ?? 0} 次`)
+  }
+  const g = summary.growth || {}
+  if (g.latestWeightKg != null || g.latestHeightCm != null) {
+    lines.push(`最近体重 ${g.latestWeightKg ?? '—'} kg，身长 ${g.latestHeightCm ?? '—'} cm`)
+  }
+  if (summary.highlights?.length) {
+    lines.push('区间结论卡：')
+    for (const h of summary.highlights) {
+      lines.push(`- ${h.title}: ${h.value}（${h.hint}）[${h.level}]`)
+    }
+  }
+  if (summary.notes) lines.push(`补充：${summary.notes}`)
+  return lines.join('\n')
+}
+
+const SYSTEM_PROMPT = `你是家庭宝宝成长记录 App 的数据解读助手。根据用户给出的【已汇总统计数字】写一段中文解读。
+
+硬性要求：
+1. 只使用给定数字，不得编造未出现的测量值或诊断。
+2. 语气平和、口语化，面向父母，3～6 句，约 150～280 字。
+3. 可对照给出的参考区间做「大致偏少/正常/偏多」描述，但必须说明个体差异大、按需喂养。
+4. 若数据可能含母乳估算或记录不全，用一句轻轻点出「记录可能不全或含估算」。
+5. 禁止给出用药、停奶、就医决策；结尾固定一句：「以上仅供家庭参考，不能代替医生。」
+6. 不要用 Markdown 标题或列表符号，写成连贯段落。`
+
+/**
+ * @param {object} rawSummary
+ * @returns {Promise<{ text: string, model: string }>}
+ */
+export async function generateStatsInterpretation(rawSummary) {
+  if (!isStatsAiFeatureOn()) {
+    const err = new Error('AI 数据解读未开启')
+    err.status = 403
+    throw err
+  }
+  const summary = sanitizeStatsSummary(rawSummary)
+  const userContent = `请根据下列统计摘要写一段解读：\n\n${formatSummaryForPrompt(summary)}`
+
+  const text = await siliconflowChat({
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: userContent },
+    ],
+    maxTokens: 500,
+    temperature: 0.35,
+  })
+
+  return { text, model: siliconflowModel() }
+}

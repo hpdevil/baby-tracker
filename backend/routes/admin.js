@@ -15,6 +15,8 @@ import {
 import { getSystemOverview, getAdminAnalytics } from '../lib/adminStats.js'
 import { listAdminAudit, writeAdminAudit } from '../lib/adminAudit.js'
 import { createInvite, listInvites, revokeInvite } from '../lib/invites.js'
+import { getStatsAiAdminStatus, STATS_AI_META_KEY } from '../lib/statsAi.js'
+import { setAppMetaBool } from '../lib/appMeta.js'
 import dayjs from 'dayjs'
 
 const router = Router()
@@ -91,6 +93,25 @@ router.get('/overview', adminAuthMiddleware, (_req, res) => {
 
 router.get('/analytics', adminAuthMiddleware, (_req, res) => {
   res.json(getAdminAnalytics())
+})
+
+router.get('/ai-settings', adminAuthMiddleware, (_req, res) => {
+  res.json(getStatsAiAdminStatus())
+})
+
+router.patch('/ai-settings', adminAuthMiddleware, (req, res) => {
+  if (typeof req.body?.statsAiEnabled === 'boolean') {
+    setAppMetaBool(STATS_AI_META_KEY, req.body.statsAiEnabled)
+    writeAdminAudit({
+      action: 'toggle_stats_ai',
+      familyId: null,
+      familyCode: null,
+      babyName: null,
+      ip: clientIp(req),
+      detail: { enabled: req.body.statsAiEnabled },
+    })
+  }
+  res.json(getStatsAiAdminStatus())
 })
 
 router.get('/audit', adminAuthMiddleware, (req, res) => {
