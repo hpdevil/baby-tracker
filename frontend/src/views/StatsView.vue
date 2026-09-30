@@ -168,6 +168,14 @@ watch([days, rangeMode, rangeLabel], () => {
   aiError.value = ''
 })
 
+/** 去掉模型可能带回的免责句，改由卡片右下角统一展示 */
+function displayAiText(raw) {
+  return String(raw || '')
+    .replace(/以上仅供家庭参考[，,]*不能代替医生[。.]?/g, '')
+    .replace(/仅供家庭参考[，,]不能代替医生[。.]?/g, '')
+    .trim()
+}
+
 onMounted(loadAiStatus)
 </script>
 
@@ -178,12 +186,7 @@ onMounted(loadAiStatus)
     <div v-if="aiEnabled" class="px-4 md:px-6 mb-3">
       <div class="card px-4 py-3.5">
         <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-sm font-extrabold text-cocoa">AI 数据解读</div>
-            <p class="text-[11px] font-semibold text-muted mt-1 leading-relaxed">
-              根据当前统计区间的汇总数字生成一段话，仅供家庭参考。
-            </p>
-          </div>
+          <div class="text-sm font-extrabold text-cocoa">AI 数据解读</div>
           <van-button
             size="mini"
             round
@@ -198,9 +201,14 @@ onMounted(loadAiStatus)
         </div>
         <p v-if="aiLoading" class="text-xs font-semibold text-muted mt-3">正在解读…</p>
         <p v-else-if="aiError" class="text-xs font-semibold text-status-warn mt-3 leading-relaxed">{{ aiError }}</p>
-        <p v-else-if="aiText" class="text-sm font-semibold text-cocoa mt-3 leading-relaxed whitespace-pre-wrap">
-          {{ aiText }}
-        </p>
+        <template v-else-if="aiText">
+          <p class="text-sm font-semibold text-cocoa mt-3 leading-relaxed whitespace-pre-wrap">
+            {{ displayAiText(aiText) }}
+          </p>
+          <p class="mt-2.5 text-[10px] font-medium text-muted text-right leading-snug">
+            仅供家庭参考，不能代替医生
+          </p>
+        </template>
       </div>
     </div>
 
