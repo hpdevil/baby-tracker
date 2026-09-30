@@ -11,7 +11,7 @@ import {
 import { handSleepSeries } from '../services/sleepEstimate.js'
 import { feedingVolumeMl } from '../lib/breastMilkEstimate.js'
 import { buildFeedingIntervalSeries } from '../shared/feedingIntervals.js'
-import { generateStatsInterpretation, isStatsAiFeatureOn } from '../lib/statsAi.js'
+import { generateStatsInterpretation, getStatsAiFamilyStatus } from '../lib/statsAi.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -450,16 +450,18 @@ router.delete('/growth/:id', (req, res) => {
   res.json({ success: true })
 })
 
-router.get('/ai-status', (_req, res) => {
-  res.json({ enabled: isStatsAiFeatureOn() })
+router.get('/ai-status', (req, res) => {
+  res.json(getStatsAiFamilyStatus(req.family.id))
 })
 
 router.post('/ai-interpret', async (req, res) => {
   try {
-    const result = await generateStatsInterpretation(req.body?.summary || req.body)
+    const result = await generateStatsInterpretation(req.family.id, req.body?.summary || req.body)
     res.json(result)
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message || '解读失败' })
+    const body = { error: err.message || '解读失败' }
+    if (err.waitSec != null) body.waitSec = err.waitSec
+    res.status(err.status || 500).json(body)
   }
 })
 

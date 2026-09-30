@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { Line, Bar } from 'vue-chartjs'
-import { showFailToast } from 'vant'
+import { showFailToast, showSuccessToast } from 'vant'
 import PageHeader from '../components/PageHeader.vue'
 import { useStatsPage } from '../composables/useStatsPage'
 import { statsApi } from '../api'
@@ -80,11 +80,22 @@ const aiLoading = ref(false)
 const aiText = ref('')
 const aiError = ref('')
 const aiBusy = ref(false)
+const aiRemaining = ref(null)
+const aiDailyLimit = ref(5)
+const aiFromCache = ref(false)
+
+function applyAiQuota(data) {
+  if (!data) return
+  if (typeof data.remaining === 'number' || data.remaining === null) aiRemaining.value = data.remaining
+  if (typeof data.dailyLimit === 'number') aiDailyLimit.value = data.dailyLimit
+  if (typeof data.fromCache === 'boolean') aiFromCache.value = data.fromCache
+}
 
 async function loadAiStatus() {
   try {
     const { data } = await statsApi.aiStatus()
     aiEnabled.value = !!data.enabled
+    applyAiQuota(data)
   } catch {
     aiEnabled.value = false
   }
@@ -147,16 +158,24 @@ function buildAiSummary() {
 
 async function runAiInterpret() {
   if (aiBusy.value || loading.value) return
+  if (aiDailyLimit.value > 0 && aiRemaining.value === 0) {
+    showFailToast(`今日已用完（${aiDailyLimit.value} 次）`)
+    return
+  }
   aiBusy.value = true
   aiError.value = ''
   aiLoading.value = true
+  aiFromCache.value = false
   try {
     const { data } = await statsApi.aiInterpret(buildAiSummary())
     aiText.value = data.text || ''
+    applyAiQuota(data)
     if (!aiText.value) showFailToast('未生成内容')
+    else if (data.fromCache) showSuccessToast('已用缓存，不扣次数')
   } catch (err) {
     aiError.value = err.message || '解读失败'
     showFailToast(aiError.value)
+    await loadAiStatus()
   } finally {
     aiLoading.value = false
     aiBusy.value = false
@@ -210,14 +229,20 @@ onMounted(loadAiStatus)
     <div v-if="aiEnabled" class="px-4 md:px-6 mb-3">
       <div class="card px-4 py-3.5">
         <div class="flex items-start justify-between gap-3">
-          <div class="text-sm font-extrabold text-cocoa">AI 数据解读</div>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-cocoa">AI 数据解读</div>
+            <p v-if="aiDailyLimit > 0" class="text-[10px] font-semibold text-muted mt-0.5">
+              今日剩余 {{ aiRemaining ?? '—' }} / {{ aiDailyLimit }} 次（按家庭）
+            </p>
+            <p v-else class="text-[10px] font-semibold text-muted mt-0.5">今日不限次数</p>
+          </div>
           <van-button
             size="mini"
             round
             type="primary"
             class="!h-8 !px-3 !font-bold shrink-0"
             :loading="aiLoading"
-            :disabled="loading"
+            :disabled="loading || (aiDailyLimit > 0 && aiRemaining === 0)"
             @click="runAiInterpret"
           >
             {{ aiText ? '重新生成' : '生成解读' }}
@@ -235,6 +260,7 @@ onMounted(loadAiStatus)
               {{ para }}
             </p>
           </div>
+          <p v-if="aiFromCache" class="mt-2 text-[10px] font-medium text-muted">来自缓存 · 未扣次数</p>
           <p class="mt-3 text-[10px] font-medium text-muted text-right leading-snug">
             仅供家庭参考，不能代替医生
           </p>

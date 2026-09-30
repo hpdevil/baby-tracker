@@ -15,7 +15,7 @@ import {
 import { getSystemOverview, getAdminAnalytics } from '../lib/adminStats.js'
 import { listAdminAudit, writeAdminAudit } from '../lib/adminAudit.js'
 import { createInvite, listInvites, revokeInvite } from '../lib/invites.js'
-import { getStatsAiAdminStatus, STATS_AI_META_KEY } from '../lib/statsAi.js'
+import { getStatsAiAdminStatus, setStatsAiDailyLimit, setStatsAiCooldownSec, STATS_AI_META_KEY } from '../lib/statsAi.js'
 import { setAppMetaBool } from '../lib/appMeta.js'
 import dayjs from 'dayjs'
 
@@ -100,15 +100,25 @@ router.get('/ai-settings', adminAuthMiddleware, (_req, res) => {
 })
 
 router.patch('/ai-settings', adminAuthMiddleware, (req, res) => {
+  const detail = {}
   if (typeof req.body?.statsAiEnabled === 'boolean') {
     setAppMetaBool(STATS_AI_META_KEY, req.body.statsAiEnabled)
+    detail.enabled = req.body.statsAiEnabled
+  }
+  if (req.body?.dailyLimit !== undefined) {
+    detail.dailyLimit = setStatsAiDailyLimit(req.body.dailyLimit)
+  }
+  if (req.body?.cooldownSec !== undefined) {
+    detail.cooldownSec = setStatsAiCooldownSec(req.body.cooldownSec)
+  }
+  if (Object.keys(detail).length) {
     writeAdminAudit({
-      action: 'toggle_stats_ai',
+      action: 'update_stats_ai',
       familyId: null,
       familyCode: null,
       babyName: null,
       ip: clientIp(req),
-      detail: { enabled: req.body.statsAiEnabled },
+      detail,
     })
   }
   res.json(getStatsAiAdminStatus())

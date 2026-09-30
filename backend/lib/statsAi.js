@@ -1,10 +1,85 @@
-import { getAppMetaBool } from './appMeta.js'
+import crypto from 'crypto'
+import dayjs from 'dayjs'
+import db from '../db/database.js'
+import { getAppMeta, getAppMetaBool, setAppMeta } from './appMeta.js'
 import { siliconflowChat, siliconflowConfigured, siliconflowModel } from './siliconflow.js'
 
 export const STATS_AI_META_KEY = 'stats_ai_enabled'
+export const STATS_AI_DAILY_LIMIT_KEY = 'stats_ai_daily_limit'
+export const STATS_AI_COOLDOWN_KEY = 'stats_ai_cooldown_sec'
+
+const DEFAULT_DAILY_LIMIT = 5
+const MAX_DAILY_LIMIT = 10
+const DEFAULT_COOLDOWN_SEC = 45
+
+function ensureUsageTables() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS stats_ai_usage (
+      family_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      last_at TEXT,
+      PRIMARY KEY (family_id, day)
+    );
+    CREATE TABLE IF NOT EXISTS stats_ai_cache (
+      family_id INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      text TEXT NOT NULL,
+      model TEXT,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      PRIMARY KEY (family_id, fingerprint)
+    );
+    CREATE INDEX IF NOT EXISTS idx_stats_ai_cache_created ON stats_ai_cache(created_at);
+  `)
+}
 
 export function isStatsAiFeatureOn() {
   return getAppMetaBool(STATS_AI_META_KEY, false) && siliconflowConfigured()
+}
+
+/** 0 = 不限次；1–10；默认 5 */
+export function getStatsAiDailyLimit() {
+  const raw = getAppMeta(STATS_AI_DAILY_LIMIT_KEY)
+  if (raw == null || raw === '') return DEFAULT_DAILY_LIMIT
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0) return DEFAULT_DAILY_LIMIT
+  return Math.min(MAX_DAILY_LIMIT, Math.floor(n))
+}
+
+export function setStatsAiDailyLimit(n) {
+  const v = Number(n)
+  const clamped = !Number.isFinite(v) || v < 0 ? DEFAULT_DAILY_LIMIT : Math.min(MAX_DAILY_LIMIT, Math.floor(v))
+  setAppMeta(STATS_AI_DAILY_LIMIT_KEY, String(clamped))
+  return clamped
+}
+
+export function getStatsAiCooldownSec() {
+  const raw = getAppMeta(STATS_AI_COOLDOWN_KEY)
+  if (raw == null || raw === '') return DEFAULT_COOLDOWN_SEC
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0) return DEFAULT_COOLDOWN_SEC
+  return Math.min(300, Math.floor(n))
+}
+
+export function setStatsAiCooldownSec(n) {
+  const v = Number(n)
+  const clamped = !Number.isFinite(v) || v < 0 ? DEFAULT_COOLDOWN_SEC : Math.min(300, Math.floor(v))
+  setAppMeta(STATS_AI_COOLDOWN_KEY, String(clamped))
+  return clamped
+}
+
+function todayLocal() {
+  return dayjs().format('YYYY-MM-DD')
+}
+
+function getUsageRow(familyId, day = todayLocal()) {
+  ensureUsageTables()
+  return (
+    db.prepare('SELECT count, last_at AS lastAt FROM stats_ai_usage WHERE family_id = ? AND day = ?').get(
+      familyId,
+      day
+    ) || { count: 0, lastAt: null }
+  )
 }
 
 export function getStatsAiAdminStatus() {
@@ -15,6 +90,22 @@ export function getStatsAiAdminStatus() {
     keyConfigured,
     effective: enabled && keyConfigured,
     model: siliconflowModel(),
+    dailyLimit: getStatsAiDailyLimit(),
+    cooldownSec: getStatsAiCooldownSec(),
+    maxDailyLimit: MAX_DAILY_LIMIT,
+  }
+}
+
+export function getStatsAiFamilyStatus(familyId) {
+  const enabled = isStatsAiFeatureOn()
+  const dailyLimit = getStatsAiDailyLimit()
+  const used = getUsageRow(familyId).count || 0
+  return {
+    enabled,
+    dailyLimit,
+    usedToday: used,
+    remaining: dailyLimit === 0 ? null : Math.max(0, dailyLimit - used),
+    cooldownSec: getStatsAiCooldownSec(),
   }
 }
 
@@ -84,6 +175,11 @@ export function sanitizeStatsSummary(raw) {
   }
 }
 
+function fingerprintSummary(summary) {
+  const stable = JSON.stringify(summary)
+  return crypto.createHash('sha256').update(stable).digest('hex').slice(0, 32)
+}
+
 function formatSummaryForPrompt(summary) {
   const lines = []
   lines.push(`宝宝日龄：${summary.ageDays ?? '未知'} 天`)
@@ -138,19 +234,115 @@ const SYSTEM_PROMPT = `你是家庭宝宝成长记录 App 的数据解读助手�
 7. 禁止给出用药、停奶、就医决策；不要写「仅供参考」「不能代替医生」等免责声明（界面会单独展示）。
 8. 不要用 Markdown、标题、编号或项目符号。`
 
+function readCache(familyId, fingerprint) {
+  ensureUsageTables()
+  return db
+    .prepare(
+      `SELECT text, model, created_at AS createdAt FROM stats_ai_cache
+       WHERE family_id = ? AND fingerprint = ?`
+    )
+    .get(familyId, fingerprint)
+}
+
+function writeCache(familyId, fingerprint, text, model) {
+  ensureUsageTables()
+  db.prepare(
+    `INSERT INTO stats_ai_cache (family_id, fingerprint, text, model, created_at)
+     VALUES (?, ?, ?, ?, datetime('now', 'localtime'))
+     ON CONFLICT(family_id, fingerprint) DO UPDATE SET
+       text = excluded.text,
+       model = excluded.model,
+       created_at = excluded.created_at`
+  ).run(familyId, fingerprint, text, model || null)
+}
+
+function bumpUsage(familyId) {
+  ensureUsageTables()
+  const day = todayLocal()
+  const now = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  db.prepare(
+    `INSERT INTO stats_ai_usage (family_id, day, count, last_at)
+     VALUES (?, ?, 1, ?)
+     ON CONFLICT(family_id, day) DO UPDATE SET
+       count = count + 1,
+       last_at = excluded.last_at`
+  ).run(familyId, day, now)
+}
+
+function assertCooldown(familyId) {
+  const cooldown = getStatsAiCooldownSec()
+  if (cooldown <= 0) return
+  const row = getUsageRow(familyId)
+  if (!row.lastAt) return
+  const last = dayjs(row.lastAt)
+  if (!last.isValid()) return
+  const elapsed = dayjs().diff(last, 'second')
+  if (elapsed < cooldown) {
+    const wait = cooldown - elapsed
+    const err = new Error(`操作太快，请 ${wait} 秒后再试`)
+    err.status = 429
+    err.waitSec = wait
+    throw err
+  }
+}
+
+function assertQuota(familyId) {
+  const limit = getStatsAiDailyLimit()
+  if (limit === 0) return
+  const used = getUsageRow(familyId).count || 0
+  if (used >= limit) {
+    const err = new Error(`今日 AI 解读已用完（${limit} 次），明天再来吧`)
+    err.status = 429
+    throw err
+  }
+}
+
+function usagePayload(familyId, extra = {}) {
+  const dailyLimit = getStatsAiDailyLimit()
+  const usedToday = getUsageRow(familyId).count || 0
+  return {
+    dailyLimit,
+    usedToday,
+    remaining: dailyLimit === 0 ? null : Math.max(0, dailyLimit - usedToday),
+    cooldownSec: getStatsAiCooldownSec(),
+    ...extra,
+  }
+}
+
 /**
+ * @param {number} familyId
  * @param {object} rawSummary
- * @returns {Promise<{ text: string, model: string }>}
  */
-export async function generateStatsInterpretation(rawSummary) {
+export async function generateStatsInterpretation(familyId, rawSummary) {
   if (!isStatsAiFeatureOn()) {
     const err = new Error('AI 数据解读未开启')
     err.status = 403
     throw err
   }
-  const summary = sanitizeStatsSummary(rawSummary)
-  const userContent = `请根据下列统计摘要写解读（务必分段、空行；末段一句鼓励）：\n\n${formatSummaryForPrompt(summary)}`
+  const id = Number(familyId)
+  if (!id) {
+    const err = new Error('家庭无效')
+    err.status = 401
+    throw err
+  }
 
+  const summary = sanitizeStatsSummary(rawSummary)
+  const fp = fingerprintSummary(summary)
+
+  const cached = readCache(id, fp)
+  if (cached?.text) {
+    return {
+      text: cached.text,
+      model: cached.model || siliconflowModel(),
+      fromCache: true,
+      ...usagePayload(id),
+    }
+  }
+
+  assertCooldown(id)
+  assertQuota(id)
+
+  const userContent = `请根据下列统计摘要写解读（务必分段、空行；末段一句鼓励）：\n\n${formatSummaryForPrompt(summary)}`
   const text = await siliconflowChat({
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
@@ -160,5 +352,13 @@ export async function generateStatsInterpretation(rawSummary) {
     temperature: 0.35,
   })
 
-  return { text, model: siliconflowModel() }
+  bumpUsage(id)
+  writeCache(id, fp, text, siliconflowModel())
+
+  return {
+    text,
+    model: siliconflowModel(),
+    fromCache: false,
+    ...usagePayload(id),
+  }
 }

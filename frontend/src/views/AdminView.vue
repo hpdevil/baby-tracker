@@ -26,6 +26,7 @@ const ACTION_LABEL = {
   revoke_invite: '作废邀请码',
   extend_family: '续期家庭',
   toggle_stats_ai: '开关统计AI解读',
+  update_stats_ai: '更新统计AI设置',
 }
 
 const TYPE_LABEL = {
@@ -75,8 +76,18 @@ const inviteForm = ref({
   expiresAt: '',
 })
 const creatingInvite = ref(false)
-const aiSettings = ref({ enabled: false, keyConfigured: false, effective: false, model: '' })
+const aiSettings = ref({
+  enabled: false,
+  keyConfigured: false,
+  effective: false,
+  model: '',
+  dailyLimit: 5,
+  cooldownSec: 45,
+  maxDailyLimit: 10,
+})
 const aiSaving = ref(false)
+const aiDailyLimitDraft = ref('5')
+const aiCooldownDraft = ref('45')
 
 const isLoggedIn = () => !!token.value
 
@@ -219,7 +230,9 @@ async function logout() {
   auditLogs.value = []
   invites.value = []
   analytics.value = null
-  aiSettings.value = { enabled: false, keyConfigured: false, effective: false, model: '' }
+  aiSettings.value = { enabled: false, keyConfigured: false, effective: false, model: '', dailyLimit: 5, cooldownSec: 45, maxDailyLimit: 10 }
+  aiDailyLimitDraft.value = '5'
+  aiCooldownDraft.value = '45'
   detail.value = null
 }
 
@@ -241,6 +254,8 @@ async function refreshAll() {
     invites.value = invRes.data.invites || []
     analytics.value = anRes.data
     aiSettings.value = aiRes.data || aiSettings.value
+    aiDailyLimitDraft.value = String(aiSettings.value.dailyLimit ?? 5)
+    aiCooldownDraft.value = String(aiSettings.value.cooldownSec ?? 45)
   } catch (err) {
     showFailToast(err.message || '加载失败')
     if (err.response?.status === 401) await logout()
@@ -311,7 +326,34 @@ async function toggleStatsAi() {
     const next = !aiSettings.value.enabled
     const { data } = await adminApi.updateAiSettings({ statsAiEnabled: next })
     aiSettings.value = data
+    aiDailyLimitDraft.value = String(data.dailyLimit ?? 5)
+    aiCooldownDraft.value = String(data.cooldownSec ?? 45)
     showSuccessToast(data.effective ? '已开启：统计页将显示 AI 解读' : next ? '已开开关，但仍缺 API Key' : '已关闭 AI 解读')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    aiSaving.value = false
+  }
+}
+
+async function saveAiQuota() {
+  aiSaving.value = true
+  try {
+    let dailyLimit = Number(aiDailyLimitDraft.value)
+    if (!Number.isFinite(dailyLimit) || dailyLimit < 0) dailyLimit = 5
+    dailyLimit = Math.min(aiSettings.value.maxDailyLimit || 10, Math.floor(dailyLimit))
+    let cooldownSec = Number(aiCooldownDraft.value)
+    if (!Number.isFinite(cooldownSec) || cooldownSec < 0) cooldownSec = 45
+    cooldownSec = Math.min(300, Math.floor(cooldownSec))
+    const { data } = await adminApi.updateAiSettings({ dailyLimit, cooldownSec })
+    aiSettings.value = data
+    aiDailyLimitDraft.value = String(data.dailyLimit ?? dailyLimit)
+    aiCooldownDraft.value = String(data.cooldownSec ?? cooldownSec)
+    showSuccessToast(
+      data.dailyLimit === 0
+        ? `已保存：不限次 · 冷却 ${data.cooldownSec}s`
+        : `已保存：每日 ${data.dailyLimit} 次/家庭 · 冷却 ${data.cooldownSec}s`
+    )
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -579,7 +621,7 @@ onMounted(async () => {
       </div>
 
       <!-- AI 功能 -->
-      <div class="card p-4 mb-5">
+      <div class="card p-4 mb-5 space-y-3">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="text-sm font-bold text-cocoa">统计 AI 解读</p>
@@ -603,6 +645,35 @@ onMounted(async () => {
             {{ aiSettings.enabled ? '已开' : '已关' }}
           </button>
         </div>
+        <div class="grid grid-cols-2 gap-2">
+          <van-field
+            v-model="aiDailyLimitDraft"
+            type="digit"
+            label="每日次数"
+            :placeholder="`0=不限，最多 ${aiSettings.maxDailyLimit || 10}`"
+            class="!rounded-xl overflow-hidden"
+          />
+          <van-field
+            v-model="aiCooldownDraft"
+            type="digit"
+            label="冷却秒"
+            placeholder="建议 30～60"
+            class="!rounded-xl overflow-hidden"
+          />
+        </div>
+        <p class="text-[10px] text-muted leading-relaxed">
+          按<strong>家庭</strong>计数（不是按角色）。相同统计摘要命中缓存不扣次、不调模型。上限 {{ aiSettings.maxDailyLimit || 10 }} 次/天。
+        </p>
+        <van-button
+          size="small"
+          round
+          block
+          class="!h-10 !font-bold"
+          :loading="aiSaving"
+          @click="saveAiQuota"
+        >
+          保存次数与冷却
+        </van-button>
       </div>
 
       <!-- 数据分析 -->
