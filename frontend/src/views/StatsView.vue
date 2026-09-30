@@ -169,11 +169,35 @@ watch([days, rangeMode, rangeLabel], () => {
 })
 
 /** 去掉模型可能带回的免责句，改由卡片右下角统一展示 */
-function displayAiText(raw) {
+function cleanAiText(raw) {
   return String(raw || '')
     .replace(/以上仅供家庭参考[，,]*不能代替医生[。.]?/g, '')
     .replace(/仅供家庭参考[，,]不能代替医生[。.]?/g, '')
+    .replace(/\*\*/g, '')
     .trim()
+}
+
+/** 拆成短段落；若模型仍输出一整段，则按句号每 2 句一段 */
+function aiParagraphs(raw) {
+  const cleaned = cleanAiText(raw)
+  if (!cleaned) return []
+  let parts = cleaned
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (parts.length === 1 && parts[0].length > 90) {
+    const sentences = parts[0].match(/[^。！？!?]+[。！？!?]?/g) || [parts[0]]
+    const chunks = []
+    for (let i = 0; i < sentences.length; i += 2) {
+      const chunk = sentences
+        .slice(i, i + 2)
+        .join('')
+        .trim()
+      if (chunk) chunks.push(chunk)
+    }
+    parts = chunks.length ? chunks : parts
+  }
+  return parts
 }
 
 onMounted(loadAiStatus)
@@ -202,10 +226,16 @@ onMounted(loadAiStatus)
         <p v-if="aiLoading" class="text-xs font-semibold text-muted mt-3">正在解读…</p>
         <p v-else-if="aiError" class="text-xs font-semibold text-status-warn mt-3 leading-relaxed">{{ aiError }}</p>
         <template v-else-if="aiText">
-          <p class="text-sm font-semibold text-cocoa mt-3 leading-relaxed whitespace-pre-wrap">
-            {{ displayAiText(aiText) }}
-          </p>
-          <p class="mt-2.5 text-[10px] font-medium text-muted text-right leading-snug">
+          <div class="mt-3 space-y-2.5">
+            <p
+              v-for="(para, i) in aiParagraphs(aiText)"
+              :key="i"
+              class="text-[13px] font-semibold text-cocoa leading-[1.65]"
+            >
+              {{ para }}
+            </p>
+          </div>
+          <p class="mt-3 text-[10px] font-medium text-muted text-right leading-snug">
             仅供家庭参考，不能代替医生
           </p>
         </template>

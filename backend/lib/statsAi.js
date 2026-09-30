@@ -126,15 +126,17 @@ function formatSummaryForPrompt(summary) {
   return lines.join('\n')
 }
 
-const SYSTEM_PROMPT = `你是家庭宝宝成长记录 App 的数据解读助手。根据用户给出的【已汇总统计数字】写一段中文解读。
+const SYSTEM_PROMPT = `你是家庭宝宝成长记录 App 的数据解读助手。根据用户给出的【已汇总统计数字】写中文解读。
 
 硬性要求：
 1. 只使用给定数字，不得编造未出现的测量值或诊断。
-2. 语气平和、口语化，面向父母，3～6 句，约 150～280 字。
-3. 可对照给出的参考区间做「大致偏少/正常/偏多」描述，但必须说明个体差异大、按需喂养。
-4. 若数据可能含母乳估算或记录不全，用一句轻轻点出「记录可能不全或含估算」。
-5. 禁止给出用药、停奶、就医决策；不要写「仅供参考」「不能代替医生」等免责声明（界面会单独展示）。
-6. 不要用 Markdown 标题或列表符号，写成连贯段落。`
+2. 语气平和、口语化、温暖，面向父母；全文约 130～240 字。
+3. 必须分成 2～4 个短段落，段与段之间空一行；每段 1～2 句，不要写成一整大段。
+4. 建议按主题分段：先总述；再喂奶量/间隔；再睡眠或其他有数据的项；可有一句轻提醒（含估算或记录可能不全）。没有数据的主题直接跳过。
+5. 可对照参考区间做「大致偏少/正常/偏多」描述，并点到个体差异、按需喂养。
+6. 最后一小段（1 句即可）给父母一点真诚鼓励：肯定坚持记录、细心照顾；若指标大致正常可说继续保持；若略有波动也温和安抚，勿焦虑、勿空洞鸡汤或夸张赞美。
+7. 禁止给出用药、停奶、就医决策；不要写「仅供参考」「不能代替医生」等免责声明（界面会单独展示）。
+8. 不要用 Markdown、标题、编号或项目符号。`
 
 /**
  * @param {object} rawSummary
@@ -147,7 +149,7 @@ export async function generateStatsInterpretation(rawSummary) {
     throw err
   }
   const summary = sanitizeStatsSummary(rawSummary)
-  const userContent = `请根据下列统计摘要写一段解读：\n\n${formatSummaryForPrompt(summary)}`
+  const userContent = `请根据下列统计摘要写解读（务必分段、空行；末段一句鼓励）：\n\n${formatSummaryForPrompt(summary)}`
 
   const text = await siliconflowChat({
     messages: [
