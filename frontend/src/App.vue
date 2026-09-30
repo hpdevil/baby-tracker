@@ -38,6 +38,21 @@ onMounted(() => {
   opacity: 1 !important;
   filter: brightness(0.88);
 }
+/* 默认按钮：跟随主题，避免暗色下白底 + 浅色字看不清 */
+.van-button--default {
+  background: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-cocoa) !important;
+  font-weight: 700 !important;
+}
+.van-button--default:active {
+  opacity: 1 !important;
+  background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface)) !important;
+}
+.van-button--default.van-button--disabled,
+.van-button--default:disabled {
+  opacity: 0.45 !important;
+}
 .van-popup {
   background: var(--app-bg) !important;
 }

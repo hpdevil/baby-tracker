@@ -256,7 +256,7 @@ async function logout() {
         <!-- 功能 -->
         <section class="mb-5">
           <p class="settings-section-label">功能</p>
-          <div class="card divide-y divide-black/5">
+          <div class="card theme-card-list">
             <div class="p-4 flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-bold text-cocoa">过敏宝宝</div>
@@ -394,7 +394,7 @@ async function logout() {
         <!-- 家庭与设备 -->
         <section class="mb-5">
           <p class="settings-section-label">家庭与设备</p>
-          <div class="card divide-y divide-black/5">
+          <div class="card theme-card-list">
             <div class="p-4">
               <div class="text-sm font-bold text-cocoa mb-1">家庭管理</div>
               <p class="text-xs font-medium text-muted mb-3 leading-relaxed">

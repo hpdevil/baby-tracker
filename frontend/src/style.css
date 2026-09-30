@@ -371,6 +371,11 @@ html, body {
   background: color-mix(in srgb, var(--app-surface) 85%, var(--app-tea));
 }
 
+/* 卡片内分组分隔：跟随主题边框色（避免 divide-black 在暗色下看不见） */
+.theme-card-list > * + * {
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 88%, transparent);
+}
+
 .section-title {
   color: var(--app-cocoa);
   font-size: 0.75rem;
@@ -1904,6 +1909,11 @@ button {
   --van-dialog-has-title-message-text-color: var(--app-cocoa-secondary);
   --van-dialog-confirm-button-text-color: var(--app-status-alert);
   --van-dialog-cancel-button-text-color: var(--app-muted);
+  --van-button-default-color: var(--app-cocoa);
+  --van-button-default-background: var(--app-surface);
+  --van-button-default-border-color: var(--app-border);
+  --van-button-plain-background: var(--app-surface);
+  --van-background-2: var(--app-surface);
 }
 
 :root.dark {

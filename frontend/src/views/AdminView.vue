@@ -1000,7 +1000,7 @@ onMounted(async () => {
       <!-- 审计 -->
       <p class="text-sm font-bold text-cocoa mb-3">操作日志</p>
       <div v-if="!auditLogs.length" class="card p-4 text-xs text-muted">暂无管理操作记录</div>
-      <div v-else class="card divide-y divide-black/5 mb-8">
+      <div v-else class="card theme-card-list mb-8">
         <div v-for="log in auditLogs" :key="log.id" class="px-4 py-3">
           <div class="flex justify-between gap-2">
             <span class="text-xs font-bold text-cocoa">{{ actionLabel(log.action) }}</span>
