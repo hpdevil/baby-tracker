@@ -1,5 +1,6 @@
 import db from '../db/database.js'
 import { familyAccessStatus } from '../lib/invites.js'
+import { bumpFamilyDataRevision } from '../lib/familyRevision.js'
 
 /** 前端用 encodeURIComponent 发送中文暗号；兼容未编码的 ASCII 暗号 */
 function decodeFamilyCode(raw) {
@@ -64,5 +65,19 @@ export function authMiddleware(req, res, next) {
 
   req.family = family
   req.member = member
+
+  // 写成功后抬升家庭修订戳，避免首页 ETag 因 created_at 不变而一直 304
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 400) {
+        try {
+          bumpFamilyDataRevision(family.id)
+        } catch (err) {
+          console.warn('[REV] bump failed:', err.message)
+        }
+      }
+    })
+  }
+
   next()
 }

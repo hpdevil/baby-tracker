@@ -39,6 +39,7 @@ const auth = useAuthStore()
 
 const props = defineProps({
   show: Boolean,
+  editId: { type: [Number, String], default: null },
   editRecord: { type: Object, default: null },
   /** 简易模式：大号用量；计时/改时间收进「更多」 */
   simple: { type: Boolean, default: false },
@@ -69,7 +70,7 @@ const isBreast = computed(() => form.value.type === 'breast_milk')
 const isHydrolyzed = computed(() => form.value.type === 'hydrolyzed_formula')
 const isMixRegion = computed(() => isHydrolyzed.value && form.value.formulaRegion === 'mix')
 const showAmount = computed(() => !isBreast.value)
-const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const { isEditSession, captureEditSession, resolveEditId } = useEditSession(props)
 const isEdit = isEditSession
 const mixCnPct = computed(() => 100 - (Number(form.value.formulaMixHkPct) || 0))
 const showHydrolyzedType = computed(
@@ -280,7 +281,7 @@ async function submit() {
 
   stopTimer()
   submitting.value = true
-  const editId = sessionId.value
+  const editId = resolveEditId()
   try {
     const breastAmount = measuredBreastMl.value
     const payload = {

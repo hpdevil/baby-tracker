@@ -49,6 +49,8 @@ const showMedicineForm = ref(false)
 const showSettings = ref(false)
 const showWhatsNew = ref(false)
 const editRecord = ref(null)
+/** { id, type } 关层前一直保留，表单提交只认这个 id */
+const editLock = ref(null)
 /** 点编辑到弹层真正打开之间也要暂停轮询，避免中间一帧冲掉 editRecord */
 const editSheetBusy = ref(false)
 const apiOffline = ref(false)
@@ -102,7 +104,33 @@ function syncPullDisabled() {
   pullDisabled.value = !el || el.scrollTop > 0
 }
 
+function patchTimelineRecord(record, recordType) {
+  if (!record?.id || !recordType) return
+  const list = timeline.value || []
+  const idx = list.findIndex((t) => t.id === record.id && t.record_type === recordType)
+  if (idx < 0) return
+  const prev = list[idx]
+  const next = {
+    ...prev,
+    ...record,
+    record_type: recordType,
+    memberRole: prev.memberRole,
+    formulaRegion: record.formulaRegion ?? record.formula_region ?? prev.formulaRegion,
+    formulaMixHkPct: record.formulaMixHkPct ?? record.formula_mix_hk_pct ?? prev.formulaMixHkPct,
+  }
+  if (recordType === 'sleep') {
+    next.timestamp = record.start_time || record.timestamp || prev.timestamp
+    next.start_time = record.start_time || prev.start_time
+    next.end_time = record.end_time ?? prev.end_time
+  }
+  const copy = list.slice()
+  copy[idx] = next
+  timeline.value = copy
+}
+
 function onRecordSaved(record) {
+  const type = editLock.value?.type || record?.record_type || null
+  patchTimelineRecord(record, type)
   const ts = record?.timestamp || record?.start_time
   const parsed = ts ? parseLocalDateTime(ts) : null
   const d = parsed?.isValid() ? parsed.format('YYYY-MM-DD') : null
@@ -133,6 +161,7 @@ function anyRecordSheetOpen() {
 
 function openCreate(type) {
   editSheetBusy.value = false
+  editLock.value = null
   editRecord.value = null
   if (type === 'feeding') showFeedingForm.value = true
   if (type === 'diaper') showDiaperForm.value = true
@@ -144,8 +173,10 @@ function openCreate(type) {
 }
 
 async function onEdit(item) {
+  if (item?.id == null || !item.record_type) return
   // 先占住「忙碌」再 nextTick，避免轮询在打开弹层前刷新时间线
   editSheetBusy.value = true
+  editLock.value = { id: item.id, type: item.record_type }
   // 拷贝一份，避免轮询替换 timeline 数组后引用失效
   editRecord.value = { ...item }
   await nextTick()
@@ -161,12 +192,14 @@ async function onEdit(item) {
     showSleepForm.value = true
   } else {
     editSheetBusy.value = false
+    editLock.value = null
     editRecord.value = null
   }
 }
 
 function openSleepForm(mode = 'timer') {
   editSheetBusy.value = false
+  editLock.value = null
   editRecord.value = null
   sleepFormMode.value = mode === 'manual' ? 'manual' : 'timer'
   showSleepForm.value = true
@@ -181,6 +214,7 @@ function closeAllForms() {
   showPumpForm.value = false
   showMedicineForm.value = false
   editSheetBusy.value = false
+  editLock.value = null
   editRecord.value = null
 }
 
@@ -230,10 +264,11 @@ watch(
   [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm, showSpitForm, showSleepForm],
   async () => {
     if (anyRecordSheetOpen()) return
-    // 等关层与提交收尾完成后再清，避免第一次保存读到空的 editRecord
+    // 等关层与提交收尾完成后再清，避免第一次保存读到空的 editId
     await nextTick()
     if (anyRecordSheetOpen()) return
     editSheetBusy.value = false
+    editLock.value = null
     editRecord.value = null
   }
 )
@@ -369,20 +404,51 @@ onBeforeUnmount(() => {
     </div>
     </van-pull-refresh>
 
-    <FeedingForm v-model:show="showFeedingForm" :edit-record="editRecord?.record_type === 'feeding' ? editRecord : null" @saved="onFeedingSaved" />
-    <DiaperForm v-model:show="showDiaperForm" :edit-record="editRecord?.record_type === 'diaper' ? editRecord : null" @saved="onRecordSaved" />
+    <FeedingForm
+      v-model:show="showFeedingForm"
+      :edit-id="editLock?.type === 'feeding' ? editLock.id : null"
+      :edit-record="editRecord?.record_type === 'feeding' ? editRecord : null"
+      @saved="onFeedingSaved"
+    />
+    <DiaperForm
+      v-model:show="showDiaperForm"
+      :edit-id="editLock?.type === 'diaper' ? editLock.id : null"
+      :edit-record="editRecord?.record_type === 'diaper' ? editRecord : null"
+      @saved="onRecordSaved"
+    />
     <SleepForm
       v-model:show="showSleepForm"
       :active-sleep="activeSleep"
       :initial-mode="sleepFormMode"
+      :edit-id="editLock?.type === 'sleep' ? editLock.id : null"
       :edit-record="editRecord?.record_type === 'sleep' ? editRecord : null"
       @saved="onRecordSaved"
       @ended="loadData"
     />
-    <SpitForm v-model:show="showSpitForm" :edit-record="editRecord?.record_type === 'spit' ? editRecord : null" @saved="onRecordSaved" />
-    <TemperatureForm v-model:show="showTempForm" :edit-record="editRecord?.record_type === 'temperature' ? editRecord : null" @saved="onRecordSaved" />
-    <PumpForm v-model:show="showPumpForm" :edit-record="editRecord?.record_type === 'pumping' ? editRecord : null" @saved="onRecordSaved" />
-    <MedicineForm v-model:show="showMedicineForm" :edit-record="editRecord?.record_type === 'medicine' ? editRecord : null" @saved="onRecordSaved" />
+    <SpitForm
+      v-model:show="showSpitForm"
+      :edit-id="editLock?.type === 'spit' ? editLock.id : null"
+      :edit-record="editRecord?.record_type === 'spit' ? editRecord : null"
+      @saved="onRecordSaved"
+    />
+    <TemperatureForm
+      v-model:show="showTempForm"
+      :edit-id="editLock?.type === 'temperature' ? editLock.id : null"
+      :edit-record="editRecord?.record_type === 'temperature' ? editRecord : null"
+      @saved="onRecordSaved"
+    />
+    <PumpForm
+      v-model:show="showPumpForm"
+      :edit-id="editLock?.type === 'pumping' ? editLock.id : null"
+      :edit-record="editRecord?.record_type === 'pumping' ? editRecord : null"
+      @saved="onRecordSaved"
+    />
+    <MedicineForm
+      v-model:show="showMedicineForm"
+      :edit-id="editLock?.type === 'medicine' ? editLock.id : null"
+      :edit-record="editRecord?.record_type === 'medicine' ? editRecord : null"
+      @saved="onRecordSaved"
+    />
     <SettingsSheet v-model:show="showSettings" />
     <WhatsNewSheet v-model:show="showWhatsNew" />
   </div>

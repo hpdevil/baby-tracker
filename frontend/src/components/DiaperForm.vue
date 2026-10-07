@@ -9,13 +9,14 @@ import { useEditSession } from '../composables/useEditSession'
 
 const props = defineProps({
   show: Boolean,
+  editId: { type: [Number, String], default: null },
   editRecord: { type: Object, default: null },
 })
 const emit = defineEmits(['update:show', 'saved'])
 
 const form = ref({ type: 'pee', color: '', texture: '', remark: '', timestamp: new Date() })
 const submitting = ref(false)
-const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const { isEditSession, captureEditSession, resolveEditId } = useEditSession(props)
 const isEdit = isEditSession
 
 const types = [
@@ -53,7 +54,7 @@ watch(
 async function submit() {
   if (submitting.value) return
   submitting.value = true
-  const editId = sessionId.value
+  const editId = resolveEditId()
   try {
     const payload = {
       type: form.value.type,

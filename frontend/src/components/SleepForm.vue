@@ -22,6 +22,7 @@ const props = defineProps({
   activeSleep: { type: Object, default: null },
   /** timer | manual — 打开时默认页 */
   initialMode: { type: String, default: 'timer' },
+  editId: { type: [Number, String], default: null },
   /** 时间线点进来的已结束睡眠 */
   editRecord: { type: Object, default: null },
 })
@@ -33,8 +34,8 @@ const submitting = ref(false)
 const elapsed = ref(0)
 let tickInterval = null
 
-const { sessionId, captureEditSession } = useEditSession()
-const isEdit = computed(() => sessionId.value != null)
+const { captureEditSession, resolveEditId, isEditSession } = useEditSession(props)
+const isEdit = isEditSession
 
 const DURATION_PRESETS = [15, 20, 30, 45, 60]
 const durationMins = ref(30)
@@ -230,7 +231,7 @@ async function submitManual() {
     return
   }
   submitting.value = true
-  const editId = sessionId.value
+  const editId = resolveEditId()
   try {
     const payload = {
       startTime: start.format('YYYY-MM-DD HH:mm:ss'),

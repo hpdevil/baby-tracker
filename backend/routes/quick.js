@@ -2,6 +2,7 @@ import { Router } from 'express'
 import dayjs from 'dayjs'
 import db from '../db/database.js'
 import { notifyNewRecord } from '../services/notification.js'
+import { bumpFamilyDataRevision } from '../lib/familyRevision.js'
 
 const router = Router()
 
@@ -84,6 +85,7 @@ router.post('/feeding', async (req, res) => {
     : `${FEED_LABELS[type]} ${ml}ml`
 
   notifyNewRecord(family.baby_name, member.role, '喂奶', summary, family).catch(console.error)
+  bumpFamilyDataRevision(family.id)
   res.status(201).json(record)
 })
 
@@ -115,6 +117,7 @@ router.post('/diaper', async (req, res) => {
   const summary = skip ? '类型未填' : DIAPER_LABELS[diaperType]
 
   notifyNewRecord(family.baby_name, member.role, '换尿布', summary, family).catch(console.error)
+  bumpFamilyDataRevision(family.id)
   res.status(201).json(record)
 })
 

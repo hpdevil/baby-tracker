@@ -8,6 +8,7 @@ import { useEditSession } from '../composables/useEditSession'
 
 const props = defineProps({
   show: Boolean,
+  editId: { type: [Number, String], default: null },
   editRecord: { type: Object, default: null },
   /** 反查时预填食物名 */
   presetFood: { type: String, default: '' },
@@ -29,7 +30,7 @@ function emptyForm() {
 
 const form = ref(emptyForm())
 const submitting = ref(false)
-const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const { isEditSession, captureEditSession, resolveEditId } = useEditSession(props)
 const isEdit = isEditSession
 
 function resetForm() {
@@ -80,7 +81,7 @@ async function submit() {
     return
   }
   submitting.value = true
-  const editId = sessionId.value
+  const editId = resolveEditId()
   try {
     const payload = {
       timestamp: formatRecordTimestampForApi(form.value.timestamp),

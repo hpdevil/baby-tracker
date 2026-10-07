@@ -6,6 +6,7 @@ import { BACKFILL_FALLBACK_DAYS } from '../lib/recordTimestamp.js'
 import { buildDayPayload } from '../lib/dayRecords.js'
 import { buildInsightsAlerts } from '../lib/alerts.js'
 import { RECORD_TABLES } from '../lib/familyData.js'
+import { getFamilyDataRevision } from '../lib/familyRevision.js'
 
 const router = Router()
 router.use(authMiddleware)
@@ -60,7 +61,8 @@ function familyHomeRevision(familyId) {
       `SELECT id FROM sleep_records WHERE family_id = ? AND end_time IS NULL ORDER BY start_time DESC LIMIT 1`
     )
     .get(familyId)
-  return `${max || '0'}|${active ? 'S' : 'A'}`
+  const dataRev = getFamilyDataRevision(familyId)
+  return `${max || '0'}|${active ? 'S' : 'A'}|r${dataRev}`
 }
 
 router.get('/today', (req, res) => {
