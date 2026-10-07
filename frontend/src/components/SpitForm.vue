@@ -1,10 +1,11 @@
 <script setup>
-import { ref, watch, computed, nextTick } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { spitApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
 import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
+import { useEditSession } from '../composables/useEditSession'
 
 const props = defineProps({
   show: Boolean,
@@ -27,17 +28,22 @@ function emptyForm() {
 
 const form = ref(emptyForm())
 const submitting = ref(false)
-const isEdit = computed(() => !!props.editRecord?.id)
+const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const isEdit = isEditSession
 
 const amountPresets = [5, 10, 20, 30, 50]
 
 function resetForm() {
+  captureEditSession(props.editRecord)
   if (props.editRecord) {
     const r = props.editRecord
+    const overflow = !!r.overflow
+    const projectile = !!r.projectile
     form.value = {
       amount: r.amount != null ? String(r.amount) : '',
-      overflow: !!r.overflow,
-      projectile: !!r.projectile,
+      // 旧数据可能两种都没选：编辑时默认涌出，避免第一次保存被校验挡住
+      overflow: overflow || !projectile,
+      projectile,
       nose: !!r.nose,
       calmAfter: r.calm_after !== false && r.calmAfter !== false,
       materialNormal: r.material_normal !== false && r.materialNormal !== false,
@@ -68,7 +74,7 @@ async function submit() {
     return
   }
   submitting.value = true
-  const editId = props.editRecord?.id || null
+  const editId = sessionId.value
   try {
     const payload = {
       timestamp: formatRecordTimestampForApi(form.value.timestamp),

@@ -1,10 +1,11 @@
 <script setup>
-import { ref, watch, computed, nextTick } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { medicineApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
 import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
+import { useEditSession } from '../composables/useEditSession'
 
 const props = defineProps({
   show: Boolean,
@@ -16,10 +17,11 @@ const PRESETS = ['维生素D', '益生菌', '钙剂', '铁剂', '退烧药', '�
 
 const form = ref({ name: '维生素D', category: 'supplement', dose: '', remark: '', timestamp: new Date() })
 const submitting = ref(false)
-
-const isEdit = computed(() => !!props.editRecord?.id)
+const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const isEdit = isEditSession
 
 function resetForm() {
+  captureEditSession(props.editRecord)
   if (props.editRecord) {
     const r = props.editRecord
     form.value = {
@@ -48,7 +50,7 @@ async function submit() {
     return
   }
   submitting.value = true
-  const editId = props.editRecord?.id || null
+  const editId = sessionId.value
   try {
     const payload = {
       timestamp: formatRecordTimestampForApi(form.value.timestamp),

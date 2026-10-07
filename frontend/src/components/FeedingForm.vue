@@ -9,6 +9,7 @@ import { useAuthStore } from '../stores/auth'
 import { estimateBreastMl } from '../lib/breastMilkEstimate'
 import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
 import { FORMULA_REGIONS, FORMULA_REGION_LABELS } from '../lib/feedingTypes'
+import { useEditSession } from '../composables/useEditSession'
 
 const FEED_DEFAULTS_KEY = 'baby_tracker_feeding_defaults'
 const ML_PRESETS = [90, 100, 110, 120]
@@ -68,7 +69,8 @@ const isBreast = computed(() => form.value.type === 'breast_milk')
 const isHydrolyzed = computed(() => form.value.type === 'hydrolyzed_formula')
 const isMixRegion = computed(() => isHydrolyzed.value && form.value.formulaRegion === 'mix')
 const showAmount = computed(() => !isBreast.value)
-const isEdit = computed(() => !!props.editRecord?.id)
+const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const isEdit = isEditSession
 const mixCnPct = computed(() => 100 - (Number(form.value.formulaMixHkPct) || 0))
 const showHydrolyzedType = computed(
   () =>
@@ -124,6 +126,7 @@ watch(
 
 function resetForm() {
   stopTimer()
+  captureEditSession(props.editRecord)
   if (props.editRecord) {
     const r = props.editRecord
     form.value = {
@@ -277,7 +280,7 @@ async function submit() {
 
   stopTimer()
   submitting.value = true
-  const editId = props.editRecord?.id || null
+  const editId = sessionId.value
   try {
     const breastAmount = measuredBreastMl.value
     const payload = {

@@ -13,6 +13,8 @@ import {
 } from '../lib/photoStorage.js'
 import {
   buildScheduleFromStart,
+  buildScheduleFromEnds,
+  resolvePlanSchedule,
   resolveAllergyPlanToday,
   advanceP4State,
   markFoodAvoided,
@@ -32,8 +34,8 @@ router.use(authMiddleware)
 
 function serializePlan(row) {
   if (!row) return null
-  const planStart = row.plan_start || localYmd()
-  const dates = buildScheduleFromStart(planStart)
+  const dates = resolvePlanSchedule(row, parseFoodList(row.p4_foods_json).length)
+  const planStart = dates.planStart || row.plan_start || localYmd()
   return {
     id: row.id,
     familyId: row.family_id,
@@ -294,16 +296,38 @@ router.post('/activate', (req, res) => {
   res.json(todayBundle(familyId, req.family))
 })
 
-/** 改开始日（整表重算）或备注 */
+/** 改开始日 / 各阶段结束日，或备注。不删除已记异常与饮食。 */
 router.put('/', (req, res) => {
   const row = getPlanRow(req.family.id)
   if (!row) return res.status(404).json({ error: '尚未启用转奶计划' })
 
+  const foodCount = parseFoodList(row.p4_foods_json).length
   let planStart = row.plan_start || localYmd()
   if (req.body?.planStart && /^\d{4}-\d{2}-\d{2}$/.test(req.body.planStart)) {
     planStart = req.body.planStart
   }
-  const datesJson = JSON.stringify(buildScheduleFromStart(planStart))
+
+  let dates
+  if (req.body?.rebuildDefault) {
+    dates = buildScheduleFromStart(planStart, foodCount)
+  } else if (req.body?.p1End || req.body?.p2End || req.body?.p3End) {
+    dates = buildScheduleFromEnds(
+      {
+        planStart,
+        p1End: req.body.p1End,
+        p2End: req.body.p2End,
+        p3End: req.body.p3End,
+      },
+      foodCount
+    )
+    if (dates.error) return res.status(400).json({ error: dates.error })
+  } else {
+    dates = req.body?.planStart
+      ? buildScheduleFromStart(planStart, foodCount)
+      : resolvePlanSchedule(row, foodCount)
+  }
+
+  const datesJson = JSON.stringify(dates)
   const notes = req.body?.notes != null ? String(req.body.notes).slice(0, 500) : row.notes
   const notify =
     req.body?.notifyEnabled == null ? row.notify_enabled : req.body.notifyEnabled ? 1 : 0
@@ -312,9 +336,14 @@ router.put('/', (req, res) => {
   db.prepare(
     `UPDATE allergy_plans SET plan_start = ?, phase_dates_json = ?, notes = ?, notify_enabled = ?, active = ?,
      updated_at = datetime('now', 'localtime') WHERE id = ?`
-  ).run(planStart, datesJson, notes, notify, active, row.id)
+  ).run(dates.planStart || planStart, datesJson, notes, notify, active, row.id)
 
-  insertEvent(req.family.id, row.id, req.member?.id, 'update', { planStart })
+  insertEvent(req.family.id, row.id, req.member?.id, 'update', {
+    planStart: dates.planStart || planStart,
+    p1End: dates.p1?.end,
+    p2End: dates.p2?.end,
+    p3End: dates.p3?.end,
+  })
   res.json(todayBundle(req.family.id, req.family))
 })
 

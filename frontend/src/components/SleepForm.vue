@@ -5,6 +5,7 @@ import { showSuccessToast, showFailToast } from 'vant'
 import { sleepApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 import { recordTimestampBounds, saveSuccessMessage, parseLocalDateTime } from '../lib/recordTimestamp'
+import { useEditSession } from '../composables/useEditSession'
 import RecordSheet from './RecordSheet.vue'
 
 const auth = useAuthStore()
@@ -32,7 +33,8 @@ const submitting = ref(false)
 const elapsed = ref(0)
 let tickInterval = null
 
-const isEdit = computed(() => !!props.editRecord?.id && !!props.editRecord?.end_time)
+const { sessionId, captureEditSession } = useEditSession()
+const isEdit = computed(() => sessionId.value != null)
 
 const DURATION_PRESETS = [15, 20, 30, 45, 60]
 const durationMins = ref(30)
@@ -69,6 +71,7 @@ const inferredStart = computed(() => {
 })
 
 function loadEditRecord(r) {
+  captureEditSession(r?.end_time ? r : null)
   const start = parseLocalDateTime(r.start_time || r.timestamp)
   const end = parseLocalDateTime(r.end_time)
   mode.value = 'manual'
@@ -89,9 +92,11 @@ watch(
   () => [props.show, props.editRecord?.id ?? null],
   ([show]) => {
     if (show) {
-      if (isEdit.value) {
+      const canEdit = !!(props.editRecord?.id && props.editRecord?.end_time)
+      if (canEdit) {
         loadEditRecord(props.editRecord)
       } else {
+        captureEditSession(null)
         const prefer =
           props.activeSleep?.id
             ? 'timer'
@@ -225,7 +230,7 @@ async function submitManual() {
     return
   }
   submitting.value = true
-  const editId = isEdit.value ? props.editRecord.id : null
+  const editId = sessionId.value
   try {
     const payload = {
       startTime: start.format('YYYY-MM-DD HH:mm:ss'),

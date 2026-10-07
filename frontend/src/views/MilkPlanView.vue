@@ -4,7 +4,7 @@ import dayjs from 'dayjs'
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { allergyPlanApi, dietApi } from '../api'
 import { useAuthStore } from '../stores/auth'
-import { SYMPTOM_KEYS, localYmd, buildPhaseDayChart, p3HintForDate } from '../lib/allergyPlan'
+import { SYMPTOM_KEYS, localYmd, buildPhaseDayChart, p3HintForDate, buildScheduleFromStart, buildScheduleFromEnds } from '../lib/allergyPlan'
 import { parseLocalDateTime } from '../lib/recordTimestamp'
 import PageHeader from '../components/PageHeader.vue'
 import DietForm from '../components/DietForm.vue'
@@ -19,7 +19,11 @@ const openKey = ref('')
 const photoUrls = ref({})
 
 const planStartDraft = ref(localYmd())
-const showStartEdit = ref(false)
+const p1EndDraft = ref('')
+const p2EndDraft = ref('')
+const p3EndDraft = ref('')
+const showScheduleEdit = ref(false)
+const savingSchedule = ref(false)
 
 const viewDate = ref(dayjs().format('YYYY-MM-DD'))
 const dayItems = ref([])
@@ -106,6 +110,10 @@ function canAct(card) {
   return card?.status === 'current'
 }
 
+function canLog(card) {
+  return card?.status === 'current' || card?.status === 'past'
+}
+
 function statusText(status) {
   if (status === 'current') return '进行中'
   if (status === 'past') return '已过'
@@ -121,7 +129,7 @@ async function loadPlan() {
   try {
     const { data } = await allergyPlanApi.get()
     bundle.value = data
-    if (data?.plan?.planStart) planStartDraft.value = data.plan.planStart
+    if (data?.plan?.planStart) fillScheduleDrafts(data)
     const cur = data?.today?.phaseKey
     if (cur && cur !== 'none') openKey.value = cur
   } catch (err) {
@@ -153,15 +161,60 @@ async function activate() {
   }
 }
 
-async function saveStart() {
+function fillScheduleDrafts(data = bundle.value) {
+  const dates = data?.today?.dates || data?.plan?.phaseDates
+  const start = dates?.planStart || data?.plan?.planStart || localYmd()
+  planStartDraft.value = start
+  p1EndDraft.value = dates?.p1?.end || ''
+  p2EndDraft.value = dates?.p2?.end || ''
+  p3EndDraft.value = dates?.p3?.end || ''
+}
+
+const schedulePreview = computed(() =>
+  buildScheduleFromEnds(
+    {
+      planStart: planStartDraft.value,
+      p1End: p1EndDraft.value,
+      p2End: p2EndDraft.value,
+      p3End: p3EndDraft.value,
+    },
+    (bundle.value?.foods || []).length
+  )
+)
+
+function openScheduleEdit() {
+  fillScheduleDrafts()
+  showScheduleEdit.value = true
+}
+
+function applyDefaultSchedule() {
+  const dates = buildScheduleFromStart(planStartDraft.value, (bundle.value?.foods || []).length)
+  p1EndDraft.value = dates.p1.end
+  p2EndDraft.value = dates.p2.end
+  p3EndDraft.value = dates.p3.end
+}
+
+async function saveSchedule() {
+  if (schedulePreview.value?.error) {
+    showFailToast(schedulePreview.value.error)
+    return
+  }
+  savingSchedule.value = true
   try {
-    const { data } = await allergyPlanApi.update({ planStart: planStartDraft.value })
+    const { data } = await allergyPlanApi.update({
+      planStart: planStartDraft.value,
+      p1End: p1EndDraft.value,
+      p2End: p2EndDraft.value,
+      p3End: p3EndDraft.value,
+    })
     bundle.value = data
-    showStartEdit.value = false
+    showScheduleEdit.value = false
     openKey.value = data.today?.phaseKey || openKey.value
     showSuccessToast('排期已更新')
   } catch (err) {
-    showFailToast(err.message || '保存失败')
+    showFailToast(err.response?.data?.error || err.message || '保存失败')
+  } finally {
+    savingSchedule.value = false
   }
 }
 
@@ -436,8 +489,8 @@ onMounted(async () => {
           <span class="text-xs font-bold text-btn-milk-text">{{ showHelp ? '收起' : '展开' }}</span>
         </button>
         <div v-if="showHelp" class="mt-2 space-y-2 text-xs font-semibold text-muted leading-relaxed">
-          <p>选一个开始日并启用。后面各阶段日期会按医嘱表自动排好，不用自己算。</p>
-          <p>五张卡片：进行中最清楚，已过和未到会淡一点。点开可看说明；只有「进行中」能记饮食、母乳量和异常。</p>
+          <p>选一个开始日并启用。后面各阶段日期会按医嘱表自动排好，不用自己算。启用后仍可点「调整排期」改各阶段长短，或把今天改到某一阶段。</p>
+          <p>五张卡片：进行中最清楚，已过和未到会淡一点。点开可看说明；进行中和已过都能补记饮食、母乳量和异常。</p>
           <p>格子图：绿色是那天没记异常，红色是有异常，金色是今天。</p>
           <p>第一、三阶段可记便血、湿疹加重、腹泻，可写说明、传照片。</p>
           <p>第三阶段展开后，选哪一天，填母乳顿数，毫升选填，点「记下这天的量」。同一天再记会覆盖。</p>
@@ -472,8 +525,8 @@ onMounted(async () => {
             <div class="text-[11px] font-bold text-muted">计划自 {{ plan?.planStart }} 起</div>
             <div class="text-sm font-extrabold text-cocoa mt-0.5">{{ today?.headline }}</div>
           </div>
-          <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="showStartEdit = true">
-            改开始日
+          <button type="button" class="text-xs font-bold text-btn-milk-text shrink-0" @click="openScheduleEdit">
+            调整排期
           </button>
         </div>
 
@@ -517,8 +570,11 @@ onMounted(async () => {
             <ul class="milk-card__points">
               <li v-for="(line, i) in card.points" :key="i">{{ line }}</li>
             </ul>
-            <p v-if="!canAct(card)" class="text-[11px] font-semibold text-muted mt-2">
-              {{ card.status === 'past' ? '已过阶段，仅可查看' : '尚未开始，仅可查看说明' }}
+            <p v-if="!canLog(card)" class="text-[11px] font-semibold text-muted mt-2">
+              尚未开始，仅可查看说明
+            </p>
+            <p v-else-if="!canAct(card)" class="text-[11px] font-semibold text-muted mt-2">
+              已过阶段，仍可补记
             </p>
 
             <!-- P2 饮食 -->
@@ -526,7 +582,7 @@ onMounted(async () => {
               <div class="flex items-center justify-between">
                 <h5 class="text-sm font-extrabold text-cocoa">妈妈饮食</h5>
                 <button
-                  v-if="canAct(card)"
+                  v-if="canLog(card)"
                   type="button"
                   class="text-xs font-bold text-btn-milk-text"
                   @click="openCreateDiet()"
@@ -540,7 +596,7 @@ onMounted(async () => {
                   <span class="text-sm font-bold">{{ dayTitle }}</span>
                   <button type="button" class="text-xs font-bold text-muted px-2" :disabled="isToday" @click="shiftDay(1)">›</button>
                 </div>
-                <div v-if="canAct(card) && recentFoods.length" class="flex flex-wrap gap-1.5 mb-2">
+                <div v-if="canLog(card) && recentFoods.length" class="flex flex-wrap gap-1.5 mb-2">
                   <button
                     v-for="f in recentFoods"
                     :key="f"
@@ -558,15 +614,15 @@ onMounted(async () => {
                     <button
                       type="button"
                       class="flex-1 text-left text-sm font-bold"
-                      :disabled="!canAct(card)"
-                      @click="canAct(card) && openEditDiet(item)"
+                      :disabled="!canLog(card)"
+                      @click="canLog(card) && openEditDiet(item)"
                     >
                       <span class="text-muted text-xs tabular-nums">{{ dayjs(item.timestamp).format('HH:mm') }}</span>
                       {{ item.food }}
                       <span v-if="formatAmount(item)" class="text-xs text-muted font-semibold">{{ formatAmount(item) }}</span>
                     </button>
                     <button
-                      v-if="canAct(card)"
+                      v-if="canLog(card)"
                       type="button"
                       class="text-[11px] font-bold text-status-warn"
                       @click="removeDiet(item)"
@@ -596,7 +652,7 @@ onMounted(async () => {
                   </li>
                 </ul>
                 <p v-else class="text-xs font-semibold text-muted py-1">暂无亲喂记录</p>
-                <template v-if="canAct(card)">
+                <template v-if="canLog(card)">
                   <button
                     type="button"
                     class="text-[11px] font-bold text-btn-milk-text underline"
@@ -626,7 +682,7 @@ onMounted(async () => {
                 </template>
               </div>
               <van-button
-                v-if="canAct(card)"
+                v-if="canLog(card)"
                 size="small"
                 round
                 type="primary"
@@ -694,16 +750,52 @@ onMounted(async () => {
       </template>
     </div>
 
-    <van-popup v-model:show="showStartEdit" position="bottom" round>
+    <van-popup v-model:show="showScheduleEdit" position="bottom" round>
       <div class="px-4 pt-4 pb-8">
-        <h3 class="text-base font-extrabold text-cocoa mb-2">修改开始日</h3>
-        <p class="text-xs font-semibold text-muted mb-3">只会重算排期，不删除已记的异常与饮食。</p>
-        <input
-          v-model="planStartDraft"
-          type="date"
-          class="milk-date"
-        />
-        <van-button type="primary" block round class="!mt-4 !h-11 !font-bold" @click="saveStart">保存</van-button>
+        <h3 class="text-base font-extrabold text-cocoa mb-2">调整排期</h3>
+        <p class="text-xs font-semibold text-muted mb-3 leading-relaxed">
+          改各阶段结束日就能拉长、缩短或跳到某一阶段。下一阶段会紧接上一阶段的次日。已记的异常和饮食不会删。
+        </p>
+        <label class="block text-xs font-bold text-muted">
+          计划开始日
+          <input v-model="planStartDraft" type="date" class="milk-date" />
+        </label>
+        <label class="block text-xs font-bold text-muted mt-3">
+          巩固结束（第一阶段）
+          <input v-model="p1EndDraft" type="date" class="milk-date" />
+        </label>
+        <label class="block text-xs font-bold text-muted mt-3">
+          忌口结束（第二阶段）
+          <input v-model="p2EndDraft" type="date" class="milk-date" />
+        </label>
+        <label class="block text-xs font-bold text-muted mt-3">
+          渐进母乳结束（第三阶段）
+          <input v-model="p3EndDraft" type="date" class="milk-date" />
+        </label>
+        <p v-if="schedulePreview?.error" class="text-xs font-bold text-status-alert mt-3">
+          {{ schedulePreview.error }}
+        </p>
+        <p v-else-if="schedulePreview?.p4?.start" class="text-xs font-semibold text-muted mt-3">
+          激发阶段从 {{ schedulePreview.p4.start }} 起
+        </p>
+        <button
+          type="button"
+          class="mt-3 text-xs font-bold text-btn-milk-text"
+          @click="applyDefaultSchedule"
+        >
+          按默认两周重排
+        </button>
+        <van-button
+          type="primary"
+          block
+          round
+          class="!mt-4 !h-11 !font-bold"
+          :loading="savingSchedule"
+          :disabled="!!schedulePreview?.error"
+          @click="saveSchedule"
+        >
+          保存
+        </van-button>
       </div>
     </van-popup>
 

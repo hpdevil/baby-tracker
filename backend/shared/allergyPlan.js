@@ -59,12 +59,27 @@ function daysBetween(aYmd, bYmd) {
   return Math.round((b - a) / 86400000)
 }
 
+export function isYmd(s) {
+  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
+}
+
+function withP4End(dates, foodCount = 0) {
+  const start = dates?.p4?.start
+  if (!isYmd(start)) return dates
+  const blocks = Math.max(1, Number(foodCount) || 0)
+  return {
+    ...dates,
+    p4: { start, end: addDays(start, blocks * 3 - 1) },
+    p5: { start: null, end: null },
+  }
+}
+
 /**
  * 由计划开始日生成各阶段起止
  * @param {string} planStart YYYY-MM-DD
  */
 export function buildScheduleFromStart(planStart, foodCount = 0) {
-  const start = planStart && /^\d{4}-\d{2}-\d{2}$/.test(planStart) ? planStart : localYmd()
+  const start = isYmd(planStart) ? planStart : localYmd()
   const p1Start = start
   const p1End = addDays(p1Start, PHASE_LENGTHS.p1 - 1)
   const p2Start = addDays(p1End, 1)
@@ -72,16 +87,82 @@ export function buildScheduleFromStart(planStart, foodCount = 0) {
   const p3Start = addDays(p2End, 1)
   const p3End = addDays(p3Start, PHASE_LENGTHS.p3 - 1)
   const p4Start = addDays(p3End, 1)
-  const blocks = Math.max(1, Number(foodCount) || 0)
-  const p4End = addDays(p4Start, blocks * 3 - 1)
+  return withP4End(
+    {
+      planStart: start,
+      p1: { start: p1Start, end: p1End },
+      p2: { start: p2Start, end: p2End },
+      p3: { start: p3Start, end: p3End },
+      p4: { start: p4Start, end: p4Start },
+    },
+    foodCount
+  )
+}
+
+function readRange(block) {
+  if (!block || typeof block !== 'object') return null
+  if (!isYmd(block.start) || !isYmd(block.end)) return null
+  return { start: block.start, end: block.end }
+}
+
+/** 启用后保存的自定义排期；缺字段则视为无效，回退到按开始日生成 */
+export function parseStoredSchedule(raw) {
+  let obj = raw
+  if (typeof raw === 'string') {
+    try {
+      obj = JSON.parse(raw)
+    } catch {
+      return null
+    }
+  }
+  if (!obj || typeof obj !== 'object') return null
+  const p1 = readRange(obj.p1)
+  const p2 = readRange(obj.p2)
+  const p3 = readRange(obj.p3)
+  const p4Start = isYmd(obj.p4?.start) ? obj.p4.start : p3 ? addDays(p3.end, 1) : null
+  if (!p1 || !p2 || !p3 || !p4Start) return null
+  const planStart = isYmd(obj.planStart) ? obj.planStart : p1.start
   return {
-    planStart: start,
-    p1: { start: p1Start, end: p1End },
-    p2: { start: p2Start, end: p2End },
-    p3: { start: p3Start, end: p3End },
-    p4: { start: p4Start, end: p4End },
+    planStart,
+    p1,
+    p2,
+    p3,
+    p4: { start: p4Start, end: isYmd(obj.p4?.end) ? obj.p4.end : p4Start },
     p5: { start: null, end: null },
   }
+}
+
+/**
+ * 按各阶段结束日重排（下一阶段紧挨上一阶段结束的次日）。
+ * @returns {{ error: string } | object}
+ */
+export function buildScheduleFromEnds({ planStart, p1End, p2End, p3End }, foodCount = 0) {
+  if (![planStart, p1End, p2End, p3End].every(isYmd)) {
+    return { error: '请填写完整的日期' }
+  }
+  if (p1End < planStart) return { error: '巩固结束不能早于开始日' }
+  const p2Start = addDays(p1End, 1)
+  if (p2End < p2Start) return { error: '忌口结束需晚于巩固结束' }
+  const p3Start = addDays(p2End, 1)
+  if (p3End < p3Start) return { error: '渐进母乳结束需晚于忌口结束' }
+  const p4Start = addDays(p3End, 1)
+  return withP4End(
+    {
+      planStart,
+      p1: { start: planStart, end: p1End },
+      p2: { start: p2Start, end: p2End },
+      p3: { start: p3Start, end: p3End },
+      p4: { start: p4Start, end: p4Start },
+    },
+    foodCount
+  )
+}
+
+export function resolvePlanSchedule(plan, foodCount = 0) {
+  const stored = parseStoredSchedule(plan?.phase_dates_json || plan?.phase_dates)
+  if (stored) return withP4End(stored, foodCount)
+  const planStart = plan?.plan_start || plan?.planStart
+  return buildScheduleFromStart(planStart, foodCount)
 }
 
 /** @deprecated 兼容旧字段名 */
@@ -230,21 +311,9 @@ export function buildPhaseDayChart(start, end, today, events = []) {
 export function resolveAllergyPlanToday(plan, opts = {}) {
   const today = opts.today || localYmd()
   const ageDays = opts.ageDays != null ? Number(opts.ageDays) : null
-  const planStart =
-    plan.plan_start ||
-    plan.planStart ||
-    (typeof plan.phase_dates === 'string'
-      ? (() => {
-          try {
-            return JSON.parse(plan.phase_dates || '{}').planStart
-          } catch {
-            return null
-          }
-        })()
-      : plan.phase_dates?.planStart) ||
-    today
-
-  const dates = buildScheduleFromStart(planStart, parseFoodList(plan.p4_foods_json || plan.p4Foods).length)
+  const foodCount = parseFoodList(plan.p4_foods_json || plan.p4Foods).length
+  const dates = resolvePlanSchedule(plan, foodCount)
+  const planStart = dates.planStart || today
   const paused = !!(plan.paused === 1 || plan.paused === true)
   const avoided = parseJsonArray(plan.avoided_foods_json || plan.avoidedFoods)
   const foods = parseFoodList(plan.p4_foods_json || plan.p4Foods)

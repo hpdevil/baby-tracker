@@ -1,10 +1,11 @@
 <script setup>
-import { ref, watch, computed, nextTick } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { diaperApi } from '../api'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
 import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
+import { useEditSession } from '../composables/useEditSession'
 
 const props = defineProps({
   show: Boolean,
@@ -14,7 +15,8 @@ const emit = defineEmits(['update:show', 'saved'])
 
 const form = ref({ type: 'pee', color: '', texture: '', remark: '', timestamp: new Date() })
 const submitting = ref(false)
-const isEdit = computed(() => !!props.editRecord?.id)
+const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const isEdit = isEditSession
 
 const types = [
   { key: 'pee', label: '小便' },
@@ -26,6 +28,7 @@ const colorHints = ['黄色', '绿色', '棕色', '黑色', '带血']
 const textureHints = ['稀', '糊状', '正常', '偏硬', '水样']
 
 function resetForm() {
+  captureEditSession(props.editRecord)
   if (props.editRecord) {
     const r = props.editRecord
     form.value = {
@@ -50,7 +53,7 @@ watch(
 async function submit() {
   if (submitting.value) return
   submitting.value = true
-  const editId = props.editRecord?.id || null
+  const editId = sessionId.value
   try {
     const payload = {
       type: form.value.type,

@@ -49,6 +49,8 @@ const showMedicineForm = ref(false)
 const showSettings = ref(false)
 const showWhatsNew = ref(false)
 const editRecord = ref(null)
+/** 点编辑到弹层真正打开之间也要暂停轮询，避免中间一帧冲掉 editRecord */
+const editSheetBusy = ref(false)
 const apiOffline = ref(false)
 const pulling = ref(false)
 const appVersion = computed(() => (whatsNew.version ? `v${whatsNew.version}` : '版本'))
@@ -117,7 +119,20 @@ function onFeedingSaved(record) {
   onRecordSaved(record)
 }
 
+function anyRecordSheetOpen() {
+  return (
+    showFeedingForm.value ||
+    showDiaperForm.value ||
+    showSleepForm.value ||
+    showSpitForm.value ||
+    showTempForm.value ||
+    showPumpForm.value ||
+    showMedicineForm.value
+  )
+}
+
 function openCreate(type) {
+  editSheetBusy.value = false
   editRecord.value = null
   if (type === 'feeding') showFeedingForm.value = true
   if (type === 'diaper') showDiaperForm.value = true
@@ -129,8 +144,11 @@ function openCreate(type) {
 }
 
 async function onEdit(item) {
-  editRecord.value = item
-  // 先写入 editRecord，再打开表单，避免偶发以「新建」态打开导致保存失败
+  // 先占住「忙碌」再 nextTick，避免轮询在打开弹层前刷新时间线
+  editSheetBusy.value = true
+  // 拷贝一份，避免轮询替换 timeline 数组后引用失效
+  editRecord.value = { ...item }
+  await nextTick()
   await nextTick()
   if (item.record_type === 'feeding') showFeedingForm.value = true
   else if (item.record_type === 'diaper') showDiaperForm.value = true
@@ -141,10 +159,14 @@ async function onEdit(item) {
   else if (item.record_type === 'sleep') {
     sleepFormMode.value = 'manual'
     showSleepForm.value = true
+  } else {
+    editSheetBusy.value = false
+    editRecord.value = null
   }
 }
 
 function openSleepForm(mode = 'timer') {
+  editSheetBusy.value = false
   editRecord.value = null
   sleepFormMode.value = mode === 'manual' ? 'manual' : 'timer'
   showSleepForm.value = true
@@ -158,6 +180,7 @@ function closeAllForms() {
   showTempForm.value = false
   showPumpForm.value = false
   showMedicineForm.value = false
+  editSheetBusy.value = false
   editRecord.value = null
 }
 
@@ -165,13 +188,8 @@ const feedingGuide = computed(() => getFeedingGuidance(auth.daysSinceBirth))
 
 const formOpen = computed(
   () =>
-    showFeedingForm.value ||
-    showDiaperForm.value ||
-    showSleepForm.value ||
-    showSpitForm.value ||
-    showTempForm.value ||
-    showPumpForm.value ||
-    showMedicineForm.value ||
+    editSheetBusy.value ||
+    anyRecordSheetOpen() ||
     showSettings.value
 )
 
@@ -210,8 +228,13 @@ watch(viewDate, () => {
 
 watch(
   [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm, showSpitForm, showSleepForm],
-  ([f, d, t, p, m, s, sleep]) => {
-    if (!f && !d && !t && !p && !m && !s && !sleep) editRecord.value = null
+  async () => {
+    if (anyRecordSheetOpen()) return
+    // 等关层与提交收尾完成后再清，避免第一次保存读到空的 editRecord
+    await nextTick()
+    if (anyRecordSheetOpen()) return
+    editSheetBusy.value = false
+    editRecord.value = null
   }
 )
 

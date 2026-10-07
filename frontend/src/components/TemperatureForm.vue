@@ -1,11 +1,12 @@
 <script setup>
-import { ref, watch, computed, nextTick } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { showSuccessToast, showFailToast } from 'vant'
 import { temperatureApi } from '../api'
 import { tempStatus } from '../data/guidance'
 import RecordDateTimeField from './RecordDateTimeField.vue'
 import RecordSheet from './RecordSheet.vue'
 import { saveSuccessMessage, toLocalDate, formatRecordTimestampForApi } from '../lib/recordTimestamp'
+import { useEditSession } from '../composables/useEditSession'
 
 const props = defineProps({
   show: Boolean,
@@ -15,7 +16,8 @@ const emit = defineEmits(['update:show', 'saved'])
 
 const form = ref({ value: '36.5', ambient: '', method: 'armpit', remark: '', timestamp: new Date() })
 const submitting = ref(false)
-const isEdit = computed(() => !!props.editRecord?.id)
+const { sessionId, isEditSession, captureEditSession } = useEditSession()
+const isEdit = isEditSession
 
 const methods = [
   { key: 'armpit', label: '腋下' },
@@ -24,6 +26,7 @@ const methods = [
 ]
 
 function resetForm() {
+  captureEditSession(props.editRecord)
   if (props.editRecord) {
     const r = props.editRecord
     form.value = {
@@ -75,7 +78,7 @@ async function submit() {
     }
   }
   submitting.value = true
-  const editId = props.editRecord?.id || null
+  const editId = sessionId.value
   try {
     const payload = {
       value: v,
