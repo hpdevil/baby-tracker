@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import dayjs from 'dayjs'
-import db from '../db/database.js'
+import db, { runInTransaction } from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { notifyNewRecord } from '../services/notification.js'
 import { requireRecordTimestamp } from '../lib/recordTimestamp.js'
@@ -9,23 +9,44 @@ const router = Router()
 router.use(authMiddleware)
 
 /**
- * 是否与已有睡眠（含进行中，按「现在」封口）时段重叠。
+ * 列出与 [start, end] 重叠的睡眠（含进行中，按「现在」封口）。
+ * @returns {{ id: number, start_time: string, end_time: string|null }[]}
+ */
+function listSleepOverlaps(familyId, start, end, excludeId = null) {
+  const now = dayjs().format('YYYY-MM-DD HH:mm:ss')
+  return db
+    .prepare(
+      `SELECT id, start_time, end_time FROM sleep_records
+       WHERE family_id = ?
+         AND (? IS NULL OR id != ?)
+         AND start_time < ?
+         AND COALESCE(end_time, ?) > ?
+       ORDER BY start_time ASC`
+    )
+    .all(familyId, excludeId, excludeId, end, now, start)
+}
+
+/**
+ * 是否与已有睡眠时段重叠（只查一条）。
  * @returns {{ id: number } | null}
  */
 function findSleepOverlap(familyId, start, end, excludeId = null) {
-  const now = dayjs().format('YYYY-MM-DD HH:mm:ss')
-  return (
-    db
-      .prepare(
-        `SELECT id FROM sleep_records
-         WHERE family_id = ?
-           AND (? IS NULL OR id != ?)
-           AND start_time < ?
-           AND COALESCE(end_time, ?) > ?
-         LIMIT 1`
-      )
-      .get(familyId, excludeId, excludeId, end, now, start) || null
-  )
+  return listSleepOverlaps(familyId, start, end, excludeId)[0] || null
+}
+
+/**
+ * 手动补记/改时段：大段覆盖小段。删除所有与新区段重叠的其它睡眠
+ * （含进行中的计时）。合计用区间合并，不会重复算。
+ * @returns {number} 删除条数
+ */
+function absorbOverlappingSleeps(familyId, start, end, excludeId = null) {
+  const overlaps = listSleepOverlaps(familyId, start, end, excludeId)
+  if (!overlaps.length) return 0
+  const del = db.prepare('DELETE FROM sleep_records WHERE id = ? AND family_id = ?')
+  runInTransaction(() => {
+    for (const row of overlaps) del.run(row.id, familyId)
+  })
+  return overlaps.length
 }
 
 router.get('/active', (req, res) => {
@@ -70,6 +91,7 @@ router.post('/:id/end', (req, res) => {
   const endTime = dayjs().format('YYYY-MM-DD HH:mm:ss')
   const duration = Math.max(0, dayjs(endTime).diff(dayjs(record.start_time), 'minute'))
 
+  // 结束计时仍拒绝硬冲突：避免「醒了」误伤旁边已补记的大段
   const overlap = findSleepOverlap(req.family.id, record.start_time, endTime, record.id)
   if (overlap) {
     return res.status(400).json({
@@ -122,12 +144,8 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: '结束时间须晚于开始时间' })
   }
 
-  const overlap = findSleepOverlap(req.family.id, start, end, null)
-  if (overlap) {
-    return res.status(400).json({
-      error: '与已有睡眠时段重叠，请点时间线编辑那条，或调整起止时间',
-    })
-  }
+  // 手动大段覆盖：删掉与之重叠的短片段 / 计时，再写入
+  const absorbed = absorbOverlappingSleeps(req.family.id, start, end, null)
 
   const mins = Math.max(1, dayjs(end).diff(dayjs(start), 'minute'))
   const result = db
@@ -139,7 +157,7 @@ router.post('/', (req, res) => {
 
   const record = db.prepare('SELECT * FROM sleep_records WHERE id = ?').get(result.lastInsertRowid)
   notifyNewRecord(req.family.baby_name, req.member.role, '睡觉', `睡眠 ${mins} 分钟`, req.family).catch(console.error)
-  res.status(201).json(record)
+  res.status(201).json({ ...record, absorbedCount: absorbed })
 })
 
 router.put('/:id', (req, res) => {
@@ -164,12 +182,7 @@ router.put('/:id', (req, res) => {
     return res.status(400).json({ error: '结束时间须晚于开始时间' })
   }
 
-  const overlap = findSleepOverlap(req.family.id, start, end, existing.id)
-  if (overlap) {
-    return res.status(400).json({
-      error: '与另一段睡眠重叠，请调整时间或先删除冲突记录',
-    })
-  }
+  const absorbed = absorbOverlappingSleeps(req.family.id, start, end, existing.id)
 
   const mins = Math.max(1, dayjs(end).diff(dayjs(start), 'minute'))
   const nextPos = position !== undefined ? position : existing.position
@@ -180,7 +193,7 @@ router.put('/:id', (req, res) => {
   ).run(start, end, mins, nextPos ?? null, existing.id)
 
   const updated = db.prepare('SELECT * FROM sleep_records WHERE id = ?').get(existing.id)
-  res.json(updated)
+  res.json({ ...updated, absorbedCount: absorbed })
 })
 
 router.delete('/:id', (req, res) => {

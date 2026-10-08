@@ -242,7 +242,11 @@ async function submitManual() {
     const { data } = editId
       ? await sleepApi.update(editId, payload)
       : await sleepApi.create(payload)
-    showSuccessToast(saveSuccessMessage(start.toDate(), !!editId))
+    const absorbed = Number(data?.absorbedCount) || 0
+    const base = saveSuccessMessage(start.toDate(), !!editId)
+    showSuccessToast(
+      absorbed > 0 ? `${base} · 已覆盖 ${absorbed} 段重叠记录` : base
+    )
     emit('saved', data)
     await nextTick()
     emit('update:show', false)
@@ -428,6 +432,10 @@ onUnmounted(stopElapsedTick)
           />
         </div>
       </div>
+
+      <p class="text-[11px] font-semibold text-muted leading-snug">
+        若与已有短片段或计时重叠，会自动覆盖那些时段，只保留这段。
+      </p>
 
       <van-button type="primary" block round size="large" :loading="submitting" class="record-sheet__submit" @click="submitManual">
         {{ isEdit ? '保存修改' : '保存这段睡眠' }}

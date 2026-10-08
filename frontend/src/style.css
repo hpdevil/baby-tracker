@@ -2043,7 +2043,10 @@ button {
     linear-gradient(0deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.4)) !important;
 }
 
-/* ========== 黑金主题：周长描边 + 光晕 + 动效（对齐车机总览质感） ========== */
+/* ========== 黑金主题：周长描边 + 光晕 + 动效 ==========
+ * 光晕放在元素自身 box-shadow（不被 overflow 裁切）。
+ * 勿把 drop-shadow 挂在 overflow:hidden 的 ::after 上——新 WebKit 会裁掉，旧机反而漏出光晕。
+ */
 @keyframes black-accent-breathe {
   0%,
   100% {
@@ -2090,24 +2093,26 @@ button {
   0%,
   100% {
     opacity: 1;
-    text-shadow: 0 0 8px color-mix(in srgb, var(--app-accent-red) 25%, transparent);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--app-accent-red) 40%, transparent);
   }
   50% {
     opacity: 0.55;
-    text-shadow: 0 0 18px color-mix(in srgb, var(--app-accent-red) 55%, transparent);
+    text-shadow: 0 0 20px color-mix(in srgb, var(--app-accent-red) 65%, transparent);
   }
 }
 @keyframes black-reminder-glow {
   0%,
   100% {
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--app-accent-red) 45%, transparent),
-      0 0 12px color-mix(in srgb, var(--app-accent-red) 18%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--app-accent-red) 50%, transparent),
+      0 0 10px color-mix(in srgb, var(--app-accent-red) 28%, transparent),
+      0 0 22px color-mix(in srgb, var(--app-accent-red) 16%, transparent);
   }
   50% {
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--app-accent-red) 70%, transparent),
-      0 0 22px color-mix(in srgb, var(--app-accent-red) 32%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--app-accent-red) 75%, transparent),
+      0 0 14px color-mix(in srgb, var(--app-accent-red) 40%, transparent),
+      0 0 28px color-mix(in srgb, var(--app-accent-red) 22%, transparent);
   }
 }
 
@@ -2179,9 +2184,12 @@ button {
   border: 1px solid #222224;
   border-radius: 1.35rem;
   background: #1c1c1e;
+  /* 彩色光晕在自身 box-shadow：新旧机都能看见；深度阴影另层 */
   box-shadow:
-    0 0 24px color-mix(in srgb, var(--module-accent) 12%, transparent),
-    0 12px 32px rgba(0, 0, 0, 0.45);
+    0 0 0 1px color-mix(in srgb, var(--module-accent) 18%, transparent),
+    0 0 14px color-mix(in srgb, var(--module-accent) 32%, transparent),
+    0 0 32px color-mix(in srgb, var(--module-accent) 14%, transparent),
+    0 12px 28px rgba(0, 0, 0, 0.45);
   animation: black-card-rise 0.55s ease-out both;
 }
 :root.theme-black .moment-card--sleep,
@@ -2222,7 +2230,7 @@ button {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   animation: black-ring-breathe 3.6s ease-in-out infinite;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--module-accent) 45%, transparent));
+  /* 不用 filter:drop-shadow：父级 overflow:hidden 在新 WebKit 会裁掉光晕 */
 }
 :root.theme-black .stats-hl {
   border-radius: 1rem;
@@ -2288,11 +2296,11 @@ button {
 }
 :root.theme-black .moment-card__feed-fill {
   background: linear-gradient(90deg, #4a3a18 0%, #c9a86a 42%, #f0e0a8 72%, #c9a86a 100%);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 35%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--app-accent-gold) 45%, transparent);
 }
 :root.theme-black .moment-card__sleep-fill {
   background: linear-gradient(90deg, #3a4558 0%, #9aa8bc 55%, #c5d0e0 100%);
-  box-shadow: 0 0 10px color-mix(in srgb, #9aa8bc 28%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, #9aa8bc 36%, transparent);
 }
 :root.theme-black .moment-card__feed-fill::after,
 :root.theme-black .moment-card__sleep-fill::after {
@@ -2314,7 +2322,7 @@ button {
   background: #ffffff;
   box-shadow:
     0 0 0 2px rgba(0, 0, 0, 0.65),
-    0 0 10px rgba(255, 255, 255, 0.35);
+    0 0 8px rgba(255, 255, 255, 0.45);
   z-index: 2;
 }
 :root.theme-black .moment-card__feed-track,
@@ -2328,7 +2336,7 @@ button {
 :root.theme-black .moment-card__today-num,
 :root.theme-black .moment-card__sleep-num {
   color: #ffffff;
-  text-shadow: 0 0 18px color-mix(in srgb, var(--module-accent) 22%, transparent);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--module-accent) 35%, transparent);
 }
 /* 低电量感：告警 / 偏慢时轻闪 */
 :root.theme-black .moment-card--alert .moment-card__hero-value,
@@ -2363,11 +2371,13 @@ button {
   box-shadow: none;
 }
 
-/* 充电提醒条 ≈ 状态条描边光效 */
+/* 状态条：自身 box-shadow 光晕（新机也能看见） */
 :root.theme-black .moment-card__signal--ok {
   background: color-mix(in srgb, var(--app-status-safe-bg) 80%, #1c1c1e);
-  border: 1px solid color-mix(in srgb, var(--app-status-safe) 35%, transparent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--app-status-safe) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--app-status-safe) 45%, transparent);
+  box-shadow:
+    0 0 8px color-mix(in srgb, var(--app-status-safe) 30%, transparent),
+    0 0 18px color-mix(in srgb, var(--app-status-safe) 16%, transparent);
 }
 :root.theme-black .moment-card__signal--warn,
 :root.theme-black .moment-card__signal--alert {
@@ -2442,8 +2452,9 @@ button {
   border: 1px solid color-mix(in srgb, var(--app-accent-gold) 55%, transparent);
   background: color-mix(in srgb, var(--app-accent-gold) 10%, transparent);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--app-accent-gold) 8%, transparent),
-    0 0 14px color-mix(in srgb, var(--app-accent-gold) 18%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--app-accent-gold) 12%, transparent),
+    0 0 12px color-mix(in srgb, var(--app-accent-gold) 28%, transparent),
+    0 0 22px color-mix(in srgb, var(--app-accent-gold) 14%, transparent);
 }
 :root.theme-black .van-tabbar-item:not(.van-tabbar-item--active) .van-tabbar-item__text {
   border: 1px solid transparent;
@@ -2469,7 +2480,7 @@ button {
   color: var(--app-accent-gold-bright);
   background: color-mix(in srgb, var(--app-accent-gold) 14%, #1c1c1e);
   border-color: color-mix(in srgb, var(--app-accent-gold) 40%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 12%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 18%, transparent);
 }
 
 /* 统计健康数字更亮；卡片边框光 */
@@ -2486,7 +2497,7 @@ button {
   color: var(--app-accent-gold-bright);
   border-color: color-mix(in srgb, var(--app-accent-gold) 40%, transparent);
   background: color-mix(in srgb, var(--app-accent-gold) 12%, #1c1c1e);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 15%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--app-accent-gold) 22%, transparent);
 }
 :root.theme-black .stat-card__chart,
 :root.theme-black .stat-card__chart--tall {
