@@ -181,8 +181,6 @@
   --app-accent-gold: #C9A86A;
   --app-accent-gold-bright: #E8D48B;
   --app-accent-red: #FF453A;
-  /* 黑金平直描边：暗红（与告警亮红区分） */
-  --app-accent-line: #8E2C2C;
   --app-tab-active: #E8D48B;
 }
 
@@ -2132,12 +2130,13 @@ button {
   right: 10%;
   bottom: 0;
   height: 1.5px;
+  /* 顶栏底边：单独一条直线，保持红色 */
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--app-accent-line) 4%,
-    var(--app-accent-line) 62%,
-    color-mix(in srgb, var(--app-accent-line) 35%, transparent) 88%,
+    var(--app-accent-red) 4%,
+    var(--app-accent-red) 62%,
+    color-mix(in srgb, var(--app-accent-red) 30%, transparent) 88%,
     transparent 100%
   );
   pointer-events: none;
@@ -2151,7 +2150,7 @@ button {
 }
 :root.theme-black .home-header__chip--accent {
   color: var(--app-accent-gold-bright);
-  border-bottom-color: color-mix(in srgb, var(--app-accent-line) 70%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--app-accent-gold) 45%, transparent);
 }
 :root.theme-black .home-header__version {
   color: var(--app-accent-gold);
@@ -2260,7 +2259,7 @@ button {
   animation-delay: 0.13s;
 }
 
-/* 顶部平直细线：暗红，轻微呼吸（与金色周长区分） */
+/* 卡片顶边细线：属卡片外围装饰，与周长同为金色 */
 :root.theme-black .moment-card::before,
 :root.theme-black .card::before,
 :root.theme-black .stat-card::before,
@@ -2277,8 +2276,8 @@ button {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--app-accent-line) 8%,
-    var(--app-accent-line) 72%,
+    var(--app-accent-gold) 8%,
+    var(--app-accent-gold) 72%,
     transparent 100%
   );
   pointer-events: none;
