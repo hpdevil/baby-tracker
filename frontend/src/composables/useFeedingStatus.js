@@ -32,13 +32,16 @@ function computeStatus(lastFeeding) {
     return {
       level: 'neutral',
       deltaHours: null,
+      deltaMinutes: null,
       message: '还没有喂奶记录，点击下方【喂奶】按钮开始记录吧。',
       typeLabel: null,
       lastTime: null,
     }
   }
 
-  const deltaHours = dayjs().diff(dayjs(lastFeeding.timestamp), 'minute') / 60
+  // 用整分钟算间隔；勿先把小时四舍五入到 0.1h 再还原——15 分会变成 0.3h→18m
+  const deltaMinutes = Math.max(0, dayjs().diff(dayjs(lastFeeding.timestamp), 'minute'))
+  const deltaHours = deltaMinutes / 60
   const hoursStr = deltaHours.toFixed(1)
   const msgKey = lastFeeding.type === 'breast_milk' ? 'breast_milk' : 'formula'
   const level = getLevel(deltaHours, lastFeeding.type)
@@ -47,6 +50,7 @@ function computeStatus(lastFeeding) {
   return {
     level,
     deltaHours: Math.round(deltaHours * 10) / 10,
+    deltaMinutes,
     message,
     typeLabel: TYPE_LABELS[lastFeeding.type],
     lastTime: dayjs(lastFeeding.timestamp).format('HH:mm'),

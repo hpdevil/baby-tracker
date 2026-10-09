@@ -136,10 +136,13 @@ const sleepSoFarMinutes = computed(
 const lastFeed = computed(() => {
   void nowTick.value
   const clock = formatClock(props.overview.lastFeedingAt) || props.status.lastTime
-  const ago =
-    props.status.deltaHours != null
-      ? formatDuration(Math.round(props.status.deltaHours * 60))
-      : null
+  const mins =
+    props.status.deltaMinutes != null
+      ? props.status.deltaMinutes
+      : props.status.deltaHours != null
+        ? Math.round(props.status.deltaHours * 60)
+        : null
+  const ago = mins != null ? formatDuration(mins) : null
   return { clock, ago }
 })
 
@@ -312,10 +315,13 @@ const topInsight = computed(() => insightAlerts.value[0] || null)
 
 const simpleHero = computed(() => {
   void nowTick.value
-  const ago =
-    props.status.deltaHours != null
-      ? formatDurationLong(Math.round(props.status.deltaHours * 60))
-      : null
+  const mins =
+    props.status.deltaMinutes != null
+      ? props.status.deltaMinutes
+      : props.status.deltaHours != null
+        ? Math.round(props.status.deltaHours * 60)
+        : null
+  const ago = mins != null ? formatDurationLong(mins) : null
   if (ago) return { headline: ago, sub: '距上次喂奶' }
   const clock = formatClock(props.overview.lastFeedingAt) || props.status.lastTime
   if (clock) return { headline: clock, sub: '上次喂奶时间' }
