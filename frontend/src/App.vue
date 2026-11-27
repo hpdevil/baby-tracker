@@ -1,11 +1,13 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useThemeStore } from './stores/theme'
+import { setupNativeChrome } from './lib/nativeChrome'
 
 const theme = useThemeStore()
 
 onMounted(() => {
   theme.load()
+  setupNativeChrome()
 })
 </script>
 
