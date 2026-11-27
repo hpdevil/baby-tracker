@@ -295,11 +295,11 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* 顶栏避让状态栏：统一加在 #app，避免各页顶栏重复留白。
- * env 在支持时生效；--safe-top-pad 给 Android 关不掉 overlay 时兜底。 */
+/* 顶栏避让状态栏：统一加在 #app。
+ * env 与 --safe-top-pad 取较大值（原生安卓会强制写入 pad）。 */
 :root {
   --safe-top-pad: 0px;
-  --safe-top: calc(env(safe-area-inset-top, 0px) + var(--safe-top-pad));
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-top-pad));
 }
 
 #app {

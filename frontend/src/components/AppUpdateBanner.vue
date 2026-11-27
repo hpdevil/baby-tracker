@@ -119,9 +119,9 @@ onMounted(() => {
 
 <style scoped>
 .app-update-banner {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 60;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -129,6 +129,8 @@ onMounted(() => {
   padding: 0.65rem 1rem;
   background: color-mix(in srgb, var(--app-btn-milk) 88%, var(--app-surface));
   border-bottom: 1px solid var(--app-border);
+  /* 整条在安全区下方，避免落在状态栏里点不到 */
+  pointer-events: auto;
 }
 .app-update-banner__text {
   margin: 0;

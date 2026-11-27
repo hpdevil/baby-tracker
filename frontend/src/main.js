@@ -28,7 +28,10 @@ import '@vant/touch-emulator'
 import App from './App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
+import { applyNativeSafePad } from './lib/nativeChrome'
 import './style.css'
+
+applyNativeSafePad()
 
 const app = createApp(App)
 const pinia = createPinia()
