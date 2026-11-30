@@ -3,16 +3,15 @@ import db from '../db/database.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { normalizeGender } from '../lib/reference.js'
 import { generateQuickToken } from '../lib/quickToken.js'
-import { sendNotification } from '../services/notification.js'
+import {
+  sendNotification,
+  familyBarkConfigured,
+  serverBarkConfigured,
+} from '../services/notification.js'
 import { FEEDING_THRESHOLDS } from '../lib/feedingTypes.js'
 
 const router = Router()
 router.use(authMiddleware)
-
-function barkConfigured() {
-  const keys = process.env.BARK_DEVICE_KEYS || process.env.BARK_DEVICE_KEY || ''
-  return keys.split(',').map((k) => k.trim()).filter(Boolean).length > 0
-}
 
 function milkPlanNotify(familyId) {
   const row = db.prepare('SELECT notify_enabled, active FROM allergy_plans WHERE family_id = ?').get(familyId)
@@ -20,11 +19,22 @@ function milkPlanNotify(familyId) {
   return { available: true, enabled: row.notify_enabled !== 0 }
 }
 
+function maskBarkKeys(raw) {
+  if (!raw || !String(raw).trim()) return ''
+  return String(raw)
+    .split(/[,，\s]+/)
+    .map((k) => k.trim())
+    .filter(Boolean)
+    .map((k) => (k.length <= 6 ? '***' : `${k.slice(0, 4)}…${k.slice(-2)}`))
+    .join(', ')
+}
+
 function familySettings(family) {
   const milk = milkPlanNotify(family.id)
+  const hasOwnKeys = !!(family.bark_device_keys && String(family.bark_device_keys).trim())
   return {
     notifyNewRecord: !!family.notify_new_record,
-    notifyFeedingOverdue: true,
+    notifyFeedingOverdue: !!family.notify_feeding_overdue,
     notifyMedicinePlan: true,
     notifyMilkPlan: milk.enabled,
     milkPlanNotifyAvailable: milk.available,
@@ -39,7 +49,11 @@ function familySettings(family) {
     gender: normalizeGender(family.gender),
     babyName: family.baby_name,
     birthDate: family.birth_date,
-    barkConfigured: barkConfigured(),
+    barkConfigured: familyBarkConfigured(family),
+    serverBarkAvailable: serverBarkConfigured(),
+    useServerBark: !!family.use_server_bark,
+    barkKeysMasked: maskBarkKeys(family.bark_device_keys),
+    hasOwnBarkKeys: hasOwnKeys,
     quickToken: family.quick_token || null,
     quickMemberRole: family.quick_member_role || '妈妈',
   }
@@ -63,6 +77,36 @@ router.patch('/', (req, res) => {
       req.body.notifyNewRecord ? 1 : 0,
       req.family.id
     )
+  }
+
+  if (typeof req.body.notifyFeedingOverdue === 'boolean') {
+    db.prepare('UPDATE family SET notify_feeding_overdue = ? WHERE id = ?').run(
+      req.body.notifyFeedingOverdue ? 1 : 0,
+      req.family.id
+    )
+  }
+
+  if (typeof req.body.useServerBark === 'boolean') {
+    db.prepare('UPDATE family SET use_server_bark = ? WHERE id = ?').run(
+      req.body.useServerBark ? 1 : 0,
+      req.family.id
+    )
+  }
+
+  if (typeof req.body.barkDeviceKeys === 'string') {
+    const cleaned = req.body.barkDeviceKeys
+      .split(/[,，\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(',')
+    db.prepare('UPDATE family SET bark_device_keys = ? WHERE id = ?').run(
+      cleaned || null,
+      req.family.id
+    )
+  }
+
+  if (req.body.clearBarkKeys === true) {
+    db.prepare('UPDATE family SET bark_device_keys = NULL WHERE id = ?').run(req.family.id)
   }
 
   if (typeof req.body.notifyMilkPlan === 'boolean') {
@@ -115,11 +159,17 @@ router.patch('/', (req, res) => {
 })
 
 router.post('/test-notify', async (req, res) => {
-  if (!barkConfigured()) {
-    return res.status(400).json({ error: '未配置 BARK_DEVICE_KEYS' })
+  const family = db.prepare('SELECT * FROM family WHERE id = ?').get(req.family.id)
+  if (!familyBarkConfigured(family)) {
+    return res.status(400).json({
+      error: '请先填写本家庭的 Bark 设备 Key，或开启「使用服务器 Bark」',
+    })
   }
   try {
-    await sendNotification(`${req.family.baby_name} — 测试`, 'Baby Tracker 推送正常')
+    const result = await sendNotification(`${family.baby_name} — 测试`, 'Baby Tracker 推送正常', family)
+    if (!result.sent) {
+      return res.status(500).json({ error: '推送未成功，请检查 Key 是否有效' })
+    }
     res.json({ ok: true })
   } catch (err) {
     res.status(500).json({ error: err.message || '推送失败' })

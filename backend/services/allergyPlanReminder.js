@@ -57,7 +57,7 @@ export function checkAllergyPlanReminders() {
     for (const r of reminders) {
       if (alreadySent(family.id, r.type, today)) continue
       markSent(family.id, r.type, today)
-      sendNotification(r.title, r.body).catch((err) =>
+      sendNotification(r.title, r.body, family).catch((err) =>
         console.error('[转奶提醒] 推送异常:', err.message)
       )
       sent += 1

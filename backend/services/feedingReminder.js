@@ -54,7 +54,14 @@ function logNotification(familyId, threshold) {
   }
 }
 
-export function checkFeedingReminder(familyId, babyName) {
+export function checkFeedingReminder(family) {
+  const familyId = family.id
+  const babyName = family.baby_name
+
+  if (!family.notify_feeding_overdue) {
+    return { overdue: false, skipped: true, reason: 'notify_off' }
+  }
+
   const last = getLastFeeding(familyId)
   if (!last) return { overdue: false }
 
@@ -70,7 +77,7 @@ export function checkFeedingReminder(familyId, babyName) {
   }
 
   logNotification(familyId, threshold)
-  notifyFeedingOverdue(deltaHours, babyName).catch((err) =>
+  notifyFeedingOverdue(deltaHours, babyName, family).catch((err) =>
     console.error('[喂奶提醒] 推送异常:', err.message)
   )
 
@@ -78,8 +85,13 @@ export function checkFeedingReminder(familyId, babyName) {
 }
 
 export function checkAllFamiliesReminders() {
-  const families = db.prepare('SELECT id, baby_name FROM family').all()
+  const families = db
+    .prepare(
+      `SELECT id, baby_name, bark_device_keys, use_server_bark, notify_feeding_overdue, notify_new_record
+       FROM family`
+    )
+    .all()
   for (const family of families) {
-    checkFeedingReminder(family.id, family.baby_name)
+    checkFeedingReminder(family)
   }
 }

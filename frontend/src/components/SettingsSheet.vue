@@ -11,6 +11,7 @@ const emit = defineEmits(['update:show'])
 const auth = useAuthStore()
 const router = useRouter()
 const notifyNewRecord = ref(false)
+const notifyFeedingOverdue = ref(false)
 const notifyMilkPlan = ref(true)
 const milkPlanNotifyAvailable = ref(false)
 const feedingThresholds = ref({
@@ -22,7 +23,12 @@ const feedingThresholds = ref({
 const allergyBaby = ref(false)
 const simpleModeDefault = ref(false)
 const gender = ref('boy')
-const barkConfigured = ref(true)
+const barkConfigured = ref(false)
+const serverBarkAvailable = ref(false)
+const useServerBark = ref(false)
+const barkKeysMasked = ref('')
+const hasOwnBarkKeys = ref(false)
+const barkKeysDraft = ref('')
 const quickToken = ref('')
 const quickMemberRole = ref('妈妈')
 const loading = ref(false)
@@ -47,6 +53,7 @@ watch(() => props.show, async (v) => {
   try {
     const { data } = await settingsApi.get()
     notifyNewRecord.value = !!data.notifyNewRecord
+    notifyFeedingOverdue.value = !!data.notifyFeedingOverdue
     notifyMilkPlan.value = data.notifyMilkPlan !== false
     milkPlanNotifyAvailable.value = !!data.milkPlanNotifyAvailable
     if (data.feedingThresholds) feedingThresholds.value = data.feedingThresholds
@@ -54,18 +61,28 @@ watch(() => props.show, async (v) => {
     auth.setAllergyBaby(allergyBaby.value)
     simpleModeDefault.value = !!data.simpleModeDefault
     gender.value = data.gender === 'girl' ? 'girl' : 'boy'
-    barkConfigured.value = data.barkConfigured !== false
+    barkConfigured.value = !!data.barkConfigured
+    serverBarkAvailable.value = !!data.serverBarkAvailable
+    useServerBark.value = !!data.useServerBark
+    barkKeysMasked.value = data.barkKeysMasked || ''
+    hasOwnBarkKeys.value = !!data.hasOwnBarkKeys
+    barkKeysDraft.value = ''
     quickToken.value = data.quickToken || ''
     quickMemberRole.value = data.quickMemberRole || '妈妈'
     if (data.gender) auth.setGender(gender.value)
   } catch {
     notifyNewRecord.value = false
+    notifyFeedingOverdue.value = false
     notifyMilkPlan.value = true
     milkPlanNotifyAvailable.value = false
     allergyBaby.value = !!auth.allergyBaby
     simpleModeDefault.value = false
     gender.value = auth.gender
-    barkConfigured.value = true
+    barkConfigured.value = false
+    serverBarkAvailable.value = false
+    useServerBark.value = false
+    barkKeysMasked.value = ''
+    hasOwnBarkKeys.value = false
   } finally {
     loading.value = false
   }
@@ -80,6 +97,81 @@ async function toggleNotify() {
     showSuccessToast(next ? '已开启新记录推送' : '已关闭新记录推送')
   } catch (err) {
     showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleFeedingOverdue() {
+  saving.value = true
+  try {
+    const next = !notifyFeedingOverdue.value
+    const { data } = await settingsApi.update({ notifyFeedingOverdue: next })
+    notifyFeedingOverdue.value = !!data.notifyFeedingOverdue
+    barkConfigured.value = !!data.barkConfigured
+    showSuccessToast(next ? '已开启喂奶超时提醒' : '已关闭喂奶超时提醒')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleUseServerBark() {
+  saving.value = true
+  try {
+    const next = !useServerBark.value
+    const { data } = await settingsApi.update({ useServerBark: next })
+    useServerBark.value = !!data.useServerBark
+    barkConfigured.value = !!data.barkConfigured
+    showSuccessToast(next ? '已使用服务器 Bark' : '已关闭服务器 Bark')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveBarkKeys() {
+  const raw = barkKeysDraft.value.trim()
+  if (!raw) {
+    showFailToast('请粘贴 Bark 设备 Key')
+    return
+  }
+  saving.value = true
+  try {
+    const { data } = await settingsApi.update({ barkDeviceKeys: raw })
+    barkKeysMasked.value = data.barkKeysMasked || ''
+    hasOwnBarkKeys.value = !!data.hasOwnBarkKeys
+    barkConfigured.value = !!data.barkConfigured
+    barkKeysDraft.value = ''
+    showSuccessToast('已保存本家庭 Bark Key')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function clearBarkKeys() {
+  try {
+    await showConfirmDialog({
+      title: '清除本家庭 Bark Key？',
+      confirmButtonText: '清除',
+      confirmButtonColor: '#c45c5c',
+    })
+  } catch {
+    return
+  }
+  saving.value = true
+  try {
+    const { data } = await settingsApi.update({ clearBarkKeys: true })
+    barkKeysMasked.value = ''
+    hasOwnBarkKeys.value = false
+    barkConfigured.value = !!data.barkConfigured
+    showSuccessToast('已清除')
+  } catch (err) {
+    showFailToast(err.message || '清除失败')
   } finally {
     saving.value = false
   }
@@ -312,29 +404,79 @@ async function logout() {
         <section class="mb-5">
           <p class="settings-section-label">通知</p>
           <div class="card p-4">
-            <p v-if="!barkConfigured" class="text-xs font-medium text-status-alert mb-3 leading-relaxed">
-              推送还没接通。请让管服务器的家人检查 Bark 配置。
+            <p class="text-xs font-medium text-muted mb-3 leading-relaxed">
+              每个家庭用自己的 Bark Key，互不串台。也可让机主家庭使用服务器上配置的 Key。
             </p>
-            <p v-else class="text-xs font-medium text-muted mb-3 leading-relaxed">
-              推送到家人的 iPhone（Bark）。喂奶超时与用药提醒始终开着。
-            </p>
+
+            <div class="mb-4 space-y-2">
+              <label class="text-xs font-bold text-cocoa block">本家庭 Bark 设备 Key</label>
+              <p v-if="hasOwnBarkKeys" class="text-[11px] font-medium text-muted">
+                已保存：{{ barkKeysMasked }}
+                <button type="button" class="ml-2 underline text-status-warn" :disabled="saving" @click="clearBarkKeys">
+                  清除
+                </button>
+              </p>
+              <van-field
+                v-model="barkKeysDraft"
+                rows="2"
+                autosize
+                type="textarea"
+                placeholder="从 Bark App 首页复制设备 Key，多个用逗号分隔"
+                class="!rounded-xl !bg-surface !border !border-border-soft"
+              />
+              <van-button
+                block
+                round
+                size="small"
+                class="!h-9 !font-bold"
+                :loading="saving"
+                @click="saveBarkKeys"
+              >
+                保存 Key
+              </van-button>
+              <div v-if="serverBarkAvailable" class="flex items-start justify-between gap-3 pt-1">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-cocoa">使用服务器 Bark</div>
+                  <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
+                    仅机主自己的家庭建议开启；新家庭请填自己的 Key。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                  :class="{ 'btn-chip--active': useServerBark }"
+                  :disabled="saving"
+                  @click="toggleUseServerBark"
+                >
+                  {{ useServerBark ? '已开' : '已关' }}
+                </button>
+              </div>
+            </div>
 
             <div class="space-y-3">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-xs font-bold text-cocoa">喂奶超时</div>
                   <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
-                    约 {{ feedingThresholds.breast_milk }}h（亲喂）/ {{ feedingThresholds.formula }}h（奶粉等）；仍超时约每 4h 再提一次。
+                    约 {{ feedingThresholds.breast_milk }}h（亲喂）/ {{ feedingThresholds.formula }}h（奶粉等）；仍超时约每 4h 再提一次。需已配置 Bark。
                   </p>
                 </div>
-                <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>
+                <button
+                  type="button"
+                  class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                  :class="{ 'btn-chip--active': notifyFeedingOverdue }"
+                  :disabled="saving"
+                  @click="toggleFeedingOverdue"
+                >
+                  {{ notifyFeedingOverdue ? '已开' : '已关' }}
+                </button>
               </div>
 
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="text-xs font-bold text-cocoa">用药计划</div>
                   <p class="text-[11px] font-medium text-muted mt-0.5 leading-relaxed">
-                    计划时间过点未打卡会推送。
+                    计划时间过点未打卡会推送（仅推到本家庭 Bark）。
                   </p>
                 </div>
                 <span class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip btn-chip--active opacity-70">开</span>

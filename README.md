@@ -72,7 +72,8 @@ npm run dev            # http://localhost:5173
 
 1. App Store 安装 [Bark](https://apps.apple.com/cn/app/bark-customed-notifications/id1403753865)
 2. 打开 App 复制设备 Key
-3. 填入项目根目录 `.env` 的 `BARK_DEVICE_KEYS`（多人用逗号分隔）
+3. **多家庭**：在 App「设置 → 通知」里为**本家庭**粘贴 Key（互不串台）
+4. **机主家庭**仍可把 Key 放在服务器 `.env` 的 `BARK_DEVICE_KEYS`，并开启「使用服务器 Bark」（升级后最早创建家庭默认如此）
 
 ## 项目结构
 

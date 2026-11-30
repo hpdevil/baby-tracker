@@ -373,7 +373,8 @@ export function checkMedicinePlanReminders() {
 
         sendNotification(
           `${family.baby_name} — 用药提醒`,
-          `该服用「${plan.name}」了${plan.dose ? `（${plan.dose}）` : ''} · 计划 ${t}`
+          `该服用「${plan.name}」了${plan.dose ? `（${plan.dose}）` : ''} · 计划 ${t}`,
+          family
         ).catch(console.error)
       }
     }

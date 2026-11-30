@@ -32,7 +32,7 @@ router.get('/last', (req, res) => {
   }
 
   const deltaHours = dayjs().diff(dayjs(last.timestamp), 'minute') / 60
-  const reminder = checkFeedingReminder(req.family.id, req.family.baby_name)
+  const reminder = checkFeedingReminder(req.family)
 
   res.json({
     last: {

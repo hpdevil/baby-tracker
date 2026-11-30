@@ -356,6 +356,9 @@ function runMigrations(db) {
     'ALTER TABLE family ADD COLUMN expires_at TEXT',
     'ALTER TABLE family ADD COLUMN invite_id INTEGER',
     'ALTER TABLE family ADD COLUMN allergy_baby INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE family ADD COLUMN bark_device_keys TEXT',
+    'ALTER TABLE family ADD COLUMN use_server_bark INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE family ADD COLUMN notify_feeding_overdue INTEGER NOT NULL DEFAULT 0',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }
@@ -365,6 +368,38 @@ function runMigrations(db) {
   migrateClearDietRecordsOnce(db)
   migrateExistingFamiliesAsLegacy(db)
   migrateAllergyBabyBackfill(db)
+  migrateBarkFamilyScope(db)
+}
+
+/**
+ * Bark 按家庭隔离：仅最早创建家庭沿用服务器全局 Key 并默认开超时提醒；
+ * 新家庭默认不开、也不走全局 Key，避免超时推送到机主手机。
+ */
+function migrateBarkFamilyScope(db) {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT)`)
+    const row = db.prepare(`SELECT v FROM app_meta WHERE k = 'bark_family_scope_v1'`).get()
+    if (row) return
+    const owner = db.prepare(`SELECT id FROM family ORDER BY id ASC LIMIT 1`).get()
+    if (owner) {
+      db.prepare(
+        `UPDATE family
+         SET use_server_bark = 1, notify_feeding_overdue = 1
+         WHERE id = ?`
+      ).run(owner.id)
+      db.prepare(
+        `UPDATE family
+         SET use_server_bark = 0, notify_feeding_overdue = 0
+         WHERE id != ?`
+      ).run(owner.id)
+      console.log(`[DB] Bark 已按家庭隔离：仅家庭 #${owner.id} 使用服务器推送`)
+    }
+    db.prepare(
+      `INSERT INTO app_meta (k, v) VALUES ('bark_family_scope_v1', datetime('now','localtime'))`
+    ).run()
+  } catch (err) {
+    console.warn('[DB] bark family scope skipped:', err.message)
+  }
 }
 
 /** 已有转奶计划或水解喂养记录的家庭，默认打开过敏宝宝，避免升级后丢入口 */
