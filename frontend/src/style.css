@@ -1,60 +1,60 @@
 @import 'tailwindcss';
 
 :root {
-  --app-bg: #FDFBF7;
+  --app-bg: #F5F5F7;
   --app-surface: #FFFFFF;
-  --app-tea: #E6D5C3;
-  --app-tea-dark: #C9B5A0;
-  --app-cocoa: #3D2E22;
-  --app-cocoa-secondary: #5C4A3A;
-  --app-muted: #5A5550;
-  --app-border: #D8D0C4;
+  --app-tea: #E8E8ED;
+  --app-tea-dark: #D2D2D7;
+  --app-cocoa: #1D1D1F;
+  --app-cocoa-secondary: #424245;
+  --app-muted: #6E6E73;
+  --app-border: #D2D2D7;
 
-  --app-primary: #3D2E22;
+  --app-primary: #1D1D1F;
   --app-on-primary: #FFFFFF;
 
-  /* 喂奶：略暖的鼠尾草绿 */
-  --app-btn-milk: #C8DFD4;
-  --app-btn-milk-text: #1A3D32;
-  --app-btn-milk-active: #AFC9BE;
+  /* 喂奶：干净的鼠尾草绿 */
+  --app-btn-milk: #E5F2EB;
+  --app-btn-milk-text: #1B4332;
+  --app-btn-milk-active: #D3E8DC;
 
-  /* 尿布快捷钮：沙米色（偏小便语义） */
-  --app-btn-diaper: #E8D8C0;
-  --app-btn-diaper-text: #5C3E22;
-  --app-btn-diaper-active: #D4C0A4;
+  /* 尿布快捷钮：浅暖灰 */
+  --app-btn-diaper: #F3EEE6;
+  --app-btn-diaper-text: #5C4630;
+  --app-btn-diaper-active: #E7DFD2;
 
-  /* 睡觉：更冷一点的灰蓝 */
-  --app-btn-sleep: #C4CEDC;
-  --app-btn-sleep-text: #1A2E44;
-  --app-btn-sleep-active: #A8B4C8;
+  /* 睡觉：冷灰蓝 */
+  --app-btn-sleep: #E7EEF6;
+  --app-btn-sleep-text: #1D3A5F;
+  --app-btn-sleep-active: #D5E2F0;
 
-  /* 体温：珊瑚粉 */
-  --app-btn-temp: #F0D0C4;
-  --app-btn-temp-text: #7A3224;
-  --app-btn-temp-active: #E0B8A8;
+  /* 体温：浅珊瑚 */
+  --app-btn-temp: #F8EBE7;
+  --app-btn-temp-text: #8A3B2E;
+  --app-btn-temp-active: #F0D9D2;
 
-  --app-btn-pump: #D9E4C8;
-  --app-btn-pump-text: #2F4A1A;
-  --app-btn-pump-active: #C5D6AE;
+  --app-btn-pump: #EEF3E6;
+  --app-btn-pump-text: #3D5224;
+  --app-btn-pump-active: #E0E9D2;
 
-  --app-btn-med: #E4D5E8;
-  --app-btn-med-text: #4A2A55;
-  --app-btn-med-active: #D0BED8;
+  --app-btn-med: #F1EAF4;
+  --app-btn-med-text: #5A3A66;
+  --app-btn-med-active: #E4D8EA;
 
-  /* 吐奶：豆沙粉，和体温拉开 */
-  --app-btn-spit: #E6D0D4;
-  --app-btn-spit-text: #6B3040;
-  --app-btn-spit-active: #D4B8C0;
+  /* 吐奶：浅豆沙，和体温拉开 */
+  --app-btn-spit: #F6EBED;
+  --app-btn-spit-text: #7A3A48;
+  --app-btn-spit-active: #EBD8DC;
 
-  /* 辅食：暖杏 */
-  --app-btn-solid: #F3D7B0;
-  --app-btn-solid-text: #6A3E12;
-  --app-btn-solid-active: #E4C498;
+  /* 辅食：浅杏 */
+  --app-btn-solid: #F6EFE4;
+  --app-btn-solid-text: #6A4520;
+  --app-btn-solid-active: #EBDFCC;
 
-  /* 右上角胶囊专用：小便沙黄 / 大便陶土 */
-  --app-tone-pee: #EDE2CC;
+  /* 右上角胶囊专用：小便浅沙 / 大便浅陶 */
+  --app-tone-pee: #F4EEE3;
   --app-tone-pee-text: #6B4E28;
-  --app-tone-poop: #E2C4A4;
+  --app-tone-poop: #F0E2D4;
   --app-tone-poop-text: #5A3018;
 
   /* 状态色：融进茶米色，少一点系统闪 */
@@ -65,60 +65,60 @@
   --app-status-alert: #8B3A3A;
   --app-status-alert-bg: #F0D8D4;
 
-  --app-shadow: rgba(61, 46, 34, 0.08);
+  --app-shadow: rgba(0, 0, 0, 0.06);
   --app-shell-max: 430px;
-  --font-display: ui-rounded, 'SF Pro Rounded', 'PingFang SC', system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', system-ui, sans-serif;
   --app-tab-active: var(--app-cocoa);
 }
 
 :root.dark {
-  --app-bg: #1A1816;
-  --app-surface: #262320;
-  --app-tea: #3D3530;
-  --app-tea-dark: #2E2824;
-  --app-cocoa: #F0E8DF;
-  --app-cocoa-secondary: #D4C8BC;
-  --app-muted: #B0AAA4;
-  --app-border: #3E3934;
+  --app-bg: #111113;
+  --app-surface: #1C1C1E;
+  --app-tea: #2C2C2E;
+  --app-tea-dark: #1C1C1E;
+  --app-cocoa: #F5F5F7;
+  --app-cocoa-secondary: #D2D2D7;
+  --app-muted: #98989D;
+  --app-border: #3A3A3C;
 
-  --app-primary: #E8DDD2;
-  --app-on-primary: #1A1816;
+  --app-primary: #F5F5F7;
+  --app-on-primary: #1D1D1F;
 
-  --app-btn-milk: #243832;
+  --app-btn-milk: #1A2C24;
   --app-btn-milk-text: #A8D4C4;
-  --app-btn-milk-active: #1A2A26;
+  --app-btn-milk-active: #14241E;
 
-  --app-btn-diaper: #352C20;
+  --app-btn-diaper: #2A261F;
   --app-btn-diaper-text: #E8C8A0;
-  --app-btn-diaper-active: #2A2218;
+  --app-btn-diaper-active: #221E18;
 
-  --app-btn-sleep: #1E2836;
+  --app-btn-sleep: #1A2430;
   --app-btn-sleep-text: #A0B8D4;
-  --app-btn-sleep-active: #18202C;
+  --app-btn-sleep-active: #141C26;
 
-  --app-btn-temp: #3A2824;
+  --app-btn-temp: #2C201C;
   --app-btn-temp-text: #F0B8A8;
-  --app-btn-temp-active: #2E201C;
+  --app-btn-temp-active: #241A16;
 
-  --app-btn-pump: #2A3220;
+  --app-btn-pump: #22281C;
   --app-btn-pump-text: #C5DD9A;
-  --app-btn-pump-active: #222818;
+  --app-btn-pump-active: #1A2016;
 
-  --app-btn-med: #322830;
+  --app-btn-med: #28222C;
   --app-btn-med-text: #E0C0E8;
-  --app-btn-med-active: #281E28;
+  --app-btn-med-active: #201A24;
 
-  --app-btn-spit: #38282C;
+  --app-btn-spit: #2C2024;
   --app-btn-spit-text: #E0B8C4;
-  --app-btn-spit-active: #2C1E22;
+  --app-btn-spit-active: #241A1E;
 
-  --app-btn-solid: #3A2E22;
+  --app-btn-solid: #2C261E;
   --app-btn-solid-text: #F0C48A;
-  --app-btn-solid-active: #2E241A;
+  --app-btn-solid-active: #241E18;
 
-  --app-tone-pee: #3A3224;
+  --app-tone-pee: #2A261F;
   --app-tone-pee-text: #E0C8A0;
-  --app-tone-poop: #3A2A1E;
+  --app-tone-poop: #2C241C;
   --app-tone-poop-text: #E0B890;
 
   --app-status-safe: #9BC4A4;
@@ -128,7 +128,7 @@
   --app-status-alert: #E0A0A0;
   --app-status-alert-bg: #2C1C1C;
 
-  --app-shadow: rgba(0, 0, 0, 0.3);
+  --app-shadow: rgba(0, 0, 0, 0.36);
   --app-tab-active: var(--app-cocoa);
 }
 
@@ -373,6 +373,80 @@ html, body {
   z-index: 50;
 }
 
+:root:not(.theme-black):not(.theme-dora) .app-shell .app-tabbar.van-tabbar {
+  background: color-mix(in srgb, var(--app-surface) 78%, transparent) !important;
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+:root:not(.theme-black):not(.theme-dora) .van-tabbar-item {
+  color: var(--app-muted);
+  background: transparent !important;
+}
+:root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active {
+  color: var(--app-tab-active);
+  background: transparent !important;
+}
+:root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active .van-tabbar-item__text {
+  font-weight: 600;
+}
+
+/* 默认主题：接近苹果官网的留白、细线和克制字重 */
+:root:not(.theme-black):not(.theme-dora) .home-header {
+  padding: 1.55rem 1.15rem 1.2rem;
+  border-radius: 0;
+  background: var(--app-bg);
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__age-pre,
+:root:not(.theme-black):not(.theme-dora) .home-header__age-suf {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--app-muted);
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__age-num {
+  font-size: clamp(2.9rem, 12vw, 3.45rem);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__name {
+  margin-top: 0.15rem;
+  font-size: 1.55rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+:root:not(.theme-black):not(.theme-dora) .section-title {
+  color: var(--app-muted);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+:root:not(.theme-black):not(.theme-dora) .quick-actions__btn {
+  border-radius: 1.15rem;
+  box-shadow: none;
+}
+:root:not(.theme-black):not(.theme-dora) .quick-actions__label {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+:root:not(.theme-black):not(.theme-dora) .tl-hero {
+  padding: 1.6rem 1.25rem 1.15rem;
+  border-radius: 0;
+  background: var(--app-bg);
+}
+:root:not(.theme-black):not(.theme-dora) .tl-hero__eyebrow {
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--app-muted);
+}
+:root:not(.theme-black):not(.theme-dora) .tl-hero__title {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+:root:not(.theme-black):not(.theme-dora) .tl-card {
+  border-radius: 1.25rem;
+  border-color: color-mix(in srgb, var(--app-border) 70%, transparent);
+  box-shadow: 0 10px 28px var(--app-shadow);
+}
+
 /* 首页统一内边距 */
 .home-body {
   padding: 0 1rem;
@@ -391,21 +465,14 @@ html, body {
 }
 
 .card {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--app-tea) 14%, var(--app-surface)) 0%,
-      var(--app-surface) 36%
-    );
-  border-radius: 1.35rem;
-  border: 1px solid color-mix(in srgb, var(--app-border) 82%, transparent);
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--app-surface) 65%, transparent) inset,
-    0 6px 20px var(--app-shadow);
+  background: var(--app-surface);
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+  box-shadow: 0 8px 24px var(--app-shadow);
 }
 
 .card--soft {
-  background: color-mix(in srgb, var(--app-surface) 85%, var(--app-tea));
+  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-bg));
 }
 
 /* 卡片内分组分隔：跟随主题边框色（避免 divide-black 在暗色下看不见） */
@@ -562,19 +629,11 @@ html, body {
 /* 此刻 */
 .moment-card {
   position: relative;
-  padding: 1.05rem 1.05rem 1rem;
-  border-radius: 1.4rem;
-  background:
-    linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--app-tea) 28%, var(--app-surface)) 0%,
-      var(--app-surface) 42%,
-      var(--app-surface) 100%
-    );
-  border: 1px solid color-mix(in srgb, var(--app-border) 78%, transparent);
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--app-surface) 70%, transparent) inset,
-    0 6px 22px var(--app-shadow);
+  padding: 1.15rem 1.1rem 1.05rem;
+  border-radius: 1.35rem;
+  background: var(--app-surface);
+  border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+  box-shadow: 0 10px 28px var(--app-shadow);
 }
 .moment-card--sleep {
   border-color: color-mix(in srgb, var(--app-btn-sleep-text) 18%, var(--app-border));
@@ -1278,18 +1337,11 @@ html, body {
 
 /* 今日用药紧凑条 */
 .med-today {
-  padding: 0.8rem 0.95rem;
-  border-radius: 1.35rem;
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--app-tea) 16%, var(--app-surface)) 0%,
-      var(--app-surface) 40%
-    );
-  border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--app-surface) 60%, transparent) inset,
-    0 5px 18px var(--app-shadow);
+  padding: 0.9rem 1rem;
+  border-radius: 1.25rem;
+  background: var(--app-surface);
+  border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+  box-shadow: 0 8px 24px var(--app-shadow);
 }
 .med-today__head {
   display: flex;
@@ -1945,7 +1997,7 @@ button {
 
 /* Toast / Dialog — 高对比度，深浅色模式均清晰可读 */
 :root {
-  --van-toast-background: rgba(61, 46, 34, 0.94);
+  --van-toast-background: rgba(29, 29, 31, 0.92);
   --van-toast-text-color: #ffffff;
   --van-toast-loading-icon-color: #ffffff;
   --van-dialog-background: var(--app-surface);
@@ -1961,9 +2013,9 @@ button {
 }
 
 :root.dark {
-  --van-toast-background: rgba(240, 232, 223, 0.96);
-  --van-toast-text-color: #3d2e22;
-  --van-toast-loading-icon-color: #3d2e22;
+  --van-toast-background: rgba(245, 245, 247, 0.94);
+  --van-toast-text-color: #1d1d1f;
+  --van-toast-loading-icon-color: #1d1d1f;
 }
 
 :root.theme-black {

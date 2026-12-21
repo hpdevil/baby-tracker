@@ -295,7 +295,12 @@ load()
 
         <div class="tl-card">
           <div class="tl-card__media">
-            <van-swipe :show-indicators="day.photos.length > 1" lazy-render>
+            <van-swipe
+              :loop="false"
+              :touchable="day.photos.length > 1"
+              :show-indicators="day.photos.length > 1"
+              lazy-render
+            >
               <van-swipe-item v-for="photo in day.photos" :key="photo.id">
                 <button type="button" class="tl-photo" @click="openPreview(photo)">
                   <PhotoBlobImg :photo-id="photo.id" size="full" :alt="photo.caption || '时光'" />
@@ -446,6 +451,25 @@ load()
 
 <style scoped>
 .tl-page { min-height: 100%; }
+:global(:root:not(.theme-black):not(.theme-dora)) .tl-hero {
+  padding: 1.6rem 1.25rem 1.15rem;
+  border-radius: 0;
+  background: var(--app-bg);
+}
+:global(:root:not(.theme-black):not(.theme-dora)) .tl-hero__eyebrow {
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--app-muted);
+}
+:global(:root:not(.theme-black):not(.theme-dora)) .tl-hero__title {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+:global(:root:not(.theme-black):not(.theme-dora)) .tl-card {
+  border-radius: 1.25rem;
+  border-color: color-mix(in srgb, var(--app-border) 70%, transparent);
+  box-shadow: 0 10px 28px var(--app-shadow);
+}
 .tl-hero {
   padding: 1.5rem 1.25rem 1.15rem;
   border-radius: 0 0 1.75rem 1.75rem;
@@ -574,6 +598,15 @@ load()
   position: relative;
   background: color-mix(in srgb, var(--app-tea) 55%, var(--app-surface));
 }
+/* 照片是 button，全局 touch-action:manipulation 会让浏览器跟着横滑，轮播位移就会叠上去 */
+.tl-card__media :deep(.van-swipe),
+.tl-photo {
+  touch-action: pan-y;
+}
+.tl-card__media :deep(.van-swipe-item) {
+  min-width: 0;
+  overflow: hidden;
+}
 .tl-card__media :deep(.van-swipe__indicators) {
   bottom: 0.7rem;
   right: 0.75rem;
@@ -609,11 +642,13 @@ load()
 .tl-photo {
   display: block;
   width: 100%;
+  max-width: 100%;
   height: 17.5rem;
   padding: 0;
   border: none;
   background: transparent;
   cursor: pointer;
+  overflow: hidden;
 }
 .tl-photo :deep(.photo-blob-img),
 .tl-photo :deep(img) {

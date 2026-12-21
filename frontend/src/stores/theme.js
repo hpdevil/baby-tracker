@@ -22,7 +22,7 @@ function applyTheme(mode, isDark) {
   root.dataset.theme = mode
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
-    meta.content = isBlack ? '#000000' : isDora ? '#E8F6FC' : isDark ? '#1A1816' : '#FDFBF7'
+    meta.content = isBlack ? '#000000' : isDora ? '#E8F6FC' : isDark ? '#111113' : '#F5F5F7'
   }
 }
 
