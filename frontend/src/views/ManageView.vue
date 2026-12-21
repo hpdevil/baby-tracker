@@ -17,6 +17,7 @@ const TYPE_OPTIONS = [
   { key: 'pumping', label: '泵奶' },
   { key: 'medicine', label: '用药' },
   { key: 'spit', label: '吐奶' },
+  { key: 'solid', label: '辅食' },
   { key: 'diet', label: '饮食' },
   { key: 'growth', label: '成长' },
   { key: 'vaccine', label: '疫苗标记' },

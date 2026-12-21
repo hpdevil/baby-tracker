@@ -39,6 +39,7 @@ const TYPE_LABEL = {
   growth: '成长',
   awake: '醒着',
   spit: '吐奶',
+  solid: '辅食',
   diet: '饮食',
   vaccine: '疫苗',
 }

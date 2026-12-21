@@ -90,6 +90,14 @@ export const spitApi = {
   remove: (id) => api.delete(`/spit/${id}`),
 }
 
+export const solidsApi = {
+  recentFoods: (limit = 16) => api.get('/solids/foods/recent', { params: { limit } }),
+  knownFoods: () => api.get('/solids/foods/known'),
+  create: (data) => api.post('/solids', data),
+  update: (id, data) => api.put(`/solids/${id}`, data),
+  remove: (id) => api.delete(`/solids/${id}`),
+}
+
 export const dietApi = {
   listByDate: (date) => api.get('/diet', { params: { date } }),
   recentFoods: (limit = 20) => api.get('/diet/foods/recent', { params: { limit } }),
@@ -266,6 +274,7 @@ export const statsApi = {
   addGrowth: (data) => api.post('/stats/growth', data),
   removeGrowth: (id) => api.delete(`/stats/growth/${id}`),
   spit: (params) => api.get('/stats/spit', { params: normalizeStatsParams(params) }),
+  solids: (params) => api.get('/stats/solids', { params: normalizeStatsParams(params) }),
   aiStatus: () => api.get('/stats/ai-status'),
   aiInterpret: (summary) => api.post('/stats/ai-interpret', { summary }, { timeout: 60000 }),
 }

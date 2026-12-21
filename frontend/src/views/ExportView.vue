@@ -7,6 +7,7 @@ import { showFailToast, showSuccessToast, showLoadingToast, closeToast } from 'v
 import { familyApi } from '../api'
 import PageHeader from '../components/PageHeader.vue'
 import { TYPE_LABELS_EXPORT as TYPE_LABEL, formatHydrolyzedRegionShort } from '../lib/feedingTypes'
+import { SOLID_REACTION_LABELS, SOLID_TEXTURE_LABELS } from '../lib/solids'
 
 const router = useRouter()
 
@@ -113,6 +114,18 @@ function buildCsvRows(data) {
       s.amount != null ? `${s.amount}ml` : '',
       s.remark || '',
     ])
+  }
+
+  const solids = [...(data.solid || [])].sort(byTimeAsc)
+  for (const s of solids) {
+    const amount = s.amount != null ? `${s.amount}${s.unit || ''}` : ''
+    const bits = [
+      s.is_new ? '新食物' : '',
+      SOLID_TEXTURE_LABELS[s.texture] || s.texture || '',
+      s.reaction && s.reaction !== 'none' ? SOLID_REACTION_LABELS[s.reaction] || s.reaction : '',
+      s.remark || '',
+    ].filter(Boolean)
+    rows.push(['辅食', dayjs(s.timestamp).format('YYYY-MM-DD HH:mm'), s.food, amount, bits.join(' · ')])
   }
 
   const diet = [...(data.diet || [])].sort(byTimeAsc)
@@ -285,6 +298,7 @@ async function exportLongImage() {
           <li>尿布：小便 {{ report.diaperSummary.pee }} · 大便 {{ report.diaperSummary.poop }} · 合计记录 {{ report.diaperSummary.total }}</li>
           <li>成长测量 {{ report.summary.growth.count }} 次</li>
           <li>吐奶 {{ report.summary.spit?.count || 0 }} 次 · {{ report.summary.spit?.totalMl || 0 }} ml</li>
+          <li>辅食 {{ report.summary.solid?.count || 0 }} 次 · 新食物 {{ report.summary.solid?.newCount || 0 }} 次</li>
           <li>妈妈饮食 {{ report.summary.diet?.count || 0 }} 条</li>
         </ul>
 
@@ -375,6 +389,30 @@ async function exportLongImage() {
                 <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(s.timestamp).format('M/D HH:mm') }}</td>
                 <td class="py-1.5 pr-2 tabular-nums">{{ s.amount }}</td>
                 <td class="py-1.5">{{ s.remark || '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+
+        <template v-if="report.solid?.length">
+          <h2 class="text-sm font-bold text-cocoa mt-5 mb-2">辅食明细</h2>
+          <table class="w-full text-xs font-medium text-cocoa">
+            <thead>
+              <tr class="text-left text-muted border-b border-border-soft">
+                <th class="py-1 pr-2">时间</th>
+                <th class="py-1 pr-2">食物</th>
+                <th class="py-1">量</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(s, i) in report.solid" :key="'solid-' + i" class="border-b border-border-soft/60">
+                <td class="py-1.5 pr-2 whitespace-nowrap">{{ dayjs(s.timestamp).format('M/D HH:mm') }}</td>
+                <td class="py-1.5 pr-2">
+                  {{ s.food }}{{ s.is_new ? ' · 新' : '' }}{{ SOLID_TEXTURE_LABELS[s.texture] ? ` · ${SOLID_TEXTURE_LABELS[s.texture]}` : '' }}
+                </td>
+                <td class="py-1.5 tabular-nums">
+                  {{ s.amount != null ? `${s.amount}${s.unit || ''}` : '—' }}
+                </td>
               </tr>
             </tbody>
           </table>

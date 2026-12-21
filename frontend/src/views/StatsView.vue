@@ -62,6 +62,9 @@ const {
   spitChart,
   spitChartOptions,
   avgSpitMl,
+  solidsChart,
+  solidsChartOptions,
+  avgSolidMeals,
   tempChart,
   tempChartOptions,
   growthWeightChart,
@@ -506,6 +509,22 @@ onMounted(loadAiStatus)
           </div>
           <div class="stat-card__chart">
             <Line :data="spitChart" :options="spitChartOptions" />
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="stat-card__title">辅食</h3>
+              <p class="stat-card__ref">实线为每日次数 · 虚线为其中的新食物</p>
+            </div>
+            <div v-if="avgSolidMeals" class="text-right shrink-0">
+              <div class="text-lg font-bold text-btn-solid-text tabular-nums">{{ avgSolidMeals }}</div>
+              <div class="text-[10px] font-semibold text-muted">有记日均次</div>
+            </div>
+          </div>
+          <div class="stat-card__chart">
+            <Line :data="solidsChart" :options="solidsChartOptions" />
           </div>
         </div>
 

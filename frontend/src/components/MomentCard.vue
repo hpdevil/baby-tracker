@@ -16,6 +16,7 @@ const props = defineProps({
       peeCount: 0,
       spitCount: 0,
       spitTotalMl: 0,
+      solidCount: 0,
       sleepMinutes: 0,
       estimatedSleepMinutes: null,
       sleepSoFarMinutes: null,
@@ -285,6 +286,7 @@ const todaySideStats = computed(() => {
   const temp = props.overview.lastTemp
   const spitCount = Number(props.overview.spitCount) || 0
   const spitMl = Number(props.overview.spitTotalMl) || 0
+  const solidCount = Number(props.overview.solidCount) || 0
   const items = []
   if (pee > 0) items.push({ key: 'pee', label: '小便', value: String(pee) })
   if (poop > 0) items.push({ key: 'poop', label: '大便', value: String(poop) })
@@ -295,6 +297,9 @@ const todaySideStats = computed(() => {
       label: '吐奶',
       value: spitMl > 0 ? `${spitMl}ml` : `${spitCount}次`,
     })
+  }
+  if (solidCount > 0) {
+    items.push({ key: 'solid', label: '辅食', value: `${solidCount}次` })
   }
   return items
 })
@@ -423,7 +428,7 @@ const isSimple = computed(() => props.variant === 'simple')
         <div
           v-if="todaySideStats.length"
           class="moment-card__side-stats"
-          aria-label="今日大小便体温吐奶"
+          aria-label="今日大小便体温吐奶辅食"
         >
           <span
             v-for="s in todaySideStats"

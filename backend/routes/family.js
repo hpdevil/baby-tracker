@@ -198,6 +198,15 @@ router.get('/doctor-export', (req, res) => {
     )
     .all(familyId, from, to)
 
+  const solidRows = db
+    .prepare(
+      `SELECT timestamp, food, amount, unit, texture, is_new, reaction, remark
+       FROM solid_records
+       WHERE family_id = ? AND date(timestamp) >= ? AND date(timestamp) <= ?
+       ORDER BY timestamp ASC`
+    )
+    .all(familyId, from, to)
+
   const diaperSummary = {
     total: diaperRows.length,
     pee: diaperRows.filter((d) => d.type === 'pee' || d.type === 'both').length,
@@ -228,6 +237,12 @@ router.get('/doctor-export', (req, res) => {
 
   const dietSummary = {
     count: dietRows.length,
+  }
+
+  const solidSummary = {
+    count: solidRows.length,
+    newCount: solidRows.filter((r) => r.is_new).length,
+    foods: [...new Set(solidRows.map((r) => r.food).filter(Boolean))],
   }
 
   const dayCount = Math.max(1, dayjs(to).diff(dayjs(from), 'day') + 1)
@@ -278,6 +293,14 @@ router.get('/doctor-export', (req, res) => {
           : `${spitSummary.count} 次，合计约 ${spitSummary.totalMl} ml。`,
     },
     {
+      id: 'solid',
+      title: '辅食',
+      text:
+        solidSummary.count === 0
+          ? '期间无辅食记录。'
+          : `${solidSummary.count} 次${solidSummary.newCount ? `，其中新食物 ${solidSummary.newCount} 次` : ''}：${solidSummary.foods.slice(0, 8).join('、')}${solidSummary.foods.length > 8 ? '…' : ''}。`,
+    },
+    {
       id: 'medicine',
       title: '用药',
       text:
@@ -303,6 +326,7 @@ router.get('/doctor-export', (req, res) => {
       diaper: diaperSummary,
       growth: { count: growth.length },
       spit: spitSummary,
+      solid: solidSummary,
       diet: dietSummary,
     },
     highlights,
@@ -319,6 +343,7 @@ router.get('/doctor-export', (req, res) => {
       material_normal: !!r.material_normal,
     })),
     diet: dietRows,
+    solid: solidRows.map((r) => ({ ...r, is_new: !!r.is_new })),
     diaper: diaperRows,
     diaperSummary,
   })

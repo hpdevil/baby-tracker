@@ -46,6 +46,11 @@
   --app-btn-spit-text: #6B3040;
   --app-btn-spit-active: #D4B8C0;
 
+  /* 辅食：暖杏 */
+  --app-btn-solid: #F3D7B0;
+  --app-btn-solid-text: #6A3E12;
+  --app-btn-solid-active: #E4C498;
+
   /* 右上角胶囊专用：小便沙黄 / 大便陶土 */
   --app-tone-pee: #EDE2CC;
   --app-tone-pee-text: #6B4E28;
@@ -107,6 +112,10 @@
   --app-btn-spit-text: #E0B8C4;
   --app-btn-spit-active: #2C1E22;
 
+  --app-btn-solid: #3A2E22;
+  --app-btn-solid-text: #F0C48A;
+  --app-btn-solid-active: #2E241A;
+
   --app-tone-pee: #3A3224;
   --app-tone-pee-text: #E0C8A0;
   --app-tone-poop: #3A2A1E;
@@ -164,6 +173,10 @@
   --app-btn-spit: #242426;
   --app-btn-spit-text: #E0B8C4;
   --app-btn-spit-active: #2E2E32;
+
+  --app-btn-solid: #242426;
+  --app-btn-solid-text: #E8D48B;
+  --app-btn-solid-active: #2E2E32;
 
   --app-tone-pee: #2A261C;
   --app-tone-pee-text: #D4C09A;
@@ -226,6 +239,10 @@
   --app-btn-spit-text: #B05070;
   --app-btn-spit-active: #E8B8C8;
 
+  --app-btn-solid: #FFE4B8;
+  --app-btn-solid-text: #A06010;
+  --app-btn-solid-active: #F0D0A0;
+
   --app-tone-pee: #FFF0C8;
   --app-tone-pee-text: #8A6200;
   --app-tone-poop: #FFE0A0;
@@ -275,6 +292,9 @@
   --color-btn-spit: var(--app-btn-spit);
   --color-btn-spit-text: var(--app-btn-spit-text);
   --color-btn-spit-active: var(--app-btn-spit-active);
+  --color-btn-solid: var(--app-btn-solid);
+  --color-btn-solid-text: var(--app-btn-solid-text);
+  --color-btn-solid-active: var(--app-btn-solid-active);
 
   --color-status-safe: var(--app-status-safe);
   --color-status-safe-bg: var(--app-status-safe-bg);
@@ -1775,6 +1795,12 @@ button {
 }
 .btn-action--spit:active { background: var(--app-btn-spit-active); }
 
+.btn-action--solid {
+  color: var(--app-btn-solid-text);
+  background: var(--app-btn-solid);
+}
+.btn-action--solid:active { background: var(--app-btn-solid-active); }
+
 .type-dot {
   width: 2px;
   height: 100%;
@@ -1791,6 +1817,7 @@ button {
 .type-dot--pumping { background: var(--app-btn-pump-text); }
 .type-dot--medicine { background: var(--app-btn-med-text); }
 .type-dot--spit { background: var(--app-btn-spit-text); }
+.type-dot--solid { background: var(--app-btn-solid-text); }
 
 .timeline-item--clickable {
   cursor: pointer;
@@ -2429,7 +2456,8 @@ button {
 :root.theme-black .btn-action--temp,
 :root.theme-black .btn-action--pump,
 :root.theme-black .btn-action--med,
-:root.theme-black .btn-action--spit {
+:root.theme-black .btn-action--spit,
+:root.theme-black .btn-action--solid {
   background: #242426;
 }
 :root.theme-black .btn-action--milk:active,
@@ -2438,7 +2466,8 @@ button {
 :root.theme-black .btn-action--temp:active,
 :root.theme-black .btn-action--pump:active,
 :root.theme-black .btn-action--med:active,
-:root.theme-black .btn-action--spit:active {
+:root.theme-black .btn-action--spit:active,
+:root.theme-black .btn-action--solid:active {
   background: #2e2e32;
 }
 
@@ -2723,7 +2752,8 @@ button {
 :root.theme-dora .btn-action--temp,
 :root.theme-dora .btn-action--pump,
 :root.theme-dora .btn-action--med,
-:root.theme-dora .btn-action--spit {
+:root.theme-dora .btn-action--spit,
+:root.theme-dora .btn-action--solid {
   border-width: 2px;
   border-style: solid;
   border-color: color-mix(in srgb, currentColor 22%, transparent);

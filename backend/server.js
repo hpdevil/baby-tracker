@@ -33,6 +33,7 @@ import awakeRoutes from './routes/awake.js'
 import insightsRoutes from './routes/insights.js'
 import photosRoutes from './routes/photos.js'
 import spitRoutes from './routes/spit.js'
+import solidsRoutes from './routes/solids.js'
 import dietRoutes from './routes/diet.js'
 import allergyPlanRoutes from './routes/allergyPlan.js'
 import vaccineRoutes from './routes/vaccines.js'
@@ -92,6 +93,7 @@ app.use('/api/awake', awakeRoutes)
 app.use('/api/insights', insightsRoutes)
 app.use('/api/photos', photosRoutes)
 app.use('/api/spit', spitRoutes)
+app.use('/api/solids', solidsRoutes)
 app.use('/api/diet', dietRoutes)
 app.use('/api/allergy-plan', allergyPlanRoutes)
 app.use('/api/vaccines', vaccineRoutes)

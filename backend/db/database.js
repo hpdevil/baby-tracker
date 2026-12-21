@@ -299,7 +299,24 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_photos_family_date ON photos(family_id, photo_date DESC, id DESC);
   CREATE INDEX IF NOT EXISTS idx_photo_likes_day ON photo_day_likes(family_id, photo_date);
   CREATE INDEX IF NOT EXISTS idx_photo_comments_day ON photo_day_comments(family_id, photo_date, id);
+  CREATE TABLE IF NOT EXISTS solid_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    food TEXT NOT NULL,
+    amount REAL,
+    unit TEXT,
+    texture TEXT,
+    is_new INTEGER NOT NULL DEFAULT 0,
+    reaction TEXT,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_spit_family_ts ON spit_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_solid_family_ts ON solid_records(family_id, timestamp DESC);
+  CREATE INDEX IF NOT EXISTS idx_solid_family_food ON solid_records(family_id, food);
   CREATE INDEX IF NOT EXISTS idx_diet_family_ts ON diet_records(family_id, timestamp DESC);
   CREATE INDEX IF NOT EXISTS idx_diet_family_food ON diet_records(family_id, food);
   CREATE INDEX IF NOT EXISTS idx_vaccine_family_key ON vaccine_records(family_id, vaccine_key);
@@ -474,6 +491,7 @@ function migrateMojibakeMemberRoles(db) {
     'growth_records',
     'awake_records',
     'spit_records',
+    'solid_records',
     'diet_records',
     'vaccine_records',
     'photos',

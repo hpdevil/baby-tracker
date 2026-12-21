@@ -8,7 +8,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['feeding', 'diaper', 'spit', 'sleep-toggle', 'temperature', 'pumping', 'medicine'])
+const emit = defineEmits(['feeding', 'diaper', 'spit', 'solid', 'sleep-toggle', 'temperature', 'pumping', 'medicine'])
 
 const sleepLabel = computed(() => {
   if (props.canUndo) return '撤销'
@@ -28,6 +28,7 @@ const primary = computed(() => [
 ])
 
 const secondary = [
+  { key: 'solid', label: '辅食', emit: 'solid', class: 'btn-action--solid' },
   { key: 'spit', label: '吐奶', emit: 'spit', class: 'btn-action--spit' },
   { key: 'temperature', label: '体温', emit: 'temperature', class: 'btn-action--temp' },
   { key: 'medicine', label: '临时用药', emit: 'medicine', class: 'btn-action--med' },
@@ -55,7 +56,7 @@ function onAction(a) {
       </button>
     </div>
 
-    <div class="quick-actions quick-actions--3">
+    <div class="quick-actions">
       <button
         v-for="a in secondary"
         :key="a.key"

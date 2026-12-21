@@ -12,6 +12,7 @@ import MomentCard from '../components/MomentCard.vue'
 import FeedingForm from '../components/FeedingForm.vue'
 import DiaperForm from '../components/DiaperForm.vue'
 import SpitForm from '../components/SpitForm.vue'
+import SolidForm from '../components/SolidForm.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -20,6 +21,7 @@ const { status, setLastFeeding } = useFeedingStatus()
 const showFeeding = ref(false)
 const showDiaper = ref(false)
 const showSpit = ref(false)
+const showSolid = ref(false)
 
 const {
   loading,
@@ -61,7 +63,7 @@ const sleepTileHint = computed(() => {
   return activeSleep.value ? '结束这段睡眠并记清醒' : '一键开始睡觉计时'
 })
 
-const formOpen = computed(() => showFeeding.value || showDiaper.value || showSpit.value)
+const formOpen = computed(() => showFeeding.value || showDiaper.value || showSpit.value || showSolid.value)
 
 useFamilySync(() => refresh({ silent: true }), { paused: formOpen })
 
@@ -135,6 +137,10 @@ onMounted(() => refresh({ force: true }))
         <span class="simple-tile__label">吐奶</span>
         <span class="simple-tile__hint">记录吐出量</span>
       </button>
+      <button type="button" class="simple-tile btn-action btn-action--solid" @click="showSolid = true">
+        <span class="simple-tile__label">辅食</span>
+        <span class="simple-tile__hint">泥 / 碎 / 新食物</span>
+      </button>
     </div>
 
     <div class="simple-footer">
@@ -149,6 +155,7 @@ onMounted(() => refresh({ force: true }))
     <FeedingForm v-model:show="showFeeding" simple @saved="onNightSaved" />
     <DiaperForm v-model:show="showDiaper" @saved="onNightSaved" />
     <SpitForm v-model:show="showSpit" @saved="onNightSaved" />
+    <SolidForm v-model:show="showSolid" @saved="onNightSaved" />
   </div>
 </template>
 

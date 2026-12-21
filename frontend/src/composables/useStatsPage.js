@@ -49,6 +49,7 @@ export function useStatsPage() {
   const diaper = ref({ data: [] })
   const sleep = ref({ data: [], reference: null })
   const spit = ref({ data: [] })
+  const solids = ref({ data: [] })
   const temperature = ref({ data: [], reference: TEMP_REF })
   const pumping = ref({ data: [], totals: null })
   const growth = ref({
@@ -232,6 +233,9 @@ export function useStatsPage() {
         spit: '#E0B8C4',
         spitFill: 'rgba(224, 184, 196, 0.16)',
         spitCount: '#FF8A7A',
+        solid: '#E8C48A',
+        solidFill: 'rgba(232, 196, 138, 0.18)',
+        solidNew: '#C4785A',
         temp: '#FF9F7A',
         ref: 'rgba(232, 212, 139, 0.28)',
         tick: '#8E8E93',
@@ -255,6 +259,9 @@ export function useStatsPage() {
         spit: '#F8AAC0',
         spitFill: 'rgba(248, 170, 192, 0.2)',
         spitCount: '#E61737',
+        solid: '#FED037',
+        solidFill: 'rgba(254, 208, 55, 0.22)',
+        solidNew: '#E61737',
         temp: '#E61737',
         ref: 'rgba(1, 111, 173, 0.28)',
         tick: '#5A7A8A',
@@ -278,6 +285,9 @@ export function useStatsPage() {
       spit: dark ? '#E8C0A8' : '#8B4518',
       spitFill: dark ? 'rgba(232, 192, 168, 0.2)' : 'rgba(139, 69, 24, 0.15)',
       spitCount: dark ? '#F0A898' : '#B84A28',
+      solid: dark ? '#F0C48A' : '#8A5A20',
+      solidFill: dark ? 'rgba(240, 196, 138, 0.18)' : 'rgba(138, 90, 32, 0.14)',
+      solidNew: dark ? '#E8A070' : '#B85C38',
       temp: dark ? '#F0A898' : '#B84A28',
       ref: dark ? 'rgba(237, 228, 218, 0.35)' : 'rgba(90, 70, 50, 0.25)',
       tick: dark ? '#A39E98' : '#6B6560',
@@ -805,6 +815,63 @@ export function useStatsPage() {
     return Math.round((d.reduce((s, x) => s + x.totalMl, 0) / d.length) * 10) / 10
   })
 
+  const solidsChart = computed(() => {
+    const labels = solids.value.data.map((d) => d.label)
+    const n = labels.length
+    return {
+      labels,
+      datasets: [
+        {
+          label: '辅食次数',
+          data: solids.value.data.map((d) => d.count),
+          borderColor: chartColors.value.solid,
+          backgroundColor: chartColors.value.solidFill,
+          fill: true,
+          tension: 0.3,
+          pointBackgroundColor: chartColors.value.solid,
+          ...lineMarkStyle(n),
+        },
+        {
+          label: '新食物',
+          data: solids.value.data.map((d) => d.newCount),
+          borderColor: chartColors.value.solidNew,
+          backgroundColor: 'transparent',
+          fill: false,
+          tension: 0.3,
+          borderDash: [4, 3],
+          ...lineMarkStyle(n, { secondary: true }),
+        },
+      ],
+    }
+  })
+
+  const solidsChartOptions = computed(() => {
+    const base = axisOptionsForCount(solids.value.data.length)
+    return {
+      ...base,
+      plugins: {
+        ...base.plugins,
+        legend: {
+          display: true,
+          labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
+        },
+      },
+      scales: {
+        ...base.scales,
+        y: {
+          ...base.scales.y,
+          ticks: { ...base.scales.y.ticks, stepSize: 1 },
+        },
+      },
+    }
+  })
+
+  const avgSolidMeals = computed(() => {
+    const d = solids.value.data.filter((x) => x.count > 0)
+    if (!d.length) return 0
+    return Math.round((d.reduce((s, x) => s + x.count, 0) / d.length) * 10) / 10
+  })
+
   function saneTemp(v) {
     const n = Number(v)
     return Number.isFinite(n) && n >= 34 && n <= 42 ? n : null
@@ -1036,8 +1103,9 @@ export function useStatsPage() {
       statsApi.pumping(params),
       statsApi.growth(params),
       statsApi.spit(params),
+      statsApi.solids(params),
     ])
-      .then(([d, s, t, p, g, sp]) => {
+      .then(([d, s, t, p, g, sp, so]) => {
         diaper.value = {
           data: trimLeading(d.data.data, (row) => !(row.total > 0 || row.pee > 0 || row.poop > 0)),
         }
@@ -1066,6 +1134,9 @@ export function useStatsPage() {
         }
         spit.value = {
           data: trimLeading(sp.data.data, (row) => !(row.count > 0 || row.totalMl > 0)),
+        }
+        solids.value = {
+          data: trimLeading(so.data.data, (row) => !(row.count > 0 || row.newCount > 0)),
         }
         chartsReady.value = true
       })
@@ -1136,6 +1207,7 @@ export function useStatsPage() {
     diaper,
     sleep,
     spit,
+    solids,
     temperature,
     pumping,
     growth,
@@ -1189,6 +1261,9 @@ export function useStatsPage() {
     spitChart,
     spitChartOptions,
     avgSpitMl,
+    solidsChart,
+    solidsChartOptions,
+    avgSolidMeals,
     saneTemp,
     saneWeight,
     saneHeight,

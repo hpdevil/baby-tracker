@@ -18,6 +18,7 @@ import FeedingForm from '../components/FeedingForm.vue'
 import DiaperForm from '../components/DiaperForm.vue'
 import SleepForm from '../components/SleepForm.vue'
 import SpitForm from '../components/SpitForm.vue'
+import SolidForm from '../components/SolidForm.vue'
 import TemperatureForm from '../components/TemperatureForm.vue'
 import PumpForm from '../components/PumpForm.vue'
 import MedicineForm from '../components/MedicineForm.vue'
@@ -43,6 +44,7 @@ const showDiaperForm = ref(false)
 const showSleepForm = ref(false)
 const sleepFormMode = ref('timer')
 const showSpitForm = ref(false)
+const showSolidForm = ref(false)
 const showTempForm = ref(false)
 const showPumpForm = ref(false)
 const showMedicineForm = ref(false)
@@ -153,6 +155,7 @@ function anyRecordSheetOpen() {
     showDiaperForm.value ||
     showSleepForm.value ||
     showSpitForm.value ||
+    showSolidForm.value ||
     showTempForm.value ||
     showPumpForm.value ||
     showMedicineForm.value
@@ -167,6 +170,7 @@ function openCreate(type) {
   if (type === 'diaper') showDiaperForm.value = true
   if (type === 'sleep') openSleepForm('timer')
   if (type === 'spit') showSpitForm.value = true
+  if (type === 'solid') showSolidForm.value = true
   if (type === 'temperature') showTempForm.value = true
   if (type === 'pumping') showPumpForm.value = true
   if (type === 'medicine') showMedicineForm.value = true
@@ -187,6 +191,7 @@ async function onEdit(item) {
   else if (item.record_type === 'pumping') showPumpForm.value = true
   else if (item.record_type === 'medicine') showMedicineForm.value = true
   else if (item.record_type === 'spit') showSpitForm.value = true
+  else if (item.record_type === 'solid') showSolidForm.value = true
   else if (item.record_type === 'sleep') {
     sleepFormMode.value = 'manual'
     showSleepForm.value = true
@@ -210,6 +215,7 @@ function closeAllForms() {
   showDiaperForm.value = false
   showSleepForm.value = false
   showSpitForm.value = false
+  showSolidForm.value = false
   showTempForm.value = false
   showPumpForm.value = false
   showMedicineForm.value = false
@@ -261,7 +267,7 @@ watch(viewDate, () => {
 })
 
 watch(
-  [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm, showSpitForm, showSleepForm],
+  [showFeedingForm, showDiaperForm, showTempForm, showPumpForm, showMedicineForm, showSpitForm, showSolidForm, showSleepForm],
   async () => {
     if (anyRecordSheetOpen()) return
     // 等关层与提交收尾完成后再清，避免第一次保存读到空的 editId
@@ -387,6 +393,7 @@ onBeforeUnmount(() => {
           @feeding="openCreate('feeding')"
           @diaper="openCreate('diaper')"
           @spit="openCreate('spit')"
+          @solid="openCreate('solid')"
           @sleep-toggle="onSleepOrAwake"
           @temperature="openCreate('temperature')"
           @pumping="openCreate('pumping')"
@@ -429,6 +436,12 @@ onBeforeUnmount(() => {
       v-model:show="showSpitForm"
       :edit-id="editLock?.type === 'spit' ? editLock.id : null"
       :edit-record="editRecord?.record_type === 'spit' ? editRecord : null"
+      @saved="onRecordSaved"
+    />
+    <SolidForm
+      v-model:show="showSolidForm"
+      :edit-id="editLock?.type === 'solid' ? editLock.id : null"
+      :edit-record="editRecord?.record_type === 'solid' ? editRecord : null"
       @saved="onRecordSaved"
     />
     <TemperatureForm

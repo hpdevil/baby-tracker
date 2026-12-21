@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth'
 import { vaccinesApi } from '../api'
 import {
   getFeedingGuidance,
+  getSolidGuidance,
   getSleepGuidance,
   getTempGuidance,
   getDiaperGuidance,
@@ -64,6 +65,7 @@ export function useTipsPage() {
 
   const refCards = computed(() => {
     const feeding = getFeedingGuidance(ageDays.value)
+    const solid = getSolidGuidance(ageDays.value)
     const sleep = getSleepGuidance(ageDays.value)
     const temp = getTempGuidance()
     const diaper = getDiaperGuidance(ageDays.value)
@@ -82,6 +84,13 @@ export function useTipsPage() {
           `日总量参考：${feeding.dailyMlMin}–${feeding.dailyMlMax} ml`,
           feeding.detail,
         ],
+      },
+      {
+        key: 'solid',
+        title: '辅食起步',
+        summary: solid.hint,
+        source: 'WHO 辅食 · 家庭备忘',
+        bullets: [...solid.points, solid.detail],
       },
       {
         key: 'sleep',

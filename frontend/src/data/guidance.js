@@ -140,6 +140,36 @@ export function resolveDailyFeedTarget(ageDays, weightKg, options = {}) {
   }
 }
 
+/** 辅食起步短说明（家庭参考，满 6 月前后） */
+export function getSolidGuidance(ageDays) {
+  const d = Math.max(0, Number(ageDays) || 0)
+  if (d < 180) {
+    return {
+      hint: '满 6 月前后再开始',
+      detail:
+        '世界卫生组织建议约满 6 个月、能坐稳并有兴趣时再加辅食。在此之前以奶为主。准备期可先了解铁强化米粉、一次一种、观察 2～3 天。',
+      points: [
+        '现在仍以奶为主',
+        '能独坐、对食物感兴趣后再开始',
+        '第一次只加一种，看大便和皮疹',
+        '蜂蜜、整颗坚果、未煮熟的蛋先不要给',
+      ],
+    }
+  }
+  return {
+    hint: '一次一种 · 从泥到碎',
+    detail:
+      '先加铁强化米粉或肉泥等含铁食物，质地从细泥到碎、再到手指食物。每次只引入一种新食物，观察约 2～3 天。奶仍是主要营养来源。出现明显皮疹、呕吐或精神差要停并咨询医生。',
+    points: [
+      '优先含铁食物（强化米粉、肉泥）',
+      '一次只试一种新食物',
+      '无异常再加下一种',
+      '奶量不要一下子停掉',
+      '1 岁前不给蜂蜜；整颗坚果、硬块食物容易呛到',
+    ],
+  }
+}
+
 /** 与 backend getSleepRef / recommendedSleepMinutesByAgeDays 对齐（AAP/NSF 24h 含小睡） */
 export function getSleepGuidance(ageDays) {
   const d = Math.max(0, Number(ageDays) || 0)

@@ -359,6 +359,33 @@ router.get('/spit', (req, res) => {
   res.json({ days, data })
 })
 
+router.get('/solids', (req, res) => {
+  const labels = resolveLabels(req)
+  const days = labels.length
+  const startDate = labels[0]
+
+  const rows = db
+    .prepare(
+      `SELECT date(timestamp) as d,
+              COUNT(*) as count,
+              SUM(CASE WHEN is_new = 1 THEN 1 ELSE 0 END) as new_count
+       FROM solid_records
+       WHERE family_id = ? AND date(timestamp) >= ?
+       GROUP BY date(timestamp)`
+    )
+    .all(req.family.id, startDate)
+
+  const map = Object.fromEntries(rows.map((r) => [r.d, r]))
+  const data = labels.map((d) => ({
+    date: d,
+    label: dayjs(d).format('M/D'),
+    count: map[d]?.count || 0,
+    newCount: map[d]?.new_count || 0,
+  }))
+
+  res.json({ days, data })
+})
+
 router.get('/growth', (req, res) => {
   const labels = resolveLabels(req, { defaultDays: 180 })
   const days = labels.length

@@ -136,6 +136,20 @@ export function buildDayPayload(family, day) {
       }
     })
 
+  const solids = db
+    .prepare(
+      `SELECT s.id, s.timestamp, s.food, s.amount, s.unit, s.texture, s.is_new, s.reaction, s.remark,
+              m.role as member_role, 'solid' as record_type
+       FROM solid_records s
+       LEFT JOIN members m ON s.member_id = m.id
+       WHERE s.family_id = ? AND date(s.timestamp) = ?`
+    )
+    .all(familyId, day)
+    .map((r) => {
+      const row = withMemberRole(r)
+      return { ...row, is_new: !!row.is_new }
+    })
+
   const timeline = [
     ...feedings,
     ...diapers,
@@ -145,6 +159,7 @@ export function buildDayPayload(family, day) {
     ...medicines,
     ...awakes,
     ...spits,
+    ...solids,
   ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
 
   let feedingMeasuredMl = 0
@@ -228,6 +243,8 @@ export function buildDayPayload(family, day) {
       awakeCount: awakes.length,
       spitCount,
       spitTotalMl,
+      solidCount: solids.length,
+      solidNewCount: solids.filter((s) => s.is_new).length,
       lastSpitAt: lastSpit?.timestamp ?? null,
       lastSpitAmount: lastSpit?.amount ?? null,
       lastFeedingAt: lastFeeding?.timestamp ?? null,

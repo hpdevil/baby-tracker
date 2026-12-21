@@ -13,6 +13,7 @@ export const RECORD_TABLES = {
   growth: 'growth_records',
   awake: 'awake_records',
   spit: 'spit_records',
+  solid: 'solid_records',
   diet: 'diet_records',
   vaccine: 'vaccine_records',
 }

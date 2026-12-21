@@ -2,7 +2,8 @@
 import { ref, computed, watch } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import dayjs from 'dayjs'
-import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi, spitApi } from '../api'
+import { feedingApi, diaperApi, sleepApi, temperatureApi, pumpingApi, medicineApi, awakeApi, spitApi, solidsApi } from '../api'
+import { SOLID_REACTION_LABELS, SOLID_TEXTURE_LABELS } from '../lib/solids'
 import { TYPE_LABELS } from '../composables/useFeedingStatus'
 import { formatHydrolyzedRegionShort } from '../lib/feedingTypes'
 import { SLEEP_POSITIONS } from '../data/guidance'
@@ -73,9 +74,10 @@ const removeApi = {
   medicine: medicineApi.remove,
   awake: awakeApi.remove,
   spit: spitApi.remove,
+  solid: solidsApi.remove,
 }
 
-const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine', 'spit', 'sleep'])
+const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine', 'spit', 'solid', 'sleep'])
 
 function roleBadge(role) {
   const raw = String(role || '').trim()
@@ -229,6 +231,24 @@ function formatItem(item) {
   }
   if (item.record_type === 'awake') {
     return { type: 'awake', title: '醒了', remark, time: item.timestamp }
+  }
+  if (item.record_type === 'solid') {
+    const amount =
+      item.amount != null && item.amount !== '' ? `${item.amount}${item.unit || ''}` : ''
+    const extra = [
+      item.is_new ? '新' : null,
+      SOLID_TEXTURE_LABELS[item.texture] || null,
+      amount || null,
+      item.reaction && item.reaction !== 'none' ? SOLID_REACTION_LABELS[item.reaction] : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return {
+      type: 'solid',
+      title: `辅食 · ${item.food || '未填'}${extra ? ' · ' + extra : ''}`,
+      remark,
+      time: item.timestamp,
+    }
   }
   if (item.record_type === 'spit') {
     const modes = [
