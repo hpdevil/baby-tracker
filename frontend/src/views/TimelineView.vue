@@ -696,7 +696,7 @@ load()
 .tl-fab {
   position: fixed;
   right: max(1.1rem, calc((100vw - var(--app-shell-max)) / 2 + 1.1rem));
-  bottom: 5.4rem;
+  bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px));
   width: 3.35rem;
   height: 3.35rem;
   border-radius: 999px;

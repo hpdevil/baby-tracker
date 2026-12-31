@@ -95,11 +95,11 @@ onMounted(() => refresh({ force: true }))
       </div>
     </header>
 
-    <div v-if="loadError && !loading" class="px-4 mb-2">
+    <div v-if="loadError && !loading" class="simple-status simple-status--error">
       <p class="text-xs font-bold text-status-alert">暂时连不上服务器，显示可能不是最新</p>
     </div>
 
-    <div v-if="!loading" class="px-4 mb-3">
+    <div v-if="!loading" class="simple-status">
       <MomentCard
         variant="simple"
         :status="status"
@@ -160,95 +160,169 @@ onMounted(() => refresh({ force: true }))
 </template>
 
 <style scoped>
+.simple-page {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.simple-page::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .simple-header {
-  padding: 1.75rem 1.25rem 0.75rem;
+  padding: 1.45rem 1.15rem 1.05rem;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--app-tea) 70%, var(--app-bg)) 0%,
+    var(--app-bg) 72%
+  );
 }
 .simple-header__eyebrow {
-  font-size: 0.875rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--app-muted);
   letter-spacing: 0.08em;
 }
 .simple-header__name {
-  margin-top: 0.35rem;
-  font-size: 1.75rem;
-  font-weight: 800;
+  margin-top: 0.28rem;
+  font-size: 1.375rem;
+  font-weight: 600;
   color: var(--app-cocoa);
   letter-spacing: -0.02em;
 }
 .simple-header__meta {
-  margin-top: 0.35rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--app-cocoa-secondary);
+  margin-top: 0.28rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--app-hint);
+}
+.simple-status {
+  padding: 0 1.15rem 0.85rem;
+}
+.simple-status--error {
+  padding-bottom: 0.35rem;
 }
 .simple-sleep-hint {
-  margin: 0.5rem 0 0;
-  font-size: 0.8125rem;
-  font-weight: 700;
+  margin: 0.55rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--app-btn-sleep-text);
   text-align: center;
+}
+.simple-page :deep(.moment-card) {
+  border-radius: var(--app-radius-card);
+  box-shadow: var(--app-elev);
 }
 .simple-actions {
   display: flex;
   flex-direction: column;
-  gap: 0.875rem;
-  padding: 0.5rem 1rem 1rem;
+  gap: 0.75rem;
+  padding: 0.35rem 1.15rem 1rem;
 }
 .simple-tile {
-  min-height: 5.5rem;
-  border-radius: 1.5rem;
+  min-height: 5.35rem;
+  border-radius: var(--app-radius-card);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  padding: 1.25rem 1.35rem;
+  padding: 1.15rem 1.25rem;
   text-align: left;
-  box-shadow: 0 2px 14px var(--app-shadow);
+  border: 1px solid color-mix(in srgb, var(--app-border) 55%, transparent);
+  box-shadow: var(--app-elev);
+  transition: transform var(--app-press), filter var(--app-press), background-color var(--app-press);
 }
 .simple-tile:disabled {
   opacity: 0.65;
 }
+.simple-tile:active:not(:disabled) {
+  transform: scale(0.98);
+  filter: brightness(0.98);
+}
+:global(:root.dark) .simple-tile:active:not(:disabled) {
+  filter: brightness(1.1);
+}
 .simple-tile__label {
-  font-size: 2rem;
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 650;
   line-height: 1.15;
-  letter-spacing: 0.04em;
+  letter-spacing: -0.02em;
 }
 .simple-tile__hint {
-  margin-top: 0.35rem;
-  font-size: 1rem;
-  font-weight: 600;
-  opacity: 0.78;
+  margin-top: 0.28rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: currentColor;
+  opacity: 0.72;
 }
 .simple-footer {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
-  padding: 0.5rem 1.25rem 2.5rem;
-  padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+  gap: 0.75rem;
+  padding: 0.5rem 1.15rem calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--app-bg) 88%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 42%, transparent);
+  box-shadow: 0 -12px 28px color-mix(in srgb, var(--app-shadow) 70%, transparent);
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
 }
 .simple-footer__secondary,
 .simple-footer__home {
   width: 100%;
-  padding: 1rem;
-  font-size: 1.0625rem;
-  font-weight: 800;
-  border-radius: 999px;
+  height: 2.85rem;
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  border-radius: var(--app-radius-btn);
+  transition: transform var(--app-press), filter var(--app-press);
 }
 .simple-footer__secondary {
   color: var(--app-cocoa);
-  background: color-mix(in srgb, var(--app-surface) 88%, var(--app-tea));
+  background: var(--app-surface-soft);
   border: 1px solid var(--app-border);
+}
+.simple-footer__home {
+  color: var(--app-on-primary);
+  background: var(--app-primary);
+  border: none;
 }
 .simple-footer__secondary:active,
 .simple-footer__home:active {
-  filter: brightness(0.94);
+  transform: scale(0.98);
+  filter: brightness(0.98);
 }
-.simple-footer__home {
-  color: var(--app-btn-milk-text);
-  background: color-mix(in srgb, var(--app-btn-milk) 45%, var(--app-surface));
-  border: 1px solid color-mix(in srgb, var(--app-btn-milk-text) 18%, transparent);
+@media (max-width: 430px) {
+  .simple-header {
+    padding: 1.25rem 1rem 1rem;
+  }
+  .simple-status,
+  .simple-actions {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .simple-footer {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+@media (min-width: 744px) {
+  .simple-header {
+    padding: 1.7rem 1.75rem 1.3rem;
+  }
+  .simple-status {
+    padding-left: 1.75rem;
+    padding-right: 1.75rem;
+  }
+  .simple-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding: 0.5rem 1.75rem 1.15rem;
+  }
+  .simple-footer {
+    padding-left: 1.75rem;
+    padding-right: 1.75rem;
+  }
 }
 :deep(.van-loading__spinner) { color: var(--app-cocoa); }
 </style>

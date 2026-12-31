@@ -80,23 +80,7 @@ const removeApi = {
 const editableTypes = new Set(['feeding', 'diaper', 'temperature', 'pumping', 'medicine', 'spit', 'solid', 'sleep'])
 
 function roleBadge(role) {
-  const raw = String(role || '').trim()
-  if (!raw) return ''
-  const map = {
-    妈妈: '妈',
-    爸爸: '爸',
-    奶奶: '奶',
-    爷爷: '爷',
-    外公: '公',
-    外婆: '婆',
-    姥姥: '婆',
-    姥爷: '公',
-    月嫂: '嫂',
-    保姆: '嫂',
-    其他: '家',
-  }
-  if (map[raw]) return map[raw]
-  return raw.length <= 2 ? raw : raw.slice(0, 1)
+  return String(role || '').trim()
 }
 
 function shiftDay(delta) {

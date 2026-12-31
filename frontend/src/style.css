@@ -79,63 +79,67 @@
 }
 
 :root.dark {
-  --app-bg: #111113;
-  --app-surface: #1C1C1E;
-  --app-tea: #2C2C2E;
-  --app-tea-dark: #1C1C1E;
-  --app-cocoa: #F5F5F7;
-  --app-cocoa-secondary: #D2D2D7;
-  --app-muted: #98989D;
-  --app-border: #3A3A3C;
+  --app-bg: #161412;
+  --app-surface: #211E1B;
+  --app-surface-soft: #2A2622;
+  --app-tea: #25221F;
+  --app-tea-dark: #1C1916;
+  --app-cocoa: #F3EEE8;
+  --app-cocoa-secondary: #B5ADA4;
+  --app-muted: #A89F96;
+  --app-hint: #7A736C;
+  --app-border: #3A3530;
 
-  --app-primary: #F5F5F7;
-  --app-on-primary: #1D1D1F;
+  --app-primary: #E8E0D6;
+  --app-on-primary: #1C1916;
 
-  --app-btn-milk: #1A2C24;
-  --app-btn-milk-text: #A8D4C4;
-  --app-btn-milk-active: #14241E;
+  --app-btn-milk: #24302A;
+  --app-btn-milk-text: #A8C4B4;
+  --app-btn-milk-active: #1C2621;
 
-  --app-btn-diaper: #2A261F;
-  --app-btn-diaper-text: #E8C8A0;
-  --app-btn-diaper-active: #221E18;
+  --app-btn-diaper: #2C2823;
+  --app-btn-diaper-text: #D4C0A8;
+  --app-btn-diaper-active: #24201C;
 
-  --app-btn-sleep: #1A2430;
-  --app-btn-sleep-text: #A0B8D4;
-  --app-btn-sleep-active: #141C26;
+  --app-btn-sleep: #222830;
+  --app-btn-sleep-text: #A8B8C8;
+  --app-btn-sleep-active: #1A2028;
 
-  --app-btn-temp: #2C201C;
-  --app-btn-temp-text: #F0B8A8;
-  --app-btn-temp-active: #241A16;
+  --app-btn-temp: #2C2422;
+  --app-btn-temp-text: #E0B8A8;
+  --app-btn-temp-active: #241C1A;
 
-  --app-btn-pump: #22281C;
-  --app-btn-pump-text: #C5DD9A;
-  --app-btn-pump-active: #1A2016;
+  --app-btn-pump: #262A22;
+  --app-btn-pump-text: #B8C4A8;
+  --app-btn-pump-active: #1E221A;
 
-  --app-btn-med: #28222C;
-  --app-btn-med-text: #E0C0E8;
-  --app-btn-med-active: #201A24;
+  --app-btn-med: #2A242A;
+  --app-btn-med-text: #D0B8C8;
+  --app-btn-med-active: #221C22;
 
-  --app-btn-spit: #2C2024;
-  --app-btn-spit-text: #E0B8C4;
+  --app-btn-spit: #2C2226;
+  --app-btn-spit-text: #D8B0B8;
   --app-btn-spit-active: #241A1E;
 
-  --app-btn-solid: #2C261E;
-  --app-btn-solid-text: #F0C48A;
+  --app-btn-solid: #2C2620;
+  --app-btn-solid-text: #E0C8A0;
   --app-btn-solid-active: #241E18;
 
-  --app-tone-pee: #2A261F;
-  --app-tone-pee-text: #E0C8A0;
-  --app-tone-poop: #2C241C;
-  --app-tone-poop-text: #E0B890;
+  --app-tone-pee: #2C2823;
+  --app-tone-pee-text: #D4C0A8;
+  --app-tone-poop: #2A241E;
+  --app-tone-poop-text: #C8B090;
 
-  --app-status-safe: #9BC4A4;
-  --app-status-safe-bg: #1E2A20;
-  --app-status-warn: #E0B888;
-  --app-status-warn-bg: #2C2418;
-  --app-status-alert: #E0A0A0;
-  --app-status-alert-bg: #2C1C1C;
+  --app-status-safe: #A8C4B4;
+  --app-status-safe-bg: #1E2A24;
+  --app-status-warn: #E0C8A0;
+  --app-status-warn-bg: #2C261C;
+  --app-status-alert: #D8B0B0;
+  --app-status-alert-bg: #2C201E;
 
-  --app-shadow: rgba(0, 0, 0, 0.36);
+  --app-shadow: rgba(0, 0, 0, 0.42);
+  --app-elev: 0 10px 28px rgba(0, 0, 0, 0.28);
+  --app-radius-card: 1.625rem;
   --app-tab-active: var(--app-cocoa);
 }
 
@@ -329,12 +333,31 @@ html, body {
   background-image: radial-gradient(rgba(90, 72, 50, 0.2) 0.45px, transparent 0.55px);
   background-size: 3px 3px;
 }
+:root.dark:not(.theme-black):not(.theme-dora) #app {
+  background-color: var(--app-bg);
+  background-image: radial-gradient(rgba(243, 238, 232, 0.055) 0.45px, transparent 0.55px);
+  background-size: 3px 3px;
+}
 
 /* 顶栏避让状态栏：统一加在 #app。
  * env 与 --safe-top-pad 取较大值（原生安卓会强制写入 pad）。 */
 :root {
   --safe-top-pad: 0px;
   --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-top-pad));
+}
+
+html,
+body,
+#app {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#app::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 #app {
@@ -356,8 +379,8 @@ html, body {
   width: 100%;
 }
 
-@media (min-width: 768px) { :root { --app-shell-max: 600px; } }
-@media (min-width: 1024px) { :root { --app-shell-max: 720px; } }
+@media (min-width: 744px) { :root { --app-shell-max: 680px; } }
+@media (min-width: 1024px) { :root { --app-shell-max: 740px; } }
 
 .app-shell {
   display: flex;
@@ -373,6 +396,14 @@ html, body {
 /* flex 子项默认可被内容撑开；不设 min-height:0 时 overflow 滚不动 */
 .app-shell > main {
   min-height: 0;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.app-shell > main::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Tabbar 放在居中 shell 内，覆盖 Vant 默认的全屏 fixed */
@@ -386,18 +417,39 @@ html, body {
   transform: none !important;
   flex-shrink: 0;
   z-index: 50;
+  height: auto !important;
+  min-height: 50px;
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+.app-shell .app-tabbar.van-tabbar::after {
+  display: none !important;
+  border: none !important;
 }
 
-:root:not(.theme-black):not(.theme-dora) .app-shell .app-tabbar.van-tabbar {
-  background: color-mix(in srgb, var(--app-surface) 82%, transparent) !important;
-  border-top: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
-  backdrop-filter: saturate(160%) blur(18px);
-  -webkit-backdrop-filter: saturate(160%) blur(18px);
+:root:not(.theme-black):not(.theme-dora):not(.dark) .app-shell .app-tabbar.van-tabbar {
+  background: rgba(246, 243, 238, 0.88) !important;
+  border-top: 1px solid rgba(180, 168, 154, 0.22) !important;
+  box-shadow: 0 -12px 28px rgba(80, 65, 45, 0.04);
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+}
+:root.dark:not(.theme-black):not(.theme-dora) .app-shell .app-tabbar.van-tabbar {
+  background: rgba(22, 20, 18, 0.88) !important;
+  border-top: 1px solid rgba(180, 168, 154, 0.16) !important;
+  box-shadow: 0 -12px 28px rgba(0, 0, 0, 0.28);
+  backdrop-filter: saturate(140%) blur(20px);
+  -webkit-backdrop-filter: saturate(140%) blur(20px);
 }
 :root:not(.theme-black):not(.theme-dora) .van-tabbar-item {
   position: relative;
-  color: #A89F96 !important;
   background: transparent !important;
+  background-color: transparent !important;
+}
+:root:not(.theme-black):not(.theme-dora):not(.dark) .van-tabbar-item {
+  color: #A89F96 !important;
+}
+:root.dark:not(.theme-black):not(.theme-dora) .van-tabbar-item {
+  color: #8A827A !important;
 }
 :root:not(.theme-black):not(.theme-dora) .van-tabbar-item .van-tabbar-item__text {
   font-weight: 500 !important;
@@ -406,25 +458,45 @@ html, body {
 :root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active .van-tabbar-item__text {
   color: var(--app-cocoa) !important;
   background: transparent !important;
+  background-color: transparent !important;
   font-weight: 600 !important;
 }
 :root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 0.32rem;
-  width: 0.28rem;
-  height: 0.28rem;
-  margin-left: -0.14rem;
-  border-radius: 999px;
-  background: var(--app-primary);
+  content: none !important;
+  display: none !important;
+}
+
+@media (max-width: 430px) {
+  :root:not(.theme-black):not(.theme-dora) .home-header {
+    padding: 1.25rem 1rem 1.05rem;
+  }
+  .app-shell .app-tabbar.van-tabbar {
+    min-height: 52px;
+  }
+}
+
+@media (min-width: 744px) {
+  .app-shell > main {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell .app-tabbar.van-tabbar {
+    min-height: 56px;
+  }
+  :root:not(.theme-black):not(.theme-dora) .home-header {
+    padding: 1.7rem 1.75rem 1.3rem;
+  }
 }
 
 /* 默认主题：低饱和暖灰、杂志感分层 */
 :root:not(.theme-black):not(.theme-dora) .home-header {
   padding: 1.45rem 1.15rem 1.15rem;
   border-radius: 0;
+}
+:root:not(.theme-black):not(.theme-dora):not(.dark) .home-header {
   background: linear-gradient(180deg, #F6F3EE 0%, var(--app-bg) 72%);
+}
+:root.dark:not(.theme-black):not(.theme-dora) .home-header {
+  background: linear-gradient(180deg, #1E1B18 0%, var(--app-bg) 72%);
 }
 :root:not(.theme-black):not(.theme-dora) .home-header__age-pre,
 :root:not(.theme-black):not(.theme-dora) .home-header__age-suf {
@@ -633,10 +705,20 @@ html, body {
 :root:not(.theme-black):not(.theme-dora) .moment-card__sleep-track {
   height: 0.4375rem;
   border: none;
+}
+:root:not(.theme-black):not(.theme-dora):not(.dark) .moment-card__feed-track,
+:root:not(.theme-black):not(.theme-dora):not(.dark) .moment-card__sleep-track {
   background: #E7E2DA;
 }
-:root:not(.theme-black):not(.theme-dora) .moment-card__feed-fill {
+:root.dark:not(.theme-black):not(.theme-dora) .moment-card__feed-track,
+:root.dark:not(.theme-black):not(.theme-dora) .moment-card__sleep-track {
+  background: #3A3530;
+}
+:root:not(.theme-black):not(.theme-dora):not(.dark) .moment-card__feed-fill {
   background: color-mix(in srgb, var(--app-btn-milk-text) 62%, #C8D5CC);
+}
+:root.dark:not(.theme-black):not(.theme-dora) .moment-card__feed-fill {
+  background: color-mix(in srgb, var(--app-btn-milk-text) 70%, #24302A);
 }
 :root:not(.theme-black):not(.theme-dora) .moment-card__feed-now {
   width: 0.5rem;
@@ -646,8 +728,11 @@ html, body {
   background: var(--app-cocoa);
   box-shadow: 0 0 0 2px var(--app-surface);
 }
-:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-band {
+:root:not(.theme-black):not(.theme-dora):not(.dark) .moment-card__sleep-band {
   background: color-mix(in srgb, var(--app-btn-sleep-text) 14%, #E8EEF3);
+}
+:root.dark:not(.theme-black):not(.theme-dora) .moment-card__sleep-band {
+  background: color-mix(in srgb, var(--app-btn-sleep-text) 18%, #222830);
 }
 :root:not(.theme-black):not(.theme-dora) .moment-card__sleep-fill {
   background: color-mix(in srgb, var(--app-btn-sleep-text) 72%, var(--app-btn-sleep));
@@ -695,12 +780,7 @@ html, body {
   letter-spacing: 0.02em;
 }
 :root:not(.theme-black):not(.theme-dora) .type-dot {
-  width: 0.38rem;
-  height: 0.38rem;
-  min-height: 0.38rem;
-  margin-top: 0.48rem;
-  border-radius: 999px;
-  align-self: flex-start;
+  display: none !important;
 }
 :root:not(.theme-black):not(.theme-dora) .timeline-list {
   background: var(--app-surface);
@@ -749,6 +829,11 @@ html, body {
 :root:not(.theme-black):not(.theme-dora) .home-body .card--soft {
   box-shadow: none;
 }
+:root.dark:not(.theme-black):not(.theme-dora) .quick-actions__btn:active,
+:root.dark:not(.theme-black):not(.theme-dora) .btn-action:active,
+:root.dark:not(.theme-black):not(.theme-dora) .home-body .card--soft .btn-action:active {
+  filter: brightness(1.1);
+}
 
 /* 首页统一内边距 */
 .home-body {
@@ -757,12 +842,15 @@ html, body {
   flex-direction: column;
   gap: 1rem;
 }
-@media (min-width: 768px) {
-  .home-body { padding: 0 1.5rem; gap: 1rem; }
+@media (max-width: 430px) {
+  .home-body { padding: 0 1rem; gap: 0.9rem; }
+}
+@media (min-width: 744px) {
+  .home-body { padding: 0 1.75rem; gap: 1.15rem; }
   .home-body-split {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 1rem;
+    gap: 1.15rem;
     align-items: start;
   }
 }
@@ -1915,13 +2003,13 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.05rem;
-  height: 1.05rem;
+  min-width: 1.7rem;
+  height: 1.2rem;
   margin-top: 0.08rem;
-  padding: 0 0.22rem;
+  padding: 0 0.38rem;
   border-radius: 999px;
-  font-size: 0.5625rem;
-  font-weight: 800;
+  font-size: 0.625rem;
+  font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1;
   color: var(--app-cocoa-secondary);
@@ -2157,12 +2245,7 @@ button {
 .btn-action--solid:active { background: var(--app-btn-solid-active); }
 
 .type-dot {
-  width: 2px;
-  height: 100%;
-  min-height: 1.35rem;
-  margin-top: 0.15rem;
-  border-radius: 2px;
-  flex-shrink: 0;
+  display: none;
 }
 .type-dot--feeding { background: var(--app-btn-milk-text); }
 .type-dot--diaper { background: var(--app-btn-diaper-text); }
@@ -2735,8 +2818,8 @@ button {
 
 :root.dark .van-picker__mask {
   background-image:
-    linear-gradient(180deg, rgba(38, 35, 32, 0.92), rgba(38, 35, 32, 0.4)),
-    linear-gradient(0deg, rgba(38, 35, 32, 0.92), rgba(38, 35, 32, 0.4)) !important;
+    linear-gradient(180deg, rgba(33, 30, 27, 0.94), rgba(33, 30, 27, 0.42)),
+    linear-gradient(0deg, rgba(33, 30, 27, 0.94), rgba(33, 30, 27, 0.42)) !important;
 }
 
 :root.theme-black .van-picker__mask {

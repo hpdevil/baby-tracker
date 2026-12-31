@@ -17,9 +17,12 @@ onMounted(() => {
 
 <style>
 .van-tabbar {
-  background: color-mix(in srgb, var(--app-surface) 95%, transparent) !important;
-  backdrop-filter: blur(16px);
-  border-top: 1px solid var(--app-border) !important;
+  background: color-mix(in srgb, var(--app-bg) 88%, transparent) !important;
+  backdrop-filter: saturate(160%) blur(20px);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 42%, transparent) !important;
+  box-shadow: 0 -12px 28px color-mix(in srgb, var(--app-shadow) 70%, transparent);
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
 }
 .van-tabbar-item {
   color: var(--app-muted) !important;

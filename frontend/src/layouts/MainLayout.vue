@@ -76,7 +76,7 @@ function onTabChange(index) {
 <template>
   <div class="app-shell bg-warm">
     <AppUpdateBanner />
-    <main ref="mainRef" class="flex-1 overflow-y-auto overflow-x-hidden">
+    <main ref="mainRef" class="flex-1 overflow-y-auto overflow-x-hidden app-main">
       <RouterView />
     </main>
     <van-tabbar

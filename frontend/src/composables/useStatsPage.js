@@ -274,29 +274,29 @@ export function useStatsPage() {
     }
     const dark = theme.isDark
     return {
-      milk: dark ? '#8EC4B8' : '#5A7A62',
-      milkFill: dark ? 'rgba(142, 196, 184, 0.12)' : 'rgba(90, 122, 98, 0.12)',
-      sleep: dark ? '#A8C4E0' : '#4A5C6A',
-      sleepFill: dark ? 'rgba(168, 196, 224, 0.12)' : 'rgba(74, 92, 106, 0.1)',
-      diaper: dark ? '#E8B090' : '#6B5E54',
-      diaperFill: dark ? 'rgba(232, 176, 144, 0.2)' : 'rgba(107, 94, 84, 0.16)',
-      pee: dark ? '#90CAF9' : '#7A8A7C',
-      peeFill: dark ? 'rgba(144, 202, 249, 0.25)' : 'rgba(122, 138, 124, 0.22)',
-      pump: dark ? '#CE93D8' : '#5A7A62',
-      pumpFill: dark ? 'rgba(206, 147, 216, 0.15)' : 'rgba(90, 122, 98, 0.12)',
-      pumpRight: dark ? '#80CBC4' : '#6B5E54',
-      spit: dark ? '#E8C0A8' : '#6B5E54',
-      spitFill: dark ? 'rgba(232, 192, 168, 0.2)' : 'rgba(107, 94, 84, 0.12)',
-      spitCount: dark ? '#F0A898' : '#8D6A62',
-      solid: dark ? '#F0C48A' : '#6B5E54',
-      solidFill: dark ? 'rgba(240, 196, 138, 0.18)' : 'rgba(107, 94, 84, 0.14)',
-      solidNew: dark ? '#E8A070' : '#A07A48',
-      temp: dark ? '#F0A898' : '#6B5E54',
-      ref: dark ? 'rgba(237, 228, 218, 0.35)' : 'rgba(138, 129, 120, 0.45)',
-      tick: dark ? '#A39E98' : '#8A8178',
+      milk: dark ? '#A8C4B4' : '#5A7A62',
+      milkFill: dark ? 'rgba(168, 196, 180, 0.16)' : 'rgba(90, 122, 98, 0.12)',
+      sleep: dark ? '#A8B8C8' : '#4A5C6A',
+      sleepFill: dark ? 'rgba(168, 184, 200, 0.14)' : 'rgba(74, 92, 106, 0.1)',
+      diaper: dark ? '#D4C0A8' : '#6B5E54',
+      diaperFill: dark ? 'rgba(212, 192, 168, 0.2)' : 'rgba(107, 94, 84, 0.16)',
+      pee: dark ? '#C4B8A8' : '#7A8A7C',
+      peeFill: dark ? 'rgba(196, 184, 168, 0.22)' : 'rgba(122, 138, 124, 0.22)',
+      pump: dark ? '#B8C4A8' : '#5A7A62',
+      pumpFill: dark ? 'rgba(184, 196, 168, 0.16)' : 'rgba(90, 122, 98, 0.12)',
+      pumpRight: dark ? '#D4C0A8' : '#6B5E54',
+      spit: dark ? '#D8B0B8' : '#6B5E54',
+      spitFill: dark ? 'rgba(216, 176, 184, 0.18)' : 'rgba(107, 94, 84, 0.12)',
+      spitCount: dark ? '#E0C8A0' : '#8D6A62',
+      solid: dark ? '#E0C8A0' : '#6B5E54',
+      solidFill: dark ? 'rgba(224, 200, 160, 0.18)' : 'rgba(107, 94, 84, 0.14)',
+      solidNew: dark ? '#C8A070' : '#A07A48',
+      temp: dark ? '#E0B8A8' : '#6B5E54',
+      ref: dark ? 'rgba(243, 238, 232, 0.28)' : 'rgba(138, 129, 120, 0.45)',
+      tick: dark ? '#A89F96' : '#8A8178',
       grid: dark ? '#3A3530' : '#E8E4DC',
-      fever: dark ? '#EF9A9A' : '#8D6A62',
-      normal: dark ? '#A5D6A7' : '#5A7A62',
+      fever: dark ? '#D8B0B0' : '#8D6A62',
+      normal: dark ? '#A8C4B4' : '#5A7A62',
     }
   })
 
@@ -339,6 +339,7 @@ export function useStatsPage() {
   }
 
   const magazineLight = computed(() => !theme.isBlack && !theme.isDora && !theme.isDark)
+  const magazineNight = computed(() => !theme.isBlack && !theme.isDora && theme.isDark)
 
   const commonOptions = computed(() => ({
     responsive: true,
@@ -357,12 +358,12 @@ export function useStatsPage() {
     },
     plugins: {
       legend: { display: false },
-      tooltip: magazineLight.value
+      tooltip: magazineLight.value || magazineNight.value
         ? {
-            backgroundColor: '#FCFAF6',
-            titleColor: '#332D28',
-            bodyColor: '#332D28',
-            borderColor: '#E3DCD3',
+            backgroundColor: magazineNight.value ? '#211E1B' : '#FCFAF6',
+            titleColor: magazineNight.value ? '#F3EEE8' : '#332D28',
+            bodyColor: magazineNight.value ? '#F3EEE8' : '#332D28',
+            borderColor: magazineNight.value ? '#3A3530' : '#E3DCD3',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 12,

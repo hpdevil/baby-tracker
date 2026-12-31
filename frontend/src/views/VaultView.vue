@@ -424,15 +424,36 @@ onMounted(load)
 }
 .vault-jar {
   position: relative;
-  width: min(300px, 86vw);
-  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: min(300px, 72%);
+  margin-inline: auto;
+  overflow: visible;
 }
 .vault-jar__img {
   width: 100%;
   height: auto;
   display: block;
+  margin-inline: auto;
+  object-fit: contain;
+  object-position: 62% 48%;
+  transform: translateX(6%);
   border-radius: var(--app-radius-card);
   filter: saturate(0.82) contrast(0.96) brightness(1.03);
+}
+:global(:root.dark:not(.theme-black):not(.theme-dora)) .vault-jar__img {
+  filter: saturate(0.7) contrast(0.94) brightness(0.86);
+}
+@media (max-width: 430px) {
+  .vault-jar {
+    width: min(268px, 78%);
+  }
+}
+@media (min-width: 744px) {
+  .vault-jar {
+    width: min(340px, 48%);
+  }
 }
 .vault-jar--shake {
   animation: vault-shake 0.45s ease;
