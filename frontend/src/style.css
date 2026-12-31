@@ -1,74 +1,81 @@
 @import 'tailwindcss';
 
 :root {
-  --app-bg: #F5F5F7;
-  --app-surface: #FFFFFF;
-  --app-tea: #E8E8ED;
-  --app-tea-dark: #D2D2D7;
-  --app-cocoa: #1D1D1F;
-  --app-cocoa-secondary: #424245;
-  --app-muted: #6E6E73;
-  --app-border: #D2D2D7;
+  --app-bg: #F4F1EC;
+  --app-surface: #FCFAF6;
+  --app-surface-soft: #FDFBF7;
+  --app-tea: #EFEBE4;
+  --app-tea-dark: #E6E0D6;
+  --app-cocoa: #332D28;
+  --app-cocoa-secondary: #8A8178;
+  --app-muted: #8A8178;
+  --app-hint: #B5ADA4;
+  --app-border: #E3DCD3;
 
-  --app-primary: #1D1D1F;
-  --app-on-primary: #FFFFFF;
+  --app-primary: #6B5E54;
+  --app-on-primary: #FDFBF7;
 
-  /* 喂奶：干净的鼠尾草绿 */
-  --app-btn-milk: #E5F2EB;
-  --app-btn-milk-text: #1B4332;
-  --app-btn-milk-active: #D3E8DC;
+  /* 喂奶：低饱和鼠尾草 */
+  --app-btn-milk: #E9EEEA;
+  --app-btn-milk-text: #4A6354;
+  --app-btn-milk-active: #DCE6E0;
 
-  /* 尿布快捷钮：浅暖灰 */
-  --app-btn-diaper: #F3EEE6;
-  --app-btn-diaper-text: #5C4630;
-  --app-btn-diaper-active: #E7DFD2;
+  /* 尿布 */
+  --app-btn-diaper: #F2EDE6;
+  --app-btn-diaper-text: #6A5846;
+  --app-btn-diaper-active: #E8E0D6;
 
-  /* 睡觉：冷灰蓝 */
-  --app-btn-sleep: #E7EEF6;
-  --app-btn-sleep-text: #1D3A5F;
-  --app-btn-sleep-active: #D5E2F0;
+  /* 睡觉：柔和蓝灰 */
+  --app-btn-sleep: #E9EEF2;
+  --app-btn-sleep-text: #4A5C6A;
+  --app-btn-sleep-active: #DBE4EB;
 
-  /* 体温：浅珊瑚 */
-  --app-btn-temp: #F8EBE7;
-  --app-btn-temp-text: #8A3B2E;
-  --app-btn-temp-active: #F0D9D2;
+  /* 体温 */
+  --app-btn-temp: #F3EDEA;
+  --app-btn-temp-text: #7A5850;
+  --app-btn-temp-active: #E9DCD7;
 
-  --app-btn-pump: #EEF3E6;
-  --app-btn-pump-text: #3D5224;
-  --app-btn-pump-active: #E0E9D2;
+  --app-btn-pump: #ECEFE8;
+  --app-btn-pump-text: #556348;
+  --app-btn-pump-active: #E0E6D8;
 
-  --app-btn-med: #F1EAF4;
-  --app-btn-med-text: #5A3A66;
-  --app-btn-med-active: #E4D8EA;
+  --app-btn-med: #EEEAEE;
+  --app-btn-med-text: #645268;
+  --app-btn-med-active: #E4DBE6;
 
-  /* 吐奶：浅豆沙，和体温拉开 */
-  --app-btn-spit: #F6EBED;
-  --app-btn-spit-text: #7A3A48;
-  --app-btn-spit-active: #EBD8DC;
+  --app-btn-spit: #F2EAEC;
+  --app-btn-spit-text: #6E5058;
+  --app-btn-spit-active: #E7D8DC;
 
-  /* 辅食：浅杏 */
-  --app-btn-solid: #F6EFE4;
-  --app-btn-solid-text: #6A4520;
-  --app-btn-solid-active: #EBDFCC;
+  --app-btn-solid: #F3EDE4;
+  --app-btn-solid-text: #6A5640;
+  --app-btn-solid-active: #E8DDD2;
 
-  /* 右上角胶囊专用：小便浅沙 / 大便浅陶 */
-  --app-tone-pee: #F4EEE3;
-  --app-tone-pee-text: #6B4E28;
-  --app-tone-poop: #F0E2D4;
-  --app-tone-poop-text: #5A3018;
+  --app-tone-pee: #F2EDE4;
+  --app-tone-pee-text: #6B5840;
+  --app-tone-poop: #EDE4D8;
+  --app-tone-poop-text: #655040;
 
-  /* 状态色：融进茶米色，少一点系统闪 */
-  --app-status-safe: #2F5C3A;
-  --app-status-safe-bg: #DCE8DC;
-  --app-status-warn: #8A5A28;
-  --app-status-warn-bg: #F0E0C8;
-  --app-status-alert: #8B3A3A;
-  --app-status-alert-bg: #F0D8D4;
+  --app-status-safe: #5A7A62;
+  --app-status-safe-bg: #E4EDE6;
+  --app-status-warn: #A07A48;
+  --app-status-warn-bg: #F3E8D6;
+  --app-status-alert: #8D6A62;
+  --app-status-alert-bg: #F0E6E2;
 
-  --app-shadow: rgba(0, 0, 0, 0.06);
+  --app-shadow: rgba(80, 65, 45, 0.055);
+  --app-elev: 0 8px 24px rgba(80, 65, 45, 0.06);
+  --app-radius-card: 1.375rem;
+  --app-radius-btn: 1.125rem;
+  --app-press: 180ms ease;
   --app-shell-max: 430px;
-  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'HarmonyOS Sans', system-ui, sans-serif;
   --app-tab-active: var(--app-cocoa);
+}
+
+:root:not(.theme-black):not(.theme-dora):not(.dark) {
+  --app-radius-card: 1.625rem;
+  --app-elev: 0 10px 28px rgba(80, 65, 45, 0.05), inset 0 1px 0 rgba(255, 252, 247, 0.72);
 }
 
 :root.dark {
@@ -311,8 +318,16 @@ html, body {
   -webkit-tap-highlight-color: transparent;
   background: var(--app-bg);
   color: var(--app-cocoa);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+:root:not(.theme-black):not(.theme-dora):not(.dark) #app {
+  background-color: var(--app-bg);
+  background-image: radial-gradient(rgba(90, 72, 50, 0.2) 0.45px, transparent 0.55px);
+  background-size: 3px 3px;
 }
 
 /* 顶栏避让状态栏：统一加在 #app。
@@ -374,45 +389,99 @@ html, body {
 }
 
 :root:not(.theme-black):not(.theme-dora) .app-shell .app-tabbar.van-tabbar {
-  background: color-mix(in srgb, var(--app-surface) 78%, transparent) !important;
-  border-top: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background: color-mix(in srgb, var(--app-surface) 82%, transparent) !important;
+  border-top: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
+  backdrop-filter: saturate(160%) blur(18px);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
 }
 :root:not(.theme-black):not(.theme-dora) .van-tabbar-item {
-  color: var(--app-muted);
+  position: relative;
+  color: #A89F96 !important;
   background: transparent !important;
 }
-:root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active {
-  color: var(--app-tab-active);
-  background: transparent !important;
+:root:not(.theme-black):not(.theme-dora) .van-tabbar-item .van-tabbar-item__text {
+  font-weight: 500 !important;
 }
+:root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active,
 :root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active .van-tabbar-item__text {
-  font-weight: 600;
+  color: var(--app-cocoa) !important;
+  background: transparent !important;
+  font-weight: 600 !important;
+}
+:root:not(.theme-black):not(.theme-dora) .van-tabbar-item--active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.32rem;
+  width: 0.28rem;
+  height: 0.28rem;
+  margin-left: -0.14rem;
+  border-radius: 999px;
+  background: var(--app-primary);
 }
 
-/* 默认主题：接近苹果官网的留白、细线和克制字重 */
+/* 默认主题：低饱和暖灰、杂志感分层 */
 :root:not(.theme-black):not(.theme-dora) .home-header {
-  padding: 1.55rem 1.15rem 1.2rem;
+  padding: 1.45rem 1.15rem 1.15rem;
   border-radius: 0;
-  background: var(--app-bg);
+  background: linear-gradient(180deg, #F6F3EE 0%, var(--app-bg) 72%);
 }
 :root:not(.theme-black):not(.theme-dora) .home-header__age-pre,
 :root:not(.theme-black):not(.theme-dora) .home-header__age-suf {
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--app-muted);
 }
 :root:not(.theme-black):not(.theme-dora) .home-header__age-num {
   font-size: clamp(2.9rem, 12vw, 3.45rem);
-  font-weight: 700;
-  letter-spacing: -0.05em;
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  color: var(--app-cocoa);
+  font-variant-numeric: tabular-nums;
 }
 :root:not(.theme-black):not(.theme-dora) .home-header__name {
-  margin-top: 0.15rem;
-  font-size: 1.55rem;
+  margin-top: 0.28rem;
+  font-size: 1.375rem;
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__meta {
+  font-weight: 400;
+  color: var(--app-hint);
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__actions {
+  column-gap: 0.4rem;
+  row-gap: 0.35rem;
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__chip {
+  min-height: 1.7rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+  color: var(--app-muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--app-border) 85%, transparent);
+  transition: transform var(--app-press), background-color var(--app-press), color var(--app-press);
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__chip:active {
+  transform: scale(0.98);
+  background: color-mix(in srgb, var(--app-tea) 55%, transparent);
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__chip--accent {
+  color: var(--app-cocoa);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--app-tea) 72%, var(--app-surface));
+  border-color: transparent;
+  border-bottom: none;
+  padding-bottom: 0.22rem;
+}
+:root:not(.theme-black):not(.theme-dora) .home-header__version {
+  font-weight: 500;
+  color: var(--app-hint);
+  background: color-mix(in srgb, var(--app-surface) 62%, transparent);
+  border-color: color-mix(in srgb, var(--app-border) 70%, transparent);
 }
 :root:not(.theme-black):not(.theme-dora) .section-title {
   color: var(--app-muted);
@@ -420,12 +489,21 @@ html, body {
   letter-spacing: 0.06em;
 }
 :root:not(.theme-black):not(.theme-dora) .quick-actions__btn {
-  border-radius: 1.15rem;
-  box-shadow: none;
+  border-radius: var(--app-radius-btn);
+  box-shadow: var(--app-elev);
+  min-height: 4.85rem;
+  padding: 1rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--app-border) 55%, transparent);
+  transition: transform var(--app-press), filter var(--app-press), background-color var(--app-press);
+}
+:root:not(.theme-black):not(.theme-dora) .quick-actions__btn:active {
+  transform: scale(0.98);
+  filter: brightness(0.98);
 }
 :root:not(.theme-black):not(.theme-dora) .quick-actions__label {
   font-weight: 600;
   letter-spacing: 0.02em;
+  line-height: 1.2;
 }
 :root:not(.theme-black):not(.theme-dora) .tl-hero {
   padding: 1.6rem 1.25rem 1.15rem;
@@ -438,21 +516,246 @@ html, body {
   color: var(--app-muted);
 }
 :root:not(.theme-black):not(.theme-dora) .tl-hero__title {
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.035em;
 }
-:root:not(.theme-black):not(.theme-dora) .tl-card {
-  border-radius: 1.25rem;
-  border-color: color-mix(in srgb, var(--app-border) 70%, transparent);
-  box-shadow: 0 10px 28px var(--app-shadow);
+:root:not(.theme-black):not(.theme-dora) .tl-card,
+:root:not(.theme-black):not(.theme-dora) .card,
+:root:not(.theme-black):not(.theme-dora) .moment-card {
+  border-radius: var(--app-radius-card);
+  border: 1px solid color-mix(in srgb, var(--app-border) 78%, transparent);
+  box-shadow: var(--app-elev);
+  background: var(--app-surface);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card {
+  padding: 1.4rem 1.35rem 1.25rem;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card--sleep,
+:root:not(.theme-black):not(.theme-dora) .moment-card--warn,
+:root:not(.theme-black):not(.theme-dora) .moment-card--alert {
+  background: var(--app-surface);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__hero {
+  display: flex;
+  flex-direction: column-reverse;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__hero-sub {
+  margin-top: 0;
+  margin-bottom: 0.18rem;
+  font-weight: 500;
+  color: var(--app-hint);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__hero-value {
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card:has(.moment-card__grid > .moment-card__metric:first-child .moment-card__metric-sub) .moment-card__hero-value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__signal {
+  border-radius: 999px;
+  font-weight: 500;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__signal--inline {
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem 0.28rem 0.55rem;
+  font-weight: 500;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__signal--inline::before {
+  content: '';
+  display: inline-block;
+  width: 0.38rem;
+  height: 0.38rem;
+  margin-right: 0.35rem;
+  border-radius: 999px;
+  background: currentColor;
+  vertical-align: 0.08em;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__metric {
+  position: relative;
+  min-height: 4.15rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 1.15rem;
+  background: var(--app-surface-soft);
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--app-border) 55%, transparent);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__metric-label {
+  font-weight: 500;
+  color: var(--app-hint);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__metric-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__metric:has(.moment-card__metric-sub) .moment-card__metric-value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__metric-sub {
+  color: var(--app-hint);
+  font-weight: 400;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__today-num,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-num {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__today-unit,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-unit {
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.65;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__today-caption,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-caption,
+:root:not(.theme-black):not(.theme-dora) .moment-card__feed-pace-hint,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-pace-hint {
+  font-weight: 400;
+  color: var(--app-hint);
+  line-height: 1.5;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__feed-track,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-track {
+  height: 0.4375rem;
+  border: none;
+  background: #E7E2DA;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__feed-fill {
+  background: color-mix(in srgb, var(--app-btn-milk-text) 62%, #C8D5CC);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__feed-now {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: -0.25rem;
+  border-radius: 999px;
+  background: var(--app-cocoa);
+  box-shadow: 0 0 0 2px var(--app-surface);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-band {
+  background: color-mix(in srgb, var(--app-btn-sleep-text) 14%, #E8EEF3);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-fill {
+  background: color-mix(in srgb, var(--app-btn-sleep-text) 72%, var(--app-btn-sleep));
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__feed-pace--behind .moment-card__feed-pace-label,
+:root:not(.theme-black):not(.theme-dora) .moment-card__feed-pace--behind .moment-card__feed-pace-cap,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-pace--behind .moment-card__sleep-pace-label {
+  color: var(--app-status-warn);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__action-row {
+  gap: 0.75rem;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__end-btn,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-detail,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-nap,
+:root:not(.theme-black):not(.theme-dora) .timeline-fold-btn,
+:root:not(.theme-black):not(.theme-dora) .btn-action {
+  transition: transform var(--app-press), filter var(--app-press), background-color var(--app-press);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__end-btn:active,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-detail:active,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-nap:active,
+:root:not(.theme-black):not(.theme-dora) .timeline-fold-btn:active,
+:root:not(.theme-black):not(.theme-dora) .btn-action:active,
+:root:not(.theme-black):not(.theme-dora) .home-body .card--soft .btn-action:active {
+  transform: scale(0.98);
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__end-btn {
+  min-height: 2.85rem;
+  border-radius: var(--app-radius-btn);
+  color: var(--app-on-primary);
+  background: var(--app-primary);
+  border: none;
+  box-shadow: none;
+  font-weight: 600;
+}
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-detail,
+:root:not(.theme-black):not(.theme-dora) .moment-card__sleep-nap {
+  min-height: 2.35rem;
+  border-radius: var(--app-radius-btn);
+  border: 1px solid var(--app-border);
+  background: transparent;
+  color: var(--app-muted);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+:root:not(.theme-black):not(.theme-dora) .type-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  min-height: 0.38rem;
+  margin-top: 0.48rem;
+  border-radius: 999px;
+  align-self: flex-start;
+}
+:root:not(.theme-black):not(.theme-dora) .timeline-list {
+  background: var(--app-surface);
+  border-radius: var(--app-radius-card);
+  box-shadow: var(--app-elev);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--app-border) 78%, transparent);
+}
+:root:not(.theme-black):not(.theme-dora) .timeline-item--soft {
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.78rem 0.9rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--app-border) 62%, transparent);
+}
+:root:not(.theme-black):not(.theme-dora) .timeline-item__title {
+  font-weight: 500;
+  line-height: 1.5;
+}
+:root:not(.theme-black):not(.theme-dora) .timeline-item__time {
+  font-weight: 600;
+  min-width: 3.2rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+:root:not(.theme-black):not(.theme-dora) .timeline-role-badge {
+  margin-top: 0.18rem;
+  font-weight: 600;
+}
+:root:not(.theme-black):not(.theme-dora) .timeline-fold-btn {
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-muted);
+  font-weight: 500;
+  border: 1px solid var(--app-border);
+}
+:root:not(.theme-black):not(.theme-dora) .btn-action {
+  font-weight: 600;
+  border-radius: var(--app-radius-btn);
+}
+:root:not(.theme-black):not(.theme-dora) .home-body .card--soft .btn-action {
+  background: transparent;
+  border: 1px solid var(--app-border);
+  box-shadow: none;
+  font-weight: 500;
+}
+:root:not(.theme-black):not(.theme-dora) .home-body .card--soft {
+  box-shadow: none;
 }
 
 /* 首页统一内边距 */
 .home-body {
-  padding: 0 1rem;
+  padding: 0 1.15rem;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 1rem;
 }
 @media (min-width: 768px) {
   .home-body { padding: 0 1.5rem; gap: 1rem; }
@@ -466,9 +769,9 @@ html, body {
 
 .card {
   background: var(--app-surface);
-  border-radius: 1.25rem;
+  border-radius: var(--app-radius-card, 1.375rem);
   border: 1px solid color-mix(in srgb, var(--app-border) 70%, transparent);
-  box-shadow: 0 8px 24px var(--app-shadow);
+  box-shadow: var(--app-elev, 0 8px 24px var(--app-shadow));
 }
 
 .card--soft {
@@ -2135,6 +2438,159 @@ button {
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--app-btn-milk-text);
+}
+
+:root:not(.theme-black):not(.theme-dora) .stats-page :deep(h2.text-xl) {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-page :deep(.pt-5) {
+  padding-top: 1.45rem;
+  padding-left: 1.15rem;
+  padding-right: 1.15rem;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-page :deep(.theme-toggle) {
+  min-height: 1.7rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--app-muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--app-border) 85%, transparent);
+  box-shadow: none;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-page :deep(.px-4) {
+  padding-left: 1.15rem;
+  padding-right: 1.15rem;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-page .stat-card,
+:root:not(.theme-black):not(.theme-dora) .stats-page .stats-overview.card {
+  border-radius: var(--app-radius-card);
+  border: 1px solid color-mix(in srgb, var(--app-border) 78%, transparent);
+  box-shadow: var(--app-elev);
+  background: var(--app-surface);
+  padding: 1.3rem 1.25rem 1.15rem;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-range__seg {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  gap: 0.35rem;
+  padding: 0;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-range__btn {
+  font-weight: 500;
+  color: var(--app-muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--app-border) 85%, transparent);
+}
+:root:not(.theme-black):not(.theme-dora) .stats-range__btn.is-on {
+  color: var(--app-btn-milk-text);
+  background: color-mix(in srgb, var(--app-status-safe-bg) 80%, var(--app-surface));
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-range__custom {
+  font-weight: 500;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--app-border) 85%, transparent);
+}
+:root:not(.theme-black):not(.theme-dora) .stats-range__custom.is-on {
+  color: var(--app-cocoa);
+  background: color-mix(in srgb, var(--app-tea) 72%, var(--app-surface));
+  border-color: transparent;
+  box-shadow: none;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-hl {
+  background: var(--app-surface-soft);
+  border-color: color-mix(in srgb, var(--app-border) 55%, transparent);
+  border-radius: 1.1rem;
+  padding: 0.7rem 0.8rem;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-hl__title {
+  font-weight: 500;
+  color: var(--app-hint);
+}
+:root:not(.theme-black):not(.theme-dora) .stats-hl__value {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--app-cocoa);
+}
+:root:not(.theme-black):not(.theme-dora) .stats-hl__hint {
+  font-weight: 400;
+  color: var(--app-hint);
+}
+:root:not(.theme-black):not(.theme-dora) .stats-hl__hint.is-safe {
+  color: var(--app-status-safe);
+}
+:root:not(.theme-black):not(.theme-dora) .stats-hl__hint.is-warn {
+  color: var(--app-status-warn);
+}
+:root:not(.theme-black):not(.theme-dora) .stats-section__title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--app-cocoa);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+:root:not(.theme-black):not(.theme-dora) .stats-section__title::before {
+  content: '';
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: var(--app-primary);
+  flex-shrink: 0;
+}
+:root:not(.theme-black):not(.theme-dora) .stat-card__title {
+  font-weight: 600;
+}
+:root:not(.theme-black):not(.theme-dora) .stat-card__ref {
+  font-weight: 400;
+  color: var(--app-hint);
+}
+:root:not(.theme-black):not(.theme-dora) .stat-card__kpi-num {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--app-muted);
+}
+:root:not(.theme-black):not(.theme-dora) .stat-card__kpi-cap {
+  font-weight: 400;
+  color: var(--app-hint);
+}
+:root:not(.theme-black):not(.theme-dora) .stat-card__note {
+  font-weight: 500;
+  color: var(--app-muted);
+}
+:root:not(.theme-black):not(.theme-dora) .stat-chip {
+  font-weight: 500;
+  color: var(--app-muted);
+  background: var(--app-surface-soft);
+}
+:root:not(.theme-black):not(.theme-dora) .stat-mini__value {
+  font-weight: 600;
+}
+
+.stats-vis__label {
+  margin: 0 0 0.45rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--app-hint);
+}
+.stats-vis__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
 @keyframes pulse-gentle {

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 import { Line, Bar } from 'vue-chartjs'
 import { showFailToast, showSuccessToast } from 'vant'
 import PageHeader from '../components/PageHeader.vue'
@@ -7,7 +7,6 @@ import { useStatsPage } from '../composables/useStatsPage'
 import { statsApi } from '../api'
 
 const {
-  theme,
   DAY_OPTIONS,
   days,
   rangeMode,
@@ -41,6 +40,7 @@ const {
   sleepAssess,
   avgPoopPerDay,
   rangeHighlights,
+  chartColors,
   commonOptions,
   feedingChart,
   feedingTypeChart,
@@ -77,6 +77,41 @@ const {
   STATS_FEEDING_LABELS,
   TEMP_REF,
 } = useStatsPage()
+
+const STATS_SECTIONS = [
+  { key: 'feed', label: '喂养' },
+  { key: 'pump', label: '泵奶' },
+  { key: 'spit', label: '吐奶' },
+  { key: 'solid', label: '辅食' },
+  { key: 'sleep', label: '睡眠与体温' },
+  { key: 'diaper', label: '尿布' },
+  { key: 'growth', label: '成长' },
+]
+const SECTION_STORAGE = 'baby_tracker_stats_sections'
+
+function defaultSectionMap() {
+  return Object.fromEntries(STATS_SECTIONS.map((s) => [s.key, true]))
+}
+
+const visibleSections = ref(defaultSectionMap())
+
+function isSectionOn(key) {
+  return visibleSections.value[key] !== false
+}
+
+function toggleSection(key) {
+  visibleSections.value = {
+    ...visibleSections.value,
+    [key]: !isSectionOn(key),
+  }
+  try {
+    localStorage.setItem(SECTION_STORAGE, JSON.stringify(visibleSections.value))
+  } catch {
+    /* ignore */
+  }
+}
+
+const anySectionOn = computed(() => STATS_SECTIONS.some((s) => isSectionOn(s.key)))
 
 const aiEnabled = ref(false)
 const aiLoading = ref(false)
@@ -222,11 +257,24 @@ function aiParagraphs(raw) {
   return parts
 }
 
-onMounted(loadAiStatus)
+onMounted(() => {
+  try {
+    const raw = localStorage.getItem(SECTION_STORAGE)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object') {
+        visibleSections.value = { ...defaultSectionMap(), ...parsed }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  loadAiStatus()
+})
 </script>
 
 <template>
-  <div class="pb-8">
+  <div class="pb-8 stats-page">
     <PageHeader title="成长报表" />
 
     <div v-if="aiEnabled" class="px-4 md:px-6 mb-3">
@@ -318,21 +366,39 @@ onMounted(loadAiStatus)
             class="stats-hl"
           >
             <div class="stats-hl__title">{{ c.title }}</div>
-            <div
-              class="stats-hl__value tabular-nums"
-              :class="
-                c.level === 'warn' || c.level === 'alert'
-                  ? 'text-status-warn'
-                  : c.level === 'safe'
-                    ? 'text-btn-milk-text'
-                    : 'text-cocoa'
-              "
-            >
+            <div class="stats-hl__value tabular-nums">
               {{ c.value }}
             </div>
-            <p class="stats-hl__hint">{{ c.hint }}</p>
+            <p
+              class="stats-hl__hint"
+              :class="
+                c.level === 'warn' || c.level === 'alert'
+                  ? 'is-warn'
+                  : c.level === 'safe'
+                    ? 'is-safe'
+                    : 'is-neutral'
+              "
+            >
+              {{ c.hint }}
+            </p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="px-4 md:px-6 mb-4 stats-vis">
+      <p class="stats-vis__label">显示板块</p>
+      <div class="stats-vis__row" role="group" aria-label="显示板块">
+        <button
+          v-for="s in STATS_SECTIONS"
+          :key="s.key"
+          type="button"
+          class="stats-range__btn"
+          :class="{ 'is-on': isSectionOn(s.key) }"
+          @click="toggleSection(s.key)"
+        >
+          {{ s.label }}
+        </button>
       </div>
     </div>
 
@@ -358,8 +424,9 @@ onMounted(loadAiStatus)
     <van-loading v-if="loading" class="flex justify-center py-10" />
 
     <template v-else>
-      <div class="px-4 md:px-6 stats-stack">
-        <section class="stats-section">
+      <p v-if="!anySectionOn" class="px-4 md:px-6 text-sm text-muted">点选上方板块查看图表</p>
+      <div v-else class="px-4 md:px-6 stats-stack">
+        <section v-show="isSectionOn('feed')" class="stats-section">
           <h3 class="stats-section__title">喂养</h3>
           <div class="stat-card">
             <div class="stat-card__head">
@@ -444,7 +511,7 @@ onMounted(loadAiStatus)
         <van-loading v-if="chartsLoading && !chartsReady" class="flex justify-center py-6" />
 
         <template v-if="chartsReady">
-        <section class="stats-section">
+        <section v-show="isSectionOn('pump')" class="stats-section">
           <h3 class="stats-section__title">泵奶</h3>
           <div class="stat-card">
             <h4 class="stat-card__title">泵奶合计</h4>
@@ -467,26 +534,14 @@ onMounted(loadAiStatus)
                   class="h-full"
                   :style="{
                     width: `${pumpingSideTotals.leftPct || 0}%`,
-                    background: theme.isBlack
-                      ? '#D4A0E8'
-                      : theme.isDora
-                        ? '#03ADF0'
-                        : theme.isDark
-                          ? '#CE93D8'
-                          : '#6A1B9A',
+                    background: chartColors.pump,
                   }"
                 />
                 <div
                   class="h-full"
                   :style="{
                     width: `${pumpingSideTotals.rightPct || 0}%`,
-                    background: theme.isBlack
-                      ? '#80CBC4'
-                      : theme.isDora
-                        ? '#FED037'
-                        : theme.isDark
-                          ? '#80CBC4'
-                          : '#00796B',
+                    background: chartColors.pumpRight,
                   }"
                 />
               </div>
@@ -497,8 +552,8 @@ onMounted(loadAiStatus)
           </div>
         </section>
 
-        <section class="stats-section">
-          <h3 class="stats-section__title">吐奶与辅食</h3>
+        <section v-show="isSectionOn('spit')" class="stats-section">
+          <h3 class="stats-section__title">吐奶</h3>
           <div class="stat-card">
             <div class="stat-card__head">
               <div class="min-w-0">
@@ -511,10 +566,13 @@ onMounted(loadAiStatus)
               </div>
             </div>
             <div class="stat-card__chart">
-              <Line :data="spitChart" :options="spitChartOptions" />
+              <Bar :data="spitChart" :options="spitChartOptions" />
             </div>
           </div>
+        </section>
 
+        <section v-show="isSectionOn('solid')" class="stats-section">
+          <h3 class="stats-section__title">辅食</h3>
           <div class="stat-card">
             <div class="stat-card__head">
               <div class="min-w-0">
@@ -527,12 +585,12 @@ onMounted(loadAiStatus)
               </div>
             </div>
             <div class="stat-card__chart">
-              <Line :data="solidsChart" :options="solidsChartOptions" />
+              <Bar :data="solidsChart" :options="solidsChartOptions" />
             </div>
           </div>
         </section>
 
-        <section class="stats-section">
+        <section v-show="isSectionOn('sleep')" class="stats-section">
           <h3 class="stats-section__title">睡眠与体温</h3>
           <div class="stat-card">
             <h4 class="stat-card__title">睡眠时长</h4>
@@ -555,7 +613,7 @@ onMounted(loadAiStatus)
           </div>
         </section>
 
-        <section class="stats-section">
+        <section v-show="isSectionOn('diaper')" class="stats-section">
           <h3 class="stats-section__title">尿布</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="stat-card">
@@ -575,7 +633,7 @@ onMounted(loadAiStatus)
           </div>
         </section>
 
-        <section class="stats-section">
+        <section v-show="isSectionOn('growth')" class="stats-section">
           <h3 class="stats-section__title">成长</h3>
           <div class="stat-card">
             <div class="stat-card__head">

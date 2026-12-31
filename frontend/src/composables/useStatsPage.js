@@ -230,6 +230,7 @@ export function useStatsPage() {
         peeFill: 'rgba(126, 182, 255, 0.2)',
         pump: '#D4A0E8',
         pumpFill: 'rgba(212, 160, 232, 0.14)',
+        pumpRight: '#80CBC4',
         spit: '#E0B8C4',
         spitFill: 'rgba(224, 184, 196, 0.16)',
         spitCount: '#FF8A7A',
@@ -256,6 +257,7 @@ export function useStatsPage() {
         peeFill: 'rgba(43, 159, 232, 0.2)',
         pump: '#098476',
         pumpFill: 'rgba(9, 132, 118, 0.14)',
+        pumpRight: '#FED037',
         spit: '#F8AAC0',
         spitFill: 'rgba(248, 170, 192, 0.2)',
         spitCount: '#E61737',
@@ -272,28 +274,29 @@ export function useStatsPage() {
     }
     const dark = theme.isDark
     return {
-      milk: dark ? '#8EC4B8' : '#1F6B5C',
-      milkFill: dark ? 'rgba(142, 196, 184, 0.12)' : 'rgba(31, 107, 92, 0.1)',
-      sleep: dark ? '#A8C4E0' : '#2A4A6B',
-      sleepFill: dark ? 'rgba(168, 196, 224, 0.12)' : 'rgba(42, 74, 107, 0.1)',
-      diaper: dark ? '#E8B090' : '#8B4518',
-      diaperFill: dark ? 'rgba(232, 176, 144, 0.2)' : 'rgba(139, 69, 24, 0.15)',
-      pee: dark ? '#90CAF9' : '#1565C0',
-      peeFill: dark ? 'rgba(144, 202, 249, 0.25)' : 'rgba(21, 101, 192, 0.2)',
-      pump: dark ? '#CE93D8' : '#6A1B9A',
-      pumpFill: dark ? 'rgba(206, 147, 216, 0.15)' : 'rgba(106, 27, 154, 0.1)',
-      spit: dark ? '#E8C0A8' : '#8B4518',
-      spitFill: dark ? 'rgba(232, 192, 168, 0.2)' : 'rgba(139, 69, 24, 0.15)',
-      spitCount: dark ? '#F0A898' : '#B84A28',
-      solid: dark ? '#F0C48A' : '#8A5A20',
-      solidFill: dark ? 'rgba(240, 196, 138, 0.18)' : 'rgba(138, 90, 32, 0.14)',
-      solidNew: dark ? '#E8A070' : '#B85C38',
-      temp: dark ? '#F0A898' : '#B84A28',
-      ref: dark ? 'rgba(237, 228, 218, 0.35)' : 'rgba(90, 70, 50, 0.25)',
-      tick: dark ? '#A39E98' : '#6B6560',
-      grid: dark ? '#3A3530' : '#E8E2D8',
-      fever: dark ? '#EF9A9A' : '#C62828',
-      normal: dark ? '#A5D6A7' : '#2E7D32',
+      milk: dark ? '#8EC4B8' : '#5A7A62',
+      milkFill: dark ? 'rgba(142, 196, 184, 0.12)' : 'rgba(90, 122, 98, 0.12)',
+      sleep: dark ? '#A8C4E0' : '#4A5C6A',
+      sleepFill: dark ? 'rgba(168, 196, 224, 0.12)' : 'rgba(74, 92, 106, 0.1)',
+      diaper: dark ? '#E8B090' : '#6B5E54',
+      diaperFill: dark ? 'rgba(232, 176, 144, 0.2)' : 'rgba(107, 94, 84, 0.16)',
+      pee: dark ? '#90CAF9' : '#7A8A7C',
+      peeFill: dark ? 'rgba(144, 202, 249, 0.25)' : 'rgba(122, 138, 124, 0.22)',
+      pump: dark ? '#CE93D8' : '#5A7A62',
+      pumpFill: dark ? 'rgba(206, 147, 216, 0.15)' : 'rgba(90, 122, 98, 0.12)',
+      pumpRight: dark ? '#80CBC4' : '#6B5E54',
+      spit: dark ? '#E8C0A8' : '#6B5E54',
+      spitFill: dark ? 'rgba(232, 192, 168, 0.2)' : 'rgba(107, 94, 84, 0.12)',
+      spitCount: dark ? '#F0A898' : '#8D6A62',
+      solid: dark ? '#F0C48A' : '#6B5E54',
+      solidFill: dark ? 'rgba(240, 196, 138, 0.18)' : 'rgba(107, 94, 84, 0.14)',
+      solidNew: dark ? '#E8A070' : '#A07A48',
+      temp: dark ? '#F0A898' : '#6B5E54',
+      ref: dark ? 'rgba(237, 228, 218, 0.35)' : 'rgba(138, 129, 120, 0.45)',
+      tick: dark ? '#A39E98' : '#8A8178',
+      grid: dark ? '#3A3530' : '#E8E4DC',
+      fever: dark ? '#EF9A9A' : '#8D6A62',
+      normal: dark ? '#A5D6A7' : '#5A7A62',
     }
   })
 
@@ -335,44 +338,122 @@ export function useStatsPage() {
     return table.find((row) => row.month === month) || table[table.length - 1]
   }
 
+  const magazineLight = computed(() => !theme.isBlack && !theme.isDora && !theme.isDark)
+
   const commonOptions = computed(() => ({
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
+    datasets: {
+      bar: {
+        borderRadius: 6,
+        maxBarThickness: 22,
+        categoryPercentage: 0.68,
+        barPercentage: 0.82,
+        borderSkipped: false,
+        borderWidth: 0,
+        inflateAmount: 0,
+      },
+    },
     plugins: {
       legend: { display: false },
-      tooltip: {
-        backgroundColor: theme.isBlack
-          ? '#1C1C1E'
-          : theme.isDora
-            ? '#016FAD'
-            : theme.isDark
-              ? '#262320'
-              : '#3D2E22',
-        titleFont: { size: 11 },
-        bodyFont: { size: 11 },
-        padding: 10,
-        cornerRadius: 8,
-      },
+      tooltip: magazineLight.value
+        ? {
+            backgroundColor: '#FCFAF6',
+            titleColor: '#332D28',
+            bodyColor: '#332D28',
+            borderColor: '#E3DCD3',
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 12,
+            displayColors: true,
+            usePointStyle: true,
+            boxWidth: 8,
+            boxHeight: 8,
+            boxPadding: 6,
+            titleFont: { size: 11, weight: 600, family: 'ui-sans-serif, system-ui, sans-serif' },
+            bodyFont: { size: 11, weight: 500, family: 'ui-sans-serif, system-ui, sans-serif' },
+          }
+        : {
+            backgroundColor: theme.isBlack
+              ? '#1C1C1E'
+              : theme.isDora
+                ? '#016FAD'
+                : '#262320',
+            titleFont: { size: 11 },
+            bodyFont: { size: 11 },
+            padding: 10,
+            cornerRadius: 8,
+          },
     },
     scales: {
       x: {
         grid: { display: false },
         ticks: {
           color: chartColors.value.tick,
-          font: { size: 10 },
+          font: { size: 10, family: 'ui-sans-serif, system-ui, sans-serif' },
           maxRotation: 0,
           autoSkip: true,
           maxTicksLimit: 8,
         },
       },
       y: {
-        grid: { color: chartColors.value.grid },
-        ticks: { color: chartColors.value.tick, font: { size: 10 } },
+        grid: { color: chartColors.value.grid, lineWidth: 1 },
+        border: { display: false },
+        ticks: {
+          color: chartColors.value.tick,
+          font: { size: 10, family: 'ui-sans-serif, system-ui, sans-serif' },
+        },
         beginAtZero: true,
       },
     },
   }))
+
+  function quietLegend(display, { hideEmpty = false } = {}) {
+    return {
+      display: !!display,
+      position: 'bottom',
+      labels: {
+        boxWidth: 8,
+        boxHeight: 8,
+        font: { size: 9, weight: 500 },
+        color: chartColors.value.tick,
+        usePointStyle: true,
+        pointStyle: 'rectRounded',
+        padding: 12,
+        filter: hideEmpty
+          ? (item, data) => {
+              const ds = data.datasets[item.datasetIndex]
+              return (ds?.data || []).some((v) => Number(v) > 0)
+            }
+          : undefined,
+      },
+    }
+  }
+
+  const STACK_CAP = 6
+
+  function stackedBarRadius(ctx) {
+    if (ctx.type !== 'data') return 0
+    const { chart, dataIndex, datasetIndex } = ctx
+    const stack = chart.data.datasets[datasetIndex]?.stack
+    const vis = []
+    chart.data.datasets.forEach((ds, i) => {
+      if (stack != null && ds.stack !== stack) return
+      const meta = chart.getDatasetMeta(i)
+      if (meta?.hidden) return
+      if ((Number(ds.data?.[dataIndex]) || 0) > 0) vis.push(i)
+    })
+    if (!vis.length) return 0
+    const isBot = vis[0] === datasetIndex
+    const isTop = vis[vis.length - 1] === datasetIndex
+    return {
+      topLeft: isTop ? STACK_CAP : 0,
+      topRight: isTop ? STACK_CAP : 0,
+      bottomLeft: isBot ? STACK_CAP : 0,
+      bottomRight: isBot ? STACK_CAP : 0,
+    }
+  }
 
   function axisOptionsForCount(count) {
     const n = Number(count) || 0
@@ -445,11 +526,11 @@ export function useStatsPage() {
       }
     }
     return {
-      breast_milk: theme.isDark ? '#8EC4B8' : '#1F6B5C',
-      formula: theme.isDark ? '#E8B090' : '#8B4518',
-      pumped_milk: theme.isDark ? '#CE93D8' : '#6A1B9A',
-      hydrolyzed_hk: theme.isDark ? '#90CAF9' : '#1565C0',
-      hydrolyzed_cn: theme.isDark ? '#EF9A9A' : '#C62828',
+      breast_milk: theme.isDark ? '#8EC4B8' : '#5A7A62',
+      formula: theme.isDark ? '#E8B090' : '#8A7A68',
+      pumped_milk: theme.isDark ? '#CE93D8' : '#6B5E54',
+      hydrolyzed_hk: theme.isDark ? '#90CAF9' : '#6A7A86',
+      hydrolyzed_cn: theme.isDark ? '#EF9A9A' : '#8D6A62',
     }
   })
 
@@ -457,24 +538,37 @@ export function useStatsPage() {
     const labels = feedingTypes.value.data.map((d) => d.label)
     return {
       labels,
-      datasets: FEEDING_TYPE_KEYS.map((key) => ({
-        label: STATS_FEEDING_LABELS[key] || TYPE_LABELS[key],
-        data: feedingTypes.value.data.map((d) => d.byType?.[key]?.totalMl || 0),
-        backgroundColor: feedingTypeColors.value[key],
-        stack: 'ml',
-        borderRadius: 4,
-      })),
+      datasets: FEEDING_TYPE_KEYS.map((key) => {
+        const color = feedingTypeColors.value[key]
+        return {
+          label: STATS_FEEDING_LABELS[key] || TYPE_LABELS[key],
+          data: feedingTypes.value.data.map((d) => d.byType?.[key]?.totalMl || 0),
+          backgroundColor: color,
+          borderColor: color,
+          borderWidth: 0,
+          inflateAmount: 0,
+          borderSkipped: false,
+          stack: 'ml',
+          borderRadius: stackedBarRadius,
+        }
+      }),
     }
   })
 
   const feedingTypeStackOptions = computed(() => ({
     ...commonOptions.value,
+    datasets: {
+      bar: {
+        ...(commonOptions.value.datasets?.bar || {}),
+        borderRadius: stackedBarRadius,
+        borderWidth: 0,
+        inflateAmount: 0,
+        borderSkipped: false,
+      },
+    },
     plugins: {
       ...commonOptions.value.plugins,
-      legend: {
-        display: true,
-        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-      },
+      legend: quietLegend(true, { hideEmpty: true }),
     },
     scales: {
       ...commonOptions.value.scales,
@@ -487,10 +581,7 @@ export function useStatsPage() {
     ...axisOptionsForCount(feeding.value.data.length),
     plugins: {
       ...commonOptions.value.plugins,
-      legend: {
-        display: true,
-        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-      },
+      legend: quietLegend(false),
     },
   }))
 
@@ -498,10 +589,7 @@ export function useStatsPage() {
     ...axisOptionsForCount(sleep.value.data.length),
     plugins: {
       ...commonOptions.value.plugins,
-      legend: {
-        display: true,
-        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-      },
+      legend: quietLegend(false),
     },
   }))
 
@@ -561,10 +649,7 @@ export function useStatsPage() {
     ...axisOptionsForCount(feedingIntervals.value.data.length),
     plugins: {
       ...commonOptions.value.plugins,
-      legend: {
-        display: true,
-        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-      },
+      legend: quietLegend(true),
     },
     scales: {
       ...axisOptionsForCount(feedingIntervals.value.data.length).scales,
@@ -600,7 +685,7 @@ export function useStatsPage() {
     }
     if (sum.maxHours >= 6) {
       return {
-        level: 'warn',
+        level: 'ok',
         text: `日均 ${sum.avgHours} 小时，多为夜觉或漏记边界附近；不含过夜拉长。${excluded}`,
       }
     }
@@ -697,20 +782,8 @@ export function useStatsPage() {
 
   const pumpingSideChart = computed(() => {
     const labels = pumping.value.data.map((d) => d.label)
-    const leftColor = theme.isBlack
-      ? '#D4A0E8'
-      : theme.isDora
-        ? '#03ADF0'
-        : theme.isDark
-          ? '#CE93D8'
-          : '#6A1B9A'
-    const rightColor = theme.isBlack
-      ? '#80CBC4'
-      : theme.isDora
-        ? '#FED037'
-        : theme.isDark
-          ? '#80CBC4'
-          : '#00796B'
+    const leftColor = chartColors.value.pump
+    const rightColor = chartColors.value.pumpRight
     return {
       labels,
       datasets: [
@@ -718,15 +791,23 @@ export function useStatsPage() {
           label: '左侧 ml',
           data: pumping.value.data.map((d) => d.leftMl || 0),
           backgroundColor: leftColor,
+          borderColor: leftColor,
+          borderWidth: 0,
+          inflateAmount: 0,
+          borderSkipped: false,
           stack: 'side',
-          borderRadius: 4,
+          borderRadius: stackedBarRadius,
         },
         {
           label: '右侧 ml',
           data: pumping.value.data.map((d) => d.rightMl || 0),
           backgroundColor: rightColor,
+          borderColor: rightColor,
+          borderWidth: 0,
+          inflateAmount: 0,
+          borderSkipped: false,
           stack: 'side',
-          borderRadius: 4,
+          borderRadius: stackedBarRadius,
         },
       ],
     }
@@ -734,12 +815,18 @@ export function useStatsPage() {
 
   const pumpingSideOptions = computed(() => ({
     ...commonOptions.value,
+    datasets: {
+      bar: {
+        ...(commonOptions.value.datasets?.bar || {}),
+        borderRadius: stackedBarRadius,
+        borderWidth: 0,
+        inflateAmount: 0,
+        borderSkipped: false,
+      },
+    },
     plugins: {
       ...commonOptions.value.plugins,
-      legend: {
-        display: true,
-        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-      },
+      legend: quietLegend(true, { hideEmpty: true }),
     },
     scales: {
       ...commonOptions.value.scales,
@@ -757,26 +844,27 @@ export function useStatsPage() {
       labels,
       datasets: [
         {
+          type: 'bar',
+          label: '次数',
+          data: spit.value.data.map((d) => d.count),
+          backgroundColor: `${chartColors.value.spitCount}59`,
+          borderColor: chartColors.value.spitCount,
+          borderWidth: 0,
+          yAxisID: 'y1',
+          order: 2,
+        },
+        {
+          type: 'line',
           label: '吐奶量 ml',
           data: spit.value.data.map((d) => d.totalMl),
           borderColor: chartColors.value.spit,
           backgroundColor: chartColors.value.spitFill,
-          fill: true,
+          fill: false,
           tension: 0.3,
           pointBackgroundColor: chartColors.value.spit,
           yAxisID: 'y',
+          order: 1,
           ...lineMarkStyle(n),
-        },
-        {
-          label: '次数',
-          data: spit.value.data.map((d) => d.count),
-          borderColor: chartColors.value.spitCount,
-          backgroundColor: 'transparent',
-          fill: false,
-          tension: 0.3,
-          borderDash: [4, 3],
-          yAxisID: 'y1',
-          ...lineMarkStyle(n, { secondary: true }),
         },
       ],
     }
@@ -788,19 +876,32 @@ export function useStatsPage() {
       ...base,
       plugins: {
         ...base.plugins,
-        legend: {
-          display: true,
-          labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-        },
+        legend: quietLegend(true),
       },
       scales: {
         ...base.scales,
-        y: { ...base.scales.y, position: 'left' },
+        y: {
+          ...base.scales.y,
+          position: 'left',
+          title: {
+            display: true,
+            text: 'ml',
+            color: chartColors.value.spit,
+            font: { size: 10, weight: 500 },
+          },
+          ticks: { ...base.scales.y.ticks, color: chartColors.value.spit },
+        },
         y1: {
           ...base.scales.y,
           position: 'right',
           grid: { drawOnChartArea: false },
-          ticks: { ...base.scales.y.ticks, stepSize: 1 },
+          title: {
+            display: true,
+            text: '次',
+            color: chartColors.value.spitCount,
+            font: { size: 10, weight: 500 },
+          },
+          ticks: { ...base.scales.y.ticks, color: chartColors.value.spitCount, stepSize: 1 },
         },
       },
     }
@@ -819,16 +920,16 @@ export function useStatsPage() {
       labels,
       datasets: [
         {
+          type: 'bar',
           label: '辅食次数',
           data: solids.value.data.map((d) => d.count),
-          borderColor: chartColors.value.solid,
           backgroundColor: chartColors.value.solidFill,
-          fill: true,
-          tension: 0.3,
-          pointBackgroundColor: chartColors.value.solid,
-          ...lineMarkStyle(n),
+          borderColor: chartColors.value.solid,
+          borderWidth: 0,
+          order: 2,
         },
         {
+          type: 'line',
           label: '新食物',
           data: solids.value.data.map((d) => d.newCount),
           borderColor: chartColors.value.solidNew,
@@ -836,6 +937,7 @@ export function useStatsPage() {
           fill: false,
           tension: 0.3,
           borderDash: [4, 3],
+          order: 1,
           ...lineMarkStyle(n, { secondary: true }),
         },
       ],
@@ -848,10 +950,7 @@ export function useStatsPage() {
       ...base,
       plugins: {
         ...base.plugins,
-        legend: {
-          display: true,
-          labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-        },
+        legend: quietLegend(true),
       },
       scales: {
         ...base.scales,
@@ -957,15 +1056,7 @@ export function useStatsPage() {
     const datasets = []
     if (hasBand && labels.length) {
       datasets.push(bandDataset('WHO P97', bands.map((b) => b?.p97 ?? null), chartColors.value.ref))
-      datasets.push({
-        label: 'WHO P50',
-        data: bands.map((b) => b?.p50 ?? null),
-        borderColor: chartColors.value.ref,
-        pointRadius: 0,
-        fill: false,
-        borderWidth: 1.5,
-        spanGaps: true,
-      })
+      datasets.push(bandDataset('WHO P50', bands.map((b) => b?.p50 ?? null), chartColors.value.ref, [8, 5]))
       datasets.push(bandDataset('WHO P3', bands.map((b) => b?.p3 ?? null), chartColors.value.ref, [3, 3]))
     }
     datasets.push({
@@ -991,15 +1082,7 @@ export function useStatsPage() {
     const datasets = []
     if (hasBand && labels.length) {
       datasets.push(bandDataset('WHO P97', bands.map((b) => b?.p97 ?? null), chartColors.value.ref))
-      datasets.push({
-        label: 'WHO P50',
-        data: bands.map((b) => b?.p50 ?? null),
-        borderColor: chartColors.value.ref,
-        pointRadius: 0,
-        fill: false,
-        borderWidth: 1.5,
-        spanGaps: true,
-      })
+      datasets.push(bandDataset('WHO P50', bands.map((b) => b?.p50 ?? null), chartColors.value.ref, [8, 5]))
       datasets.push(bandDataset('WHO P3', bands.map((b) => b?.p3 ?? null), chartColors.value.ref, [3, 3]))
     }
     datasets.push({
@@ -1017,10 +1100,7 @@ export function useStatsPage() {
     ...axisOptionsForCount((growth.value.series || []).length),
     plugins: {
       ...commonOptions.value.plugins,
-      legend: {
-        display: true,
-        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-      },
+      legend: quietLegend(false),
     },
   }))
 
