@@ -60,11 +60,22 @@ app.use(Dialog)
 app.use(SwipeCell)
 
 setToastDefaultOptions({
-  duration: 2500,
-  forbidClick: true,
+  duration: 2200,
+  forbidClick: false,
+  overlay: false,
+  position: 'top',
+  className: 'app-toast',
 })
-setToastDefaultOptions('fail', { className: 'app-toast--fail' })
-setToastDefaultOptions('success', { className: 'app-toast--success' })
+setToastDefaultOptions('fail', { className: 'app-toast app-toast--fail', forbidClick: false })
+setToastDefaultOptions('success', { className: 'app-toast app-toast--success', forbidClick: false })
+setToastDefaultOptions('loading', { forbidClick: true, position: 'middle' })
+
+function clearStaleToastLock() {
+  if (document.querySelector('.van-toast')) return
+  document.body.classList.remove('van-toast--unclickable')
+}
+document.addEventListener('touchend', clearStaleToastLock, { passive: true })
+document.addEventListener('pointerup', clearStaleToastLock, { passive: true })
 app.use(TimePicker)
 app.use(DatePicker)
 app.use(PickerGroup)

@@ -77,23 +77,61 @@ onMounted(() => {
   background: var(--app-surface) !important;
   color: var(--app-cocoa) !important;
 }
+.van-toast,
+.app-toast.van-toast {
+  width: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: min(22rem, calc(100vw - 2rem)) !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 0.4rem;
+  padding: 0.55rem 0.95rem !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--app-surface) 92%, transparent) !important;
+  color: var(--app-cocoa) !important;
+  border: 1px solid color-mix(in srgb, var(--app-border) 78%, transparent) !important;
+  box-shadow: var(--app-elev, 0 10px 28px rgba(80, 65, 45, 0.08)) !important;
+  backdrop-filter: saturate(160%) blur(18px);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  font-weight: 500 !important;
+  pointer-events: none !important;
+}
+.van-toast--top {
+  top: calc(var(--safe-top, 0px) + 0.85rem) !important;
+}
+.van-toast .van-toast__text,
+.van-toast .van-icon,
+.van-toast .van-loading__spinner {
+  color: inherit !important;
+}
+.van-toast .van-toast__icon,
+.van-toast .van-icon {
+  font-size: 1rem !important;
+  margin: 0 !important;
+  width: 1rem !important;
+  height: 1rem !important;
+}
+.van-toast .van-toast__text {
+  margin: 0 !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+}
 .app-toast--fail.van-toast {
-  background: var(--app-status-alert-bg) !important;
+  background: color-mix(in srgb, var(--app-status-alert-bg) 88%, var(--app-surface)) !important;
   color: var(--app-status-alert) !important;
-  border: 1.5px solid color-mix(in srgb, var(--app-status-alert) 35%, transparent);
+  border-color: color-mix(in srgb, var(--app-status-alert) 22%, transparent) !important;
 }
-.app-toast--fail.van-toast .van-toast__text,
-.app-toast--fail.van-toast .van-icon {
-  color: var(--app-status-alert) !important;
-}
-
 .app-toast--success.van-toast {
-  background: var(--app-status-safe-bg) !important;
+  background: color-mix(in srgb, var(--app-status-safe-bg) 82%, var(--app-surface)) !important;
   color: var(--app-status-safe) !important;
-  border: 1.5px solid color-mix(in srgb, var(--app-status-safe) 35%, transparent);
+  border-color: color-mix(in srgb, var(--app-status-safe) 22%, transparent) !important;
 }
-.app-toast--success.van-toast .van-toast__text,
-.app-toast--success.van-toast .van-icon {
-  color: var(--app-status-safe) !important;
+.van-toast--loading {
+  min-width: 5.5rem !important;
+  min-height: 5.5rem !important;
+  flex-direction: column !important;
+  border-radius: var(--app-radius-card, 1.375rem) !important;
 }
 </style>

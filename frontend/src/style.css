@@ -2684,11 +2684,12 @@ button {
 
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
-/* Toast / Dialog — 高对比度，深浅色模式均清晰可读 */
+/* Toast / Dialog — 跟随杂志风，避免默认深色方块 */
 :root {
-  --van-toast-background: rgba(29, 29, 31, 0.92);
-  --van-toast-text-color: #ffffff;
-  --van-toast-loading-icon-color: #ffffff;
+  --van-toast-background: color-mix(in srgb, var(--app-surface) 92%, transparent);
+  --van-toast-text-color: var(--app-cocoa);
+  --van-toast-loading-icon-color: var(--app-cocoa);
+  --van-toast-position-top-distance: calc(var(--safe-top, 0px) + 0.85rem);
   --van-dialog-background: var(--app-surface);
   --van-text-color: var(--app-cocoa);
   --van-dialog-has-title-message-text-color: var(--app-cocoa-secondary);
@@ -2702,9 +2703,9 @@ button {
 }
 
 :root.dark {
-  --van-toast-background: rgba(245, 245, 247, 0.94);
-  --van-toast-text-color: #1d1d1f;
-  --van-toast-loading-icon-color: #1d1d1f;
+  --van-toast-background: color-mix(in srgb, var(--app-surface) 92%, transparent);
+  --van-toast-text-color: var(--app-cocoa);
+  --van-toast-loading-icon-color: var(--app-cocoa);
 }
 
 :root.theme-black {
@@ -2719,26 +2720,16 @@ button {
   --van-toast-loading-icon-color: #ffffff;
 }
 
-.van-toast {
-  background: var(--van-toast-background) !important;
-  color: var(--van-toast-text-color) !important;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28) !important;
-  font-weight: 600 !important;
-}
-
-.van-toast .van-toast__text,
-.van-toast .van-icon,
-.van-toast .van-loading__spinner {
-  color: var(--van-toast-text-color) !important;
-}
-
 .van-dialog {
   background: var(--app-surface) !important;
+  border-radius: var(--app-radius-card, 1.375rem) !important;
+  overflow: hidden;
+  box-shadow: var(--app-elev, 0 10px 28px rgba(80, 65, 45, 0.08));
 }
 
 .van-dialog__header {
   color: var(--app-cocoa) !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
 }
 
 .van-dialog__message,
