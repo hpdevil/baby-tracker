@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showFailToast } from 'vant'
-import { familyApi } from '../api'
+import { familyApi, settingsApi } from '../api'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -21,6 +21,7 @@ const TYPE_OPTIONS = [
   { key: 'diet', label: '饮食' },
   { key: 'growth', label: '成长' },
   { key: 'vaccine', label: '疫苗标记' },
+  { key: 'vault', label: '小金库' },
 ]
 
 const loading = ref(true)
@@ -30,6 +31,8 @@ const members = ref([])
 const counts = ref({})
 const currentMemberId = ref(0)
 const purgeSelected = ref([])
+const vaultEnabled = ref(false)
+const togglingVault = ref(false)
 
 async function load() {
   loading.value = true
@@ -44,10 +47,27 @@ async function load() {
     members.value = data.members || []
     counts.value = data.counts || {}
     currentMemberId.value = data.currentMemberId
+    vaultEnabled.value = !!data.family.vaultEnabled
+    auth.setVaultEnabled(vaultEnabled.value)
   } catch (err) {
     showFailToast(err.message || '加载失败')
   } finally {
     loading.value = false
+  }
+}
+
+async function toggleVault() {
+  togglingVault.value = true
+  try {
+    const next = !vaultEnabled.value
+    const { data } = await settingsApi.update({ vaultEnabled: next })
+    vaultEnabled.value = !!data.vaultEnabled
+    auth.setVaultEnabled(vaultEnabled.value)
+    showSuccessToast(next ? '已开启：底栏出现小金库' : '已关闭小金库入口')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    togglingVault.value = false
   }
 }
 
@@ -195,6 +215,24 @@ onMounted(load)
             保存资料
           </van-button>
         </div>
+      </section>
+
+      <section class="card p-4 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-cocoa">小金库</h3>
+          <p class="text-xs text-muted mt-1 leading-relaxed">
+            开启后底栏出现小金库，可记压岁钱和花销。
+          </p>
+        </div>
+        <button
+          type="button"
+          class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+          :class="{ 'btn-chip--active': vaultEnabled }"
+          :disabled="togglingVault"
+          @click="toggleVault"
+        >
+          {{ vaultEnabled ? '已开' : '已关' }}
+        </button>
       </section>
 
       <section class="card p-4">

@@ -246,6 +246,7 @@ async function maybeRedirectSimple() {
   try {
     const { data } = await settingsApi.get()
     if (typeof data.allergyBaby === 'boolean') auth.setAllergyBaby(data.allergyBaby)
+    if (typeof data.vaultEnabled === 'boolean') auth.setVaultEnabled(data.vaultEnabled)
     if (data.simpleModeDefault) {
       router.replace({ name: 'night' })
       return true

@@ -323,6 +323,20 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_allergy_plans_family ON allergy_plans(family_id);
   CREATE INDEX IF NOT EXISTS idx_allergy_events_family ON allergy_plan_events(family_id, at DESC);
 
+  CREATE TABLE IF NOT EXISTS vault_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id INTEGER NOT NULL REFERENCES family(id),
+    member_id INTEGER REFERENCES members(id),
+    timestamp TEXT NOT NULL,
+    direction TEXT NOT NULL CHECK(direction IN ('in', 'out')),
+    amount_cents INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    party TEXT,
+    remark TEXT,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_vault_family_ts ON vault_records(family_id, timestamp DESC);
+
   CREATE TABLE IF NOT EXISTS admin_audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     action TEXT NOT NULL,
@@ -376,6 +390,7 @@ function runMigrations(db) {
     'ALTER TABLE family ADD COLUMN bark_device_keys TEXT',
     'ALTER TABLE family ADD COLUMN use_server_bark INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE family ADD COLUMN notify_feeding_overdue INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE family ADD COLUMN vault_enabled INTEGER NOT NULL DEFAULT 0',
   ]
   for (const sql of migrations) {
     try { db.exec(sql) } catch { /* column exists */ }
@@ -494,6 +509,7 @@ function migrateMojibakeMemberRoles(db) {
     'solid_records',
     'diet_records',
     'vaccine_records',
+    'vault_records',
     'photos',
     'photo_day_likes',
     'photo_day_comments',

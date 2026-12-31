@@ -47,6 +47,7 @@ const routes = [
       { path: '', name: 'home', component: () => import('../views/HomeView.vue') },
       { path: 'timeline', name: 'timeline', component: () => import('../views/TimelineView.vue') },
       { path: 'milk-plan', name: 'milk-plan', component: () => import('../views/MilkPlanView.vue') },
+      { path: 'vault', name: 'vault', component: () => import('../views/VaultView.vue') },
       { path: 'diet', redirect: { name: 'milk-plan' } },
       { path: 'stats', name: 'stats', component: () => import('../views/StatsView.vue') },
       { path: 'tips', name: 'tips', component: () => import('../views/TipsView.vue') },

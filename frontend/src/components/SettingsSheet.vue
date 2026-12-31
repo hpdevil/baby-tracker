@@ -21,6 +21,7 @@ const feedingThresholds = ref({
   hydrolyzed_formula: 4,
 })
 const allergyBaby = ref(false)
+const vaultEnabled = ref(false)
 const simpleModeDefault = ref(false)
 const gender = ref('boy')
 const barkConfigured = ref(false)
@@ -59,6 +60,8 @@ watch(() => props.show, async (v) => {
     if (data.feedingThresholds) feedingThresholds.value = data.feedingThresholds
     allergyBaby.value = !!data.allergyBaby
     auth.setAllergyBaby(allergyBaby.value)
+    vaultEnabled.value = !!data.vaultEnabled
+    auth.setVaultEnabled(vaultEnabled.value)
     simpleModeDefault.value = !!data.simpleModeDefault
     gender.value = data.gender === 'girl' ? 'girl' : 'boy'
     barkConfigured.value = !!data.barkConfigured
@@ -76,6 +79,7 @@ watch(() => props.show, async (v) => {
     notifyMilkPlan.value = true
     milkPlanNotifyAvailable.value = false
     allergyBaby.value = !!auth.allergyBaby
+    vaultEnabled.value = !!auth.vaultEnabled
     simpleModeDefault.value = false
     gender.value = auth.gender
     barkConfigured.value = false
@@ -203,6 +207,21 @@ async function toggleSimpleModeDefault() {
     const { data } = await settingsApi.update({ simpleModeDefault: next })
     simpleModeDefault.value = !!data.simpleModeDefault
     showSuccessToast(next ? '下次打开将进入简易模式' : '已关闭默认简易模式')
+  } catch (err) {
+    showFailToast(err.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleVaultEnabled() {
+  saving.value = true
+  try {
+    const next = !vaultEnabled.value
+    const { data } = await settingsApi.update({ vaultEnabled: next })
+    vaultEnabled.value = !!data.vaultEnabled
+    auth.setVaultEnabled(vaultEnabled.value)
+    showSuccessToast(next ? '已开启：底栏出现小金库' : '已关闭小金库入口')
   } catch (err) {
     showFailToast(err.message || '保存失败')
   } finally {
@@ -364,6 +383,24 @@ async function logout() {
                 @click="toggleAllergyBaby"
               >
                 {{ allergyBaby ? '已开' : '已关' }}
+              </button>
+            </div>
+
+            <div class="p-4 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-cocoa">小金库</div>
+                <p class="text-xs font-medium text-muted mt-1 leading-relaxed">
+                  开启后底栏出现小金库，可记压岁钱、红包和花销。
+                </p>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 px-3 py-2 rounded-full text-xs font-bold btn-chip"
+                :class="{ 'btn-chip--active': vaultEnabled }"
+                :disabled="saving"
+                @click="toggleVaultEnabled"
+              >
+                {{ vaultEnabled ? '已开' : '已关' }}
               </button>
             </div>
 

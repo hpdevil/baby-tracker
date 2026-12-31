@@ -36,6 +36,7 @@ import spitRoutes from './routes/spit.js'
 import solidsRoutes from './routes/solids.js'
 import dietRoutes from './routes/diet.js'
 import allergyPlanRoutes from './routes/allergyPlan.js'
+import vaultRoutes from './routes/vault.js'
 import vaccineRoutes from './routes/vaccines.js'
 import { checkAllFamiliesReminders } from './services/feedingReminder.js'
 import { checkAllergyPlanReminders } from './services/allergyPlanReminder.js'
@@ -96,6 +97,7 @@ app.use('/api/spit', spitRoutes)
 app.use('/api/solids', solidsRoutes)
 app.use('/api/diet', dietRoutes)
 app.use('/api/allergy-plan', allergyPlanRoutes)
+app.use('/api/vault', vaultRoutes)
 app.use('/api/vaccines', vaccineRoutes)
 app.use('/api/settings', settingsRoutes)
 app.use('/api/quick', quickRoutes)

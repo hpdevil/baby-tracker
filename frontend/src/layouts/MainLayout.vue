@@ -14,9 +14,13 @@ const homeResetSignal = ref(0)
 provide('homeResetSignal', homeResetSignal)
 provide('appScrollEl', mainRef)
 
-const tabPaths = computed(() =>
-  auth.allergyBaby ? ['/', '/timeline', '/milk-plan', '/stats'] : ['/', '/timeline', '/stats']
-)
+const tabPaths = computed(() => {
+  const paths = ['/', '/timeline']
+  if (auth.allergyBaby) paths.push('/milk-plan')
+  if (auth.vaultEnabled) paths.push('/vault')
+  paths.push('/stats')
+  return paths
+})
 
 const activeTab = computed({
   get() {
@@ -24,6 +28,10 @@ const activeTab = computed({
     if (route.path.startsWith('/timeline')) return paths.indexOf('/timeline')
     if (route.path.startsWith('/milk-plan') || route.path.startsWith('/diet')) {
       const i = paths.indexOf('/milk-plan')
+      return i >= 0 ? i : 0
+    }
+    if (route.path.startsWith('/vault')) {
+      const i = paths.indexOf('/vault')
       return i >= 0 ? i : 0
     }
     if (route.path.startsWith('/stats')) return paths.indexOf('/stats')
@@ -37,6 +45,7 @@ onMounted(async () => {
   try {
     const { data } = await settingsApi.get()
     if (typeof data.allergyBaby === 'boolean') auth.setAllergyBaby(data.allergyBaby)
+    if (typeof data.vaultEnabled === 'boolean') auth.setVaultEnabled(data.vaultEnabled)
   } catch {
     /* ignore */
   }
@@ -79,6 +88,7 @@ function onTabChange(index) {
       <van-tabbar-item>首页</van-tabbar-item>
       <van-tabbar-item>时光轴</van-tabbar-item>
       <van-tabbar-item v-if="auth.allergyBaby">转奶</van-tabbar-item>
+      <van-tabbar-item v-if="auth.vaultEnabled">小金库</van-tabbar-item>
       <van-tabbar-item>统计</van-tabbar-item>
     </van-tabbar>
   </div>

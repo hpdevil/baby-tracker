@@ -120,6 +120,7 @@ router.post('/login', (req, res) => {
       expiresAt: access.expiresAt,
       unlimited: !!access.unlimited,
       allergyBaby: !!family.allergy_baby,
+      vaultEnabled: !!family.vault_enabled,
       simpleModeDefault: !!family.night_auto,
     },
     member: { id: member.id, role: member.role },

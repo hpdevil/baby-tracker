@@ -161,6 +161,13 @@ export const insightsApi = {
   alerts: () => api.get('/insights/alerts'),
 }
 
+export const vaultApi = {
+  list: () => api.get('/vault'),
+  create: (data) => api.post('/vault', data),
+  update: (id, data) => api.put(`/vault/${id}`, data),
+  remove: (id) => api.delete(`/vault/${id}`),
+}
+
 export const settingsApi = {
   get: () => api.get('/settings'),
   update: (data) => api.patch('/settings', data),
