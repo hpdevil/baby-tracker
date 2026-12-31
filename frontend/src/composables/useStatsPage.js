@@ -509,10 +509,7 @@ export function useStatsPage() {
     ...axisOptionsForCount(pumping.value.data.length),
     plugins: {
       ...commonOptions.value.plugins,
-      legend: {
-        display: true,
-        labels: { boxWidth: 10, font: { size: 9 }, color: chartColors.value.tick },
-      },
+      legend: { display: false },
     },
   }))
 

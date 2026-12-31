@@ -271,70 +271,68 @@ onMounted(loadAiStatus)
       </div>
     </div>
 
-    <div class="px-4 md:px-6 mb-3">
-      <div class="card px-4 py-3 flex items-center justify-between gap-3">
-        <div>
-          <div class="text-xs font-semibold text-muted">宝宝当前月龄参考</div>
-          <div class="text-lg font-extrabold text-cocoa mt-0.5">
-            出生第 <span class="tabular-nums text-btn-milk-text">{{ ageDays }}</span> 天
+    <div class="px-4 md:px-6 mb-4">
+      <div class="stats-overview card">
+        <div class="stats-overview__top">
+          <div>
+            <div class="text-xs font-semibold text-muted">宝宝当前月龄参考</div>
+            <div class="text-lg font-extrabold text-cocoa mt-0.5">
+              出生第 <span class="tabular-nums text-btn-milk-text">{{ ageDays }}</span> 天
+            </div>
           </div>
+          <span class="stat-badge">WHO · AAP</span>
         </div>
-        <span class="stat-badge">WHO · AAP</span>
-      </div>
-    </div>
-
-    <div class="px-4 md:px-6 mb-2">
-      <div class="stats-range">
-        <div class="stats-range__seg" role="group" aria-label="统计区间">
+        <div class="stats-range">
+          <div class="stats-range__seg" role="group" aria-label="统计区间">
+            <button
+              v-for="d in DAY_OPTIONS"
+              :key="d.value"
+              type="button"
+              class="stats-range__btn"
+              :class="{ 'is-on': rangeMode === 'preset' && days === d.value }"
+              @click="selectPreset(d.value)"
+            >
+              {{ d.label }}
+            </button>
+          </div>
           <button
-            v-for="d in DAY_OPTIONS"
-            :key="d.value"
             type="button"
-            class="stats-range__btn"
-            :class="{ 'is-on': rangeMode === 'preset' && days === d.value }"
-            @click="selectPreset(d.value)"
+            class="stats-range__custom"
+            :class="{ 'is-on': rangeMode === 'custom' }"
+            @click="openCustomRange"
           >
-            {{ d.label }}
+            自定义
           </button>
         </div>
-        <button
-          type="button"
-          class="stats-range__custom"
-          :class="{ 'is-on': rangeMode === 'custom' }"
-          @click="openCustomRange"
-        >
-          自定义
-        </button>
-      </div>
-    </div>
-    <p class="px-4 md:px-6 mb-3 text-[11px] font-semibold text-muted">
-      当前范围 · {{ rangeLabel }}
-      <span v-if="rangeMode === 'preset'"> · 图表从有数据日起展示</span>
-    </p>
-
-    <div
-      v-if="!loading && rangeHighlights.length"
-      class="px-4 md:px-6 mb-4 grid grid-cols-2 gap-2"
-    >
-      <div
-        v-for="c in rangeHighlights"
-        :key="c.key"
-        class="stats-hl rounded-2xl border border-border-soft bg-surface px-3 py-2.5"
-      >
-        <div class="text-[10px] font-bold text-muted">{{ c.title }}</div>
+        <p class="stats-overview__range">
+          {{ rangeLabel }}
+          <span v-if="rangeMode === 'preset'"> · 图表从有数据日起展示</span>
+        </p>
         <div
-          class="text-base font-extrabold tabular-nums mt-0.5"
-          :class="
-            c.level === 'warn' || c.level === 'alert'
-              ? 'text-status-warn'
-              : c.level === 'safe'
-                ? 'text-btn-milk-text'
-                : 'text-cocoa'
-          "
+          v-if="!loading && rangeHighlights.length"
+          class="stats-overview__grid"
         >
-          {{ c.value }}
+          <div
+            v-for="c in rangeHighlights"
+            :key="c.key"
+            class="stats-hl"
+          >
+            <div class="stats-hl__title">{{ c.title }}</div>
+            <div
+              class="stats-hl__value tabular-nums"
+              :class="
+                c.level === 'warn' || c.level === 'alert'
+                  ? 'text-status-warn'
+                  : c.level === 'safe'
+                    ? 'text-btn-milk-text'
+                    : 'text-cocoa'
+              "
+            >
+              {{ c.value }}
+            </div>
+            <p class="stats-hl__hint">{{ c.hint }}</p>
+          </div>
         </div>
-        <p class="text-[10px] font-semibold text-muted mt-1 leading-snug line-clamp-2">{{ c.hint }}</p>
       </div>
     </div>
 
@@ -360,237 +358,252 @@ onMounted(loadAiStatus)
     <van-loading v-if="loading" class="flex justify-center py-10" />
 
     <template v-else>
-      <div class="px-4 md:px-6 space-y-4">
-        <div class="stat-card">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h3 class="stat-card__title">喂奶量趋势</h3>
-              <p class="stat-card__ref">
-                第{{ ageDays }}天当前建议 {{ feedingGuide.dailyMlMin }}-{{ feedingGuide.dailyMlMax }}ml/天 · {{ feedingGuide.feedsPerDay }} · {{ feedingGuide.perFeed }}
-                （图中参考线随当日日龄变化）
-              </p>
-              <p class="text-xs font-bold mt-1" :class="feedingAssess.level === 'warn' ? 'text-status-warn' : 'text-btn-milk-text'">
-                {{ feedingAssess.text }}
-              </p>
+      <div class="px-4 md:px-6 stats-stack">
+        <section class="stats-section">
+          <h3 class="stats-section__title">喂养</h3>
+          <div class="stat-card">
+            <div class="stat-card__head">
+              <div class="min-w-0">
+                <h4 class="stat-card__title">喂奶量趋势</h4>
+                <p class="stat-card__ref">
+                  建议 {{ feedingGuide.dailyMlMin }}-{{ feedingGuide.dailyMlMax }}ml/天 · {{ feedingGuide.feedsPerDay }} · {{ feedingGuide.perFeed }}
+                </p>
+              </div>
+              <div v-if="avgFeeding" class="stat-card__kpi">
+                <div class="stat-card__kpi-num text-btn-milk-text">{{ avgFeeding }}</div>
+                <div class="stat-card__kpi-cap">日均 ml</div>
+              </div>
             </div>
-            <div v-if="avgFeeding" class="text-right shrink-0">
-              <div class="text-lg font-bold text-btn-milk-text tabular-nums">{{ avgFeeding }}</div>
-              <div class="text-[10px] font-semibold text-muted">日均 ml</div>
+            <p class="stat-card__note" :class="feedingAssess.level === 'warn' ? 'text-status-warn' : 'text-btn-milk-text'">
+              {{ feedingAssess.text }}
+            </p>
+            <div class="stat-card__chart">
+              <Line :data="feedingChart" :options="feedingLegend" />
             </div>
           </div>
-          <div class="stat-card__chart">
-            <Line :data="feedingChart" :options="feedingLegend" />
-          </div>
-        </div>
 
-        <div class="stat-card">
-          <h3 class="stat-card__title">喂奶按类型</h3>
-          <p class="stat-card__ref">每日各类型计量合计（ml）· 堆叠柱状图</p>
-          <div v-if="feedingTypes.totals" class="flex flex-wrap gap-2 mb-2 text-[10px] font-bold text-cocoa">
-            <span v-for="key in FEEDING_TYPE_KEYS" :key="key" class="px-2 py-0.5 rounded-full bg-surface border border-border-soft tabular-nums">
-              {{ STATS_FEEDING_LABELS[key] || TYPE_LABELS[key] }} {{ feedingTypes.totals[key]?.totalMl || 0 }} ml
-            </span>
+          <div class="stat-card">
+            <h4 class="stat-card__title">喂奶按类型</h4>
+            <p class="stat-card__ref">每日各类型计量合计（ml）</p>
+            <div v-if="feedingTypes.totals" class="stat-card__chips">
+              <span v-for="key in FEEDING_TYPE_KEYS" :key="key" class="stat-chip">
+                {{ STATS_FEEDING_LABELS[key] || TYPE_LABELS[key] }} {{ feedingTypes.totals[key]?.totalMl || 0 }} ml
+              </span>
+            </div>
+            <div class="stat-card__chart">
+              <Bar :data="feedingTypeChart" :options="feedingTypeStackOptions" />
+            </div>
           </div>
-          <div class="stat-card__chart">
-            <Bar :data="feedingTypeChart" :options="feedingTypeStackOptions" />
-          </div>
-        </div>
 
-        <div class="stat-card">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h3 class="stat-card__title">喂奶间隔</h3>
-              <p class="stat-card__ref">
-                实线日均 · 虚线当日最长 · 过长间隔会当漏记排除
-              </p>
-              <p
-                class="text-xs font-bold mt-1"
-                :class="intervalAssess.level === 'warn' ? 'text-status-warn' : 'text-btn-milk-text'"
-              >
-                {{ intervalAssess.text }}
-              </p>
-            </div>
-            <div v-if="avgIntervalHours != null" class="text-right shrink-0">
-              <div class="text-lg font-bold text-btn-milk-text tabular-nums">{{ avgIntervalHours }}</div>
-              <div class="text-[10px] font-semibold text-muted">区间均 h</div>
-            </div>
-          </div>
-          <div
-            v-if="feedingIntervals.summary"
-            class="grid grid-cols-3 gap-2 mt-3 mb-1"
-          >
-            <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
-              <div class="text-[10px] font-semibold text-muted">最短</div>
-              <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
-                {{ feedingIntervals.summary.minHours != null ? feedingIntervals.summary.minHours + ' h' : '—' }}
+          <div class="stat-card">
+            <div class="stat-card__head">
+              <div class="min-w-0">
+                <h4 class="stat-card__title">喂奶间隔</h4>
+                <p class="stat-card__ref">实线日均 · 虚线当日最长 · 过长间隔会当漏记排除</p>
+              </div>
+              <div v-if="avgIntervalHours != null" class="stat-card__kpi">
+                <div class="stat-card__kpi-num text-btn-milk-text">{{ avgIntervalHours }}</div>
+                <div class="stat-card__kpi-cap">区间均 h</div>
               </div>
             </div>
-            <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
-              <div class="text-[10px] font-semibold text-muted">最长</div>
-              <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
-                {{ feedingIntervals.summary.maxHours != null ? feedingIntervals.summary.maxHours + ' h' : '—' }}
+            <p
+              class="stat-card__note"
+              :class="intervalAssess.level === 'warn' ? 'text-status-warn' : 'text-btn-milk-text'"
+            >
+              {{ intervalAssess.text }}
+            </p>
+            <div
+              v-if="feedingIntervals.summary"
+              class="stat-mini-grid"
+            >
+              <div class="stat-mini">
+                <div class="stat-mini__label">最短</div>
+                <div class="stat-mini__value">
+                  {{ feedingIntervals.summary.minHours != null ? feedingIntervals.summary.minHours + ' h' : '—' }}
+                </div>
+              </div>
+              <div class="stat-mini">
+                <div class="stat-mini__label">最长</div>
+                <div class="stat-mini__value">
+                  {{ feedingIntervals.summary.maxHours != null ? feedingIntervals.summary.maxHours + ' h' : '—' }}
+                </div>
+              </div>
+              <div class="stat-mini">
+                <div class="stat-mini__label">日均顿数</div>
+                <div class="stat-mini__value">
+                  {{ feedingIntervals.summary.avgFeedsPerDay }}
+                </div>
               </div>
             </div>
-            <div class="rounded-xl border border-border-soft bg-surface px-2.5 py-2">
-              <div class="text-[10px] font-semibold text-muted">日均顿数</div>
-              <div class="text-sm font-extrabold text-cocoa tabular-nums mt-0.5">
-                {{ feedingIntervals.summary.avgFeedsPerDay }}
-              </div>
+            <div class="stat-card__chart">
+              <Line :data="feedingIntervalChart" :options="feedingIntervalOptions" />
             </div>
           </div>
-          <div class="stat-card__chart">
-            <Line :data="feedingIntervalChart" :options="feedingIntervalOptions" />
-          </div>
-        </div>
+        </section>
 
         <van-loading v-if="chartsLoading && !chartsReady" class="flex justify-center py-6" />
 
         <template v-if="chartsReady">
-        <div class="stat-card">
-          <h3 class="stat-card__title">泵奶合计</h3>
-          <p class="stat-card__ref">每日泵出总量（ml）</p>
-          <div class="stat-card__chart">
-            <Line :data="pumpingChart" :options="pumpingLineOptions" />
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <h3 class="stat-card__title">泵奶左右比例</h3>
-          <p class="stat-card__ref">按日左右侧计量堆叠 · 仅统计有分侧记录的量</p>
-          <div v-if="pumpingSideTotals && (pumpingSideTotals.leftMl > 0 || pumpingSideTotals.rightMl > 0)" class="mb-3">
-            <div class="flex justify-between text-[11px] font-bold text-cocoa mb-1.5">
-              <span>左 {{ pumpingSideTotals.leftMl }} ml · {{ pumpingSideTotals.leftPct ?? 0 }}%</span>
-              <span>右 {{ pumpingSideTotals.rightMl }} ml · {{ pumpingSideTotals.rightPct ?? 0 }}%</span>
-            </div>
-            <div class="h-2.5 rounded-full overflow-hidden flex bg-surface border border-border-soft">
-              <div
-                class="h-full"
-                :style="{
-                  width: `${pumpingSideTotals.leftPct || 0}%`,
-                  background: theme.isBlack
-                    ? '#D4A0E8'
-                    : theme.isDora
-                      ? '#03ADF0'
-                      : theme.isDark
-                        ? '#CE93D8'
-                        : '#6A1B9A',
-                }"
-              />
-              <div
-                class="h-full"
-                :style="{
-                  width: `${pumpingSideTotals.rightPct || 0}%`,
-                  background: theme.isBlack
-                    ? '#80CBC4'
-                    : theme.isDora
-                      ? '#FED037'
-                      : theme.isDark
-                        ? '#80CBC4'
-                        : '#00796B',
-                }"
-              />
-            </div>
-          </div>
-          <div class="stat-card__chart">
-            <Bar :data="pumpingSideChart" :options="pumpingSideOptions" />
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h3 class="stat-card__title">吐奶</h3>
-              <p class="stat-card__ref">实线为每日吐出量（ml）· 虚线为次数</p>
-            </div>
-            <div v-if="avgSpitMl" class="text-right shrink-0">
-              <div class="text-lg font-bold text-btn-spit-text tabular-nums">{{ avgSpitMl }}</div>
-              <div class="text-[10px] font-semibold text-muted">有吐日均 ml</div>
-            </div>
-          </div>
-          <div class="stat-card__chart">
-            <Line :data="spitChart" :options="spitChartOptions" />
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h3 class="stat-card__title">辅食</h3>
-              <p class="stat-card__ref">实线为每日次数 · 虚线为其中的新食物</p>
-            </div>
-            <div v-if="avgSolidMeals" class="text-right shrink-0">
-              <div class="text-lg font-bold text-btn-solid-text tabular-nums">{{ avgSolidMeals }}</div>
-              <div class="text-[10px] font-semibold text-muted">有记日均次</div>
-            </div>
-          </div>
-          <div class="stat-card__chart">
-            <Line :data="solidsChart" :options="solidsChartOptions" />
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <h3 class="stat-card__title">睡眠时长</h3>
-          <p class="stat-card__ref">
-            当前建议 {{ sleepGuide.totalHours }}/天 · 图中参考线随当日日龄变化 · 实线为手记睡眠
-          </p>
-          <div class="stat-card__chart">
-            <Line :data="sleepChart" :options="sleepLineOptions" />
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <h3 class="stat-card__title">体温记录</h3>
-          <p class="stat-card__ref">
-            腋温正常 {{ TEMP_REF.normalMin }}-{{ TEMP_REF.normalMax }}°C · ≥{{ TEMP_REF.fever }}°C 为发热
-          </p>
-          <div class="stat-card__chart">
-            <Line :data="tempChart" :options="tempChartOptions" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section class="stats-section">
+          <h3 class="stats-section__title">泵奶</h3>
           <div class="stat-card">
-            <h3 class="stat-card__title">小便次数</h3>
-            <p class="stat-card__ref">「都有」会计入小便 +1</p>
+            <h4 class="stat-card__title">泵奶合计</h4>
+            <p class="stat-card__ref">每日泵出总量（ml）</p>
             <div class="stat-card__chart">
-              <Bar :data="diaperPeeChart" :options="commonOptions" />
+              <Line :data="pumpingChart" :options="pumpingLineOptions" />
             </div>
           </div>
+
           <div class="stat-card">
-            <h3 class="stat-card__title">大便次数</h3>
-            <p class="stat-card__ref">「都有」会计入大便 +1</p>
+            <h4 class="stat-card__title">泵奶左右比例</h4>
+            <p class="stat-card__ref">按日左右侧计量堆叠 · 仅统计有分侧记录的量</p>
+            <div v-if="pumpingSideTotals && (pumpingSideTotals.leftMl > 0 || pumpingSideTotals.rightMl > 0)" class="mb-3">
+              <div class="flex justify-between text-[11px] font-bold text-cocoa mb-1.5">
+                <span>左 {{ pumpingSideTotals.leftMl }} ml · {{ pumpingSideTotals.leftPct ?? 0 }}%</span>
+                <span>右 {{ pumpingSideTotals.rightMl }} ml · {{ pumpingSideTotals.rightPct ?? 0 }}%</span>
+              </div>
+              <div class="h-2.5 rounded-full overflow-hidden flex bg-surface border border-border-soft">
+                <div
+                  class="h-full"
+                  :style="{
+                    width: `${pumpingSideTotals.leftPct || 0}%`,
+                    background: theme.isBlack
+                      ? '#D4A0E8'
+                      : theme.isDora
+                        ? '#03ADF0'
+                        : theme.isDark
+                          ? '#CE93D8'
+                          : '#6A1B9A',
+                  }"
+                />
+                <div
+                  class="h-full"
+                  :style="{
+                    width: `${pumpingSideTotals.rightPct || 0}%`,
+                    background: theme.isBlack
+                      ? '#80CBC4'
+                      : theme.isDora
+                        ? '#FED037'
+                        : theme.isDark
+                          ? '#80CBC4'
+                          : '#00796B',
+                  }"
+                />
+              </div>
+            </div>
             <div class="stat-card__chart">
-              <Bar :data="diaperPoopChart" :options="commonOptions" />
+              <Bar :data="pumpingSideChart" :options="pumpingSideOptions" />
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="stat-card">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="stat-card__title">体重 · WHO {{ growthGenderLabel }}</h3>
-            <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showGrowthForm = true">+ 记录</button>
+        <section class="stats-section">
+          <h3 class="stats-section__title">吐奶与辅食</h3>
+          <div class="stat-card">
+            <div class="stat-card__head">
+              <div class="min-w-0">
+                <h4 class="stat-card__title">吐奶</h4>
+                <p class="stat-card__ref">实线为每日吐出量（ml）· 虚线为次数</p>
+              </div>
+              <div v-if="avgSpitMl" class="stat-card__kpi">
+                <div class="stat-card__kpi-num text-btn-spit-text">{{ avgSpitMl }}</div>
+                <div class="stat-card__kpi-cap">有吐日均 ml</div>
+              </div>
+            </div>
+            <div class="stat-card__chart">
+              <Line :data="spitChart" :options="spitChartOptions" />
+            </div>
           </div>
-          <p class="stat-card__ref">
-            按所选 {{ days }} 天展示实测点 · 虚线为当前月龄 WHO P3/P50/P97
-          </p>
-          <div class="stat-card__chart">
-            <Line :data="growthWeightChart" :options="growthWeightOptions" />
-          </div>
-        </div>
 
-        <div class="stat-card">
-          <div class="flex items-center justify-between mb-1">
-            <h3 class="stat-card__title">身长 · WHO {{ growthGenderLabel }}</h3>
-            <button type="button" class="text-xs font-bold text-btn-milk-text" @click="showGrowthForm = true">+ 记录</button>
+          <div class="stat-card">
+            <div class="stat-card__head">
+              <div class="min-w-0">
+                <h4 class="stat-card__title">辅食</h4>
+                <p class="stat-card__ref">实线为每日次数 · 虚线为其中的新食物</p>
+              </div>
+              <div v-if="avgSolidMeals" class="stat-card__kpi">
+                <div class="stat-card__kpi-num text-btn-solid-text">{{ avgSolidMeals }}</div>
+                <div class="stat-card__kpi-cap">有记日均次</div>
+              </div>
+            </div>
+            <div class="stat-card__chart">
+              <Line :data="solidsChart" :options="solidsChartOptions" />
+            </div>
           </div>
-          <p class="stat-card__ref">与体重共用查询天数；可只记身长</p>
-          <div class="stat-card__chart stat-card__chart--tall">
-            <Line :data="growthHeightChart" :options="growthHeightOptions" />
+        </section>
+
+        <section class="stats-section">
+          <h3 class="stats-section__title">睡眠与体温</h3>
+          <div class="stat-card">
+            <h4 class="stat-card__title">睡眠时长</h4>
+            <p class="stat-card__ref">
+              建议 {{ sleepGuide.totalHours }}/天 · 实线为手记睡眠
+            </p>
+            <div class="stat-card__chart">
+              <Line :data="sleepChart" :options="sleepLineOptions" />
+            </div>
           </div>
-          <p v-if="growth.records.length" class="text-xs font-semibold text-muted mt-2">
-            本区间已记录 {{ growth.records.length }} 次 · WHO 生长标准
-          </p>
-        </div>
+
+          <div class="stat-card">
+            <h4 class="stat-card__title">体温记录</h4>
+            <p class="stat-card__ref">
+              腋温正常 {{ TEMP_REF.normalMin }}-{{ TEMP_REF.normalMax }}°C · ≥{{ TEMP_REF.fever }}°C 为发热
+            </p>
+            <div class="stat-card__chart">
+              <Line :data="tempChart" :options="tempChartOptions" />
+            </div>
+          </div>
+        </section>
+
+        <section class="stats-section">
+          <h3 class="stats-section__title">尿布</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="stat-card">
+              <h4 class="stat-card__title">小便次数</h4>
+              <p class="stat-card__ref">「都有」会计入小便 +1</p>
+              <div class="stat-card__chart">
+                <Bar :data="diaperPeeChart" :options="commonOptions" />
+              </div>
+            </div>
+            <div class="stat-card">
+              <h4 class="stat-card__title">大便次数</h4>
+              <p class="stat-card__ref">「都有」会计入大便 +1</p>
+              <div class="stat-card__chart">
+                <Bar :data="diaperPoopChart" :options="commonOptions" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="stats-section">
+          <h3 class="stats-section__title">成长</h3>
+          <div class="stat-card">
+            <div class="stat-card__head">
+              <h4 class="stat-card__title">体重 · WHO {{ growthGenderLabel }}</h4>
+              <button type="button" class="stat-card__action" @click="showGrowthForm = true">+ 记录</button>
+            </div>
+            <p class="stat-card__ref">
+              按所选区间展示实测点 · 虚线为当前月龄 WHO P3/P50/P97
+            </p>
+            <div class="stat-card__chart">
+              <Line :data="growthWeightChart" :options="growthWeightOptions" />
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-card__head">
+              <h4 class="stat-card__title">身长 · WHO {{ growthGenderLabel }}</h4>
+              <button type="button" class="stat-card__action" @click="showGrowthForm = true">+ 记录</button>
+            </div>
+            <p class="stat-card__ref">与体重共用查询天数；可只记身长</p>
+            <div class="stat-card__chart stat-card__chart--tall">
+              <Line :data="growthHeightChart" :options="growthHeightOptions" />
+            </div>
+            <p v-if="growth.records.length" class="text-xs font-semibold text-muted mt-2">
+              本区间已记录 {{ growth.records.length }} 次 · WHO 生长标准
+            </p>
+          </div>
+        </section>
         </template>
       </div>
     </template>
